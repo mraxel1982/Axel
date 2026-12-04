@@ -257,6 +257,8 @@
   - `tools/part_supercelda.py`:
     - `granizo` gets an expiration event that spawns `granizo_suelo` (life 20–40 s);
     - new particles `charco` (ripples) and `vidrio_trozos`.
+    - a bigger `salpicadura`.
+  - `src/mc/storm.ts`: shows "¡Granizo grande! Ponte a cubierto" when big hail starts.
 
 - [ ] Write the failing tests:
   - "hail hits harder and more often in extreme storms".
