@@ -6,6 +6,7 @@ import { drawFlickeringBolt } from "./boltRender.ts";
 import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
 import { strikeFeedbackAll } from "./feedback.ts";
 import { logError } from "./log.ts";
+import { topBlockY } from "./players.ts";
 
 function step(name: string, fn: () => void): void {
   try {
@@ -14,12 +15,12 @@ function step(name: string, fn: () => void): void {
     logError(`rayo:${name}`, e);
   }
 }
-import { electrifyWater, isWater, scorchGround } from "./terrain.ts";
+import { electrifyWater, isNaturalSurface, isWater, scorchGround } from "./terrain.ts";
 
 export interface StrikeOptions {
   /** Rayo enorme (el del Núcleo al colocarlo). */
   big?: boolean;
-  /** Daño al terreno: rayo vanilla (fuego) y marcas en el suelo. */
+  /** Daño al terreno: rayo vanilla (fuego, solo en superficies naturales) y marcas en el suelo. */
   terrain: boolean;
   /** Lo recibe un pararrayos o el Núcleo: sin fuego, sin daño, solo chispas. */
   absorbed?: boolean;
@@ -61,11 +62,14 @@ export function impactEffects(dim: Dimension, ground: Vector3, big: boolean, qua
   dim.playSound(SOUNDS.chispa, ground, { volume: big ? 1.5 : 1, pitch: range(mathRng, 0.8, 1.15) });
 }
 
-/** Daño de rayo sin el rayo vanilla (cuando el daño al terreno está apagado). */
+/** Daño de rayo sin el rayo vanilla. Quien tiene techo encima no lo recibe (p. ej. dentro de una casa). */
 function zap(dim: Dimension, ground: Vector3, radius: number, amount: number): void {
   for (const e of dim.getEntities({ location: ground, maxDistance: radius, excludeTypes: IGNORED_ENTITIES })) {
     try {
       if (!e.isValid) continue;
+      const head = e.getHeadLocation();
+      const roof = topBlockY(dim, head.x, head.z);
+      if (roof !== undefined && roof >= Math.floor(head.y)) continue;
       e.applyDamage(amount, { cause: EntityDamageCause.lightning });
       e.setOnFire(3, true);
     } catch (err) {
@@ -98,7 +102,8 @@ export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptio
 
   const struck = { x: ground.x, y: ground.y - 1, z: ground.z };
   if (!opts.absorbed) {
-    if (opts.terrain) {
+    // El rayo vanilla (fuego, creepers cargados) solo en la naturaleza: las construcciones no se queman.
+    if (opts.terrain && isNaturalSurface(dim, struck)) {
       step("vanilla", () => dim.spawnEntity("minecraft:lightning_bolt", ground));
       step("terreno", () => scorchGround(dim, struck));
     } else {

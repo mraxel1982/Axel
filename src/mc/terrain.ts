@@ -18,6 +18,26 @@ const SCORCH: Readonly<Record<string, string>> = {
 
 const SAND = new Set(["minecraft:sand", "minecraft:red_sand"]);
 
+/**
+ * Superficies naturales donde el rayo vanilla puede prender fuego. En cualquier otro bloque
+ * (madera trabajada, lana, ladrillo... lo que suele ser una construcción) el rayo no quema nada.
+ */
+const NATURAL = new Set([
+  "minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt", "minecraft:podzol", "minecraft:mycelium",
+  "minecraft:dirt_with_roots", "minecraft:moss_block", "minecraft:mud", "minecraft:clay", "minecraft:sand",
+  "minecraft:red_sand", "minecraft:gravel", "minecraft:stone", "minecraft:granite", "minecraft:diorite",
+  "minecraft:andesite", "minecraft:deepslate", "minecraft:tuff", "minecraft:calcite", "minecraft:snow",
+  "minecraft:snow_layer", "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern",
+  "minecraft:deadbush", "minecraft:dead_bush", "minecraft:water", "minecraft:flowing_water",
+]);
+
+/** ¿Es naturaleza (pasto, tierra, hojas de árbol...)? Ahí sí puede haber fuego. */
+export function isNaturalSurface(dim: Dimension, struck: Vector3): boolean {
+  const b = getBlock(dim, { x: Math.floor(struck.x), y: Math.floor(struck.y), z: Math.floor(struck.z) });
+  if (!b) return false;
+  return NATURAL.has(b.typeId) || b.typeId.endsWith("_leaves");
+}
+
 function getBlock(dim: Dimension, loc: Vector3): Block | undefined {
   try {
     return dim.getBlock(loc);
