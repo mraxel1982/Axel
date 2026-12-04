@@ -4,6 +4,15 @@ export type Quality = "baja" | "normal" | "alta";
 
 export const QUALITIES: readonly Quality[] = ["baja", "normal", "alta"];
 
+/** Qué tanto destruyen los tornados. */
+export type Destruction = "todo" | "naturaleza" | "nada";
+
+export const DESTRUCTIONS: readonly Destruction[] = ["todo", "naturaleza", "nada"];
+
+export function isDestruction(value: unknown): value is Destruction {
+  return value === "todo" || value === "naturaleza" || value === "nada";
+}
+
 export interface Settings {
   /** Tormentas que llegan solas. */
   naturales: boolean;
@@ -14,6 +23,14 @@ export interface Settings {
   rayosAJugadores: boolean;
   /** Cantidad de partículas. */
   calidad: Quality;
+  /** Todo (casas incluidas), solo naturaleza, o nada. */
+  destruccionTornado: Destruction;
+  /** El granizo quita un poco de vida a quien está a cielo abierto (survival). */
+  granizoLastima: boolean;
+  /** Tomas de cámara de cine en creativo (Núcleo y tornados). */
+  tomasDeCine: boolean;
+  /** Barra de la tormenta abajo de la pantalla. */
+  mostrarBarra: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -22,6 +39,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   danoTerreno: true,
   rayosAJugadores: true,
   calidad: "normal",
+  destruccionTornado: "todo",
+  granizoLastima: true,
+  tomasDeCine: true,
+  mostrarBarra: true,
 });
 
 export const QUALITY_MULTIPLIER: Readonly<Record<Quality, number>> = { baja: 0.4, normal: 1, alta: 1.6 };
@@ -47,6 +68,10 @@ export function parseSettings(raw: unknown): Settings {
   if (typeof d["danoTerreno"] === "boolean") result.danoTerreno = d["danoTerreno"];
   if (typeof d["rayosAJugadores"] === "boolean") result.rayosAJugadores = d["rayosAJugadores"];
   if (isQuality(d["calidad"])) result.calidad = d["calidad"];
+  if (isDestruction(d["destruccionTornado"])) result.destruccionTornado = d["destruccionTornado"];
+  if (typeof d["granizoLastima"] === "boolean") result.granizoLastima = d["granizoLastima"];
+  if (typeof d["tomasDeCine"] === "boolean") result.tomasDeCine = d["tomasDeCine"];
+  if (typeof d["mostrarBarra"] === "boolean") result.mostrarBarra = d["mostrarBarra"];
   return result;
 }
 
