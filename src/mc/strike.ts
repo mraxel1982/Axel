@@ -28,7 +28,7 @@ export interface StrikeOptions {
   quality: Quality;
 }
 
-const SEGMENTS_BY_QUALITY: Readonly<Record<Quality, number>> = { baja: 48, normal: 120, alta: 180 };
+const SEGMENTS_BY_QUALITY: Readonly<Record<Quality, number>> = { baja: 48, normal: 120, alta: 180, maxima: 240 };
 
 function vars(values: Record<string, number>): MolangVariableMap {
   const m = new MolangVariableMap();

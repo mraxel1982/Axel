@@ -49,7 +49,7 @@ interface Calm {
 /** Ticks mínimos entre dos rayos cualesquiera (para que no caigan todos juntos). */
 const MIN_STRIKE_GAP = 4;
 /** Columnas que se prueban para cada rayo; gana la más alta. */
-const COLUMNS_BY_QUALITY = { baja: 3, normal: 4, alta: 6 } as const;
+const COLUMNS_BY_QUALITY = { baja: 3, normal: 4, alta: 6, maxima: 8 } as const;
 /** Oleada extra (comando "oleada") cuando el plan ya no tiene: dos tornados. */
 const EXTRA_WAVE_COUNT = 2;
 /** Granizo forzado con el comando: 30 s. */

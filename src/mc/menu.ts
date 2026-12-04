@@ -12,7 +12,7 @@ import { storm } from "./storm.ts";
 import { tornadoCount } from "./tornado.ts";
 
 const FREQUENCY_LABELS = ["Rara (cada 5-9 días)", "Normal (cada 2.5-5 días)", "Frecuente (cada 1-2.5 días)"];
-const QUALITY_LABELS = ["Baja (para celular)", "Normal", "Alta"];
+const QUALITY_LABELS = ["Baja (para celular)", "Normal", "Alta", "Máxima (todo al máximo)"];
 const DESTRUCTION_LABELS = ["Todo (también casas)", "Solo naturaleza (árboles, pasto y tierra)", "Nada (solo empujan)"];
 
 function statusText(): string {

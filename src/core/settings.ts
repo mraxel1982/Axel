@@ -1,8 +1,8 @@
 import { isFrequency, type Frequency } from "./scheduler.ts";
 
-export type Quality = "baja" | "normal" | "alta";
+export type Quality = "baja" | "normal" | "alta" | "maxima";
 
-export const QUALITIES: readonly Quality[] = ["baja", "normal", "alta"];
+export const QUALITIES: readonly Quality[] = ["baja", "normal", "alta", "maxima"];
 
 /** Qué tanto destruyen los tornados. */
 export type Destruction = "todo" | "naturaleza" | "nada";
@@ -38,17 +38,20 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   frecuencia: "normal",
   danoTerreno: true,
   rayosAJugadores: true,
-  calidad: "normal",
+  calidad: "maxima",
   destruccionTornado: "todo",
   granizoLastima: true,
   tomasDeCine: true,
   mostrarBarra: true,
 });
 
-export const QUALITY_MULTIPLIER: Readonly<Record<Quality, number>> = { baja: 0.4, normal: 1, alta: 1.6 };
+export const QUALITY_MULTIPLIER: Readonly<Record<Quality, number>> = { baja: 0.4, normal: 1, alta: 1.6, maxima: 2.4 };
+
+/** Versión de los ajustes guardados (la v1/v2 no la guardaban). */
+export const SETTINGS_VERSION = 3;
 
 export function isQuality(value: unknown): value is Quality {
-  return value === "baja" || value === "normal" || value === "alta";
+  return value === "baja" || value === "normal" || value === "alta" || value === "maxima";
 }
 
 /** Lee los ajustes guardados; cualquier valor inválido o faltante usa el predeterminado. */
@@ -67,7 +70,10 @@ export function parseSettings(raw: unknown): Settings {
   if (isFrequency(d["frecuencia"])) result.frecuencia = d["frecuencia"];
   if (typeof d["danoTerreno"] === "boolean") result.danoTerreno = d["danoTerreno"];
   if (typeof d["rayosAJugadores"] === "boolean") result.rayosAJugadores = d["rayosAJugadores"];
-  if (isQuality(d["calidad"])) result.calidad = d["calidad"];
+  if (isQuality(d["calidad"])) {
+    // En la v1/v2 "normal" era el valor por defecto (nadie lo eligió): pasa a Máxima.
+    result.calidad = d["v"] === undefined && d["calidad"] === "normal" ? "maxima" : d["calidad"];
+  }
   if (isDestruction(d["destruccionTornado"])) result.destruccionTornado = d["destruccionTornado"];
   if (typeof d["granizoLastima"] === "boolean") result.granizoLastima = d["granizoLastima"];
   if (typeof d["tomasDeCine"] === "boolean") result.tomasDeCine = d["tomasDeCine"];
@@ -76,5 +82,5 @@ export function parseSettings(raw: unknown): Settings {
 }
 
 export function serializeSettings(s: Settings): string {
-  return JSON.stringify(s);
+  return JSON.stringify({ v: SETTINGS_VERSION, ...s });
 }

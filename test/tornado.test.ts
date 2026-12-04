@@ -29,6 +29,7 @@ import {
   classifyBlock,
   coreRadius,
   debrisBudget,
+  detailLevel,
   debrisKind,
   isGroundSkippable,
   isStranded,
@@ -259,8 +260,10 @@ test("trees and buildings are skipped when looking for the ground", () => {
 });
 
 test("budgets scale with quality", () => {
-  assert.deepEqual([samplesPerTick("baja"), samplesPerTick("normal"), samplesPerTick("alta")], [5, 8, 11]);
-  assert.deepEqual([debrisBudget("baja"), debrisBudget("normal"), debrisBudget("alta")], [20, 40, 60]);
+  const qs = ["baja", "normal", "alta", "maxima"] as const;
+  assert.deepEqual(qs.map(samplesPerTick), [5, 8, 11, 16]);
+  assert.deepEqual(qs.map(debrisBudget), [20, 40, 60, 90]);
+  assert.deepEqual(qs.map(detailLevel), [0, 1, 1, 2]);
 });
 
 test("debris is flung outward, around and up", () => {

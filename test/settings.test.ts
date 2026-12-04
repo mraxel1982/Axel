@@ -8,13 +8,13 @@ test("defaults match the spec", () => {
     frecuencia: "normal",
     danoTerreno: true,
     rayosAJugadores: true,
-    calidad: "normal",
+    calidad: "maxima",
     destruccionTornado: "todo",
     granizoLastima: true,
     tomasDeCine: true,
     mostrarBarra: true,
   });
-  assert.deepEqual(QUALITY_MULTIPLIER, { baja: 0.4, normal: 1, alta: 1.6 });
+  assert.deepEqual(QUALITY_MULTIPLIER, { baja: 0.4, normal: 1, alta: 1.6, maxima: 2.4 });
 });
 
 test("missing or corrupt data gives defaults", () => {
@@ -81,4 +81,20 @@ test("parseSettings returns a fresh object", () => {
   const s = parseSettings(undefined);
   s.naturales = false;
   assert.equal(DEFAULT_SETTINGS.naturales, true);
+});
+
+test("v2 settings move normal quality to maxima and keep baja and alta", () => {
+  // En la v1/v2 "normal" era el valor por defecto: nadie lo eligió, así que pasa a Máxima.
+  assert.equal(parseSettings('{"calidad":"normal","naturales":false}').calidad, "maxima");
+  assert.equal(parseSettings('{"calidad":"normal","naturales":false}').naturales, false);
+  assert.equal(parseSettings('{"calidad":"baja"}').calidad, "baja");
+  assert.equal(parseSettings('{"calidad":"alta"}').calidad, "alta");
+});
+
+test("serialized settings carry v 3, and a v3 normal stays normal", () => {
+  const chosen = { ...DEFAULT_SETTINGS, calidad: "normal" as const };
+  const raw = serializeSettings(chosen);
+  assert.equal(JSON.parse(raw).v, 3);
+  assert.equal(parseSettings(raw).calidad, "normal");
+  assert.equal(parseSettings(serializeSettings({ ...DEFAULT_SETTINGS })).calidad, "maxima");
 });

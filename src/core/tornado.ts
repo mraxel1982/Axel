@@ -504,8 +504,8 @@ export function debrisSize(cat: BlockCategory, rng: Rng): number {
 
 // ----------------------------------------------------------------------------- presupuesto
 
-const SAMPLES: Readonly<Record<Quality, number>> = { baja: 5, normal: 8, alta: 11 };
-const DEBRIS: Readonly<Record<Quality, number>> = { baja: 20, normal: 40, alta: 60 };
+const SAMPLES: Readonly<Record<Quality, number>> = { baja: 5, normal: 8, alta: 11, maxima: 16 };
+const DEBRIS: Readonly<Record<Quality, number>> = { baja: 20, normal: 40, alta: 60, maxima: 90 };
 
 /** Bloques del núcleo que se revisan por tick y por tornado. */
 export function samplesPerTick(q: Quality): number {
@@ -515,6 +515,11 @@ export function samplesPerTick(q: Quality): number {
 /** Escombros voladores (entidades) que puede haber a la vez en todo el mundo. */
 export function debrisBudget(q: Quality): number {
   return DEBRIS[q];
+}
+
+/** Modelo del tornado (`desastres:detalle`): 0 sencillo, 1 completo, 2 con todas las capas (Máxima). */
+export function detailLevel(q: Quality): 0 | 1 | 2 {
+  return q === "baja" ? 0 : q === "maxima" ? 2 : 1;
 }
 
 // ----------------------------------------------------------------------------- sensaciones

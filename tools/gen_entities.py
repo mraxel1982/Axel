@@ -376,7 +376,7 @@ def behavior_entities() -> dict[str, dict]:
                 "desastres:fase": {"type": "int", "range": [0, 2], "default": 0, **sync},
                 "desastres:escala": {"type": "float", "range": [0.5, 2.0], "default": 1.0, **sync},
                 "desastres:semilla": {"type": "int", "range": [0, 999], "default": 0, **sync},
-                "desastres:detalle": {"type": "int", "range": [0, 1], "default": 1, **sync},
+                "desastres:detalle": {"type": "int", "range": [0, 2], "default": 2, **sync},
             },
             DUMMY,
             90,
@@ -481,7 +481,8 @@ def render_controllers() -> dict:
         "format_version": "1.8.0",
         "render_controllers": {
             "controller.render.desastres.tornado_embudo": {
-                "arrays": {"geometries": {"Array.geos": ["Geometry.embudo_bajo", "Geometry.embudo"]}},
+                # detalle 0 = Baja, 1 = Normal/Alta, 2 = Máxima (mismo modelo completo, con capas extra en sus animaciones).
+                "arrays": {"geometries": {"Array.geos": ["Geometry.embudo_bajo", "Geometry.embudo", "Geometry.embudo"]}},
                 "geometry": "Array.geos[q.property('desastres:detalle')]",
                 "materials": [{"*": "Material.default"}],
                 "textures": ["Texture.embudo"],

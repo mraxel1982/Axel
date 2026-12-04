@@ -15,6 +15,7 @@ import {
   canBePushed,
   classifyBlock,
   coreRadius,
+  detailLevel,
   inCore,
   isGroundSkippable,
   isStranded,
@@ -165,7 +166,7 @@ export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: Sp
     entity.setProperty(ENTITY_PROPS.fase, 0);
     entity.setProperty(ENTITY_PROPS.escala, scale);
     entity.setProperty(ENTITY_PROPS.semilla, int(mathRng, 0, 999));
-    entity.setProperty(ENTITY_PROPS.detalle, settings.calidad === "baja" ? 0 : 1);
+    entity.setProperty(ENTITY_PROPS.detalle, detailLevel(settings.calidad));
   } catch (e) {
     logError("tornado:propiedades", e);
     removeQuietly(entity);

@@ -6,6 +6,7 @@
         "geometries": {
           "Array.geos": [
             "Geometry.embudo_bajo",
+            "Geometry.embudo",
             "Geometry.embudo"
           ]
         }
