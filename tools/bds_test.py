@@ -271,14 +271,23 @@ def main() -> int:
             s.send("tickingarea add -64 -64 -64 63 0 63 prueba")
             time.sleep(5)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta")
+            mark = s.mark()
             s.expect("scriptevent desastres:tormenta fuerte", r"\[Desastres\] tormenta iniciada: fuerte \(debug\), granizo 1, tornados [12]$")
+            try:
+                # Una tormenta nueva se anuncia con su título ("Se nubla el cielo"), no como reanudada.
+                s.wait_for(r"\[Desastres\] fase nubes$", 5, mark)
+                print("  ok  la tormenta nueva se anuncia desde las nubes")
+            except AssertionError as e:
+                failures.append(f"sesión 1: anuncio de la tormenta nueva: {e}")
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: fuerte · nubes")
             s.expect("scriptevent desastres:rayo 4 -60 4", r"\[Desastres\] rayo en 4\.0 -60\.0 4\.0")
             s.expect("setblock 8 -60 8 desastres:nucleo_tormenta", r"\[Desastres\] núcleo colocado en 8 -60 8")
             s.wait_for(r"\[Desastres\] núcleo: rayo gigante en 8 -60 8", 10)
             print("  ok  el núcleo se cargó (con su aura) y recibió el rayo gigante")
             s.expect("scriptevent desastres:centella 20 -58 20", r"\[Desastres\] centella en 20\.0 -58\.0 20\.0")
+            mark = s.mark()
             s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: Llovizna")
+            s.wait_for(r"\[Desastres\] fase llovizna$", 5, mark)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: fuerte · llovizna")
             s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: Tormenta")
             s.wait_for(r"\[Desastres\] rayo al núcleo en 8 -60 8", 20, s.mark())
@@ -305,7 +314,8 @@ def main() -> int:
         try:
             s.start()
             s.wait_for(r"\[Desastres\] tormenta reanudada: extrema en el tick \d+", 30)
-            print("  ok  la tormenta se reanudó")
+            s.wait_for(r"\[Desastres\] fase tormenta \(reanudada\)$", 10)
+            print("  ok  la tormenta se reanudó (y se avisa como reanudada)")
             time.sleep(3)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta")
             # Comandos que el script usa con jugadores: que la sintaxis sea válida.

@@ -59,6 +59,8 @@ class StormController {
   private state: StormState | undefined;
   private profile: IntensityProfile = PROFILES.fuerte;
   private lastPhase: Phase | undefined;
+  /** La tormenta viene de un mundo guardado: su primera fase se avisa como "en curso", sin título. */
+  private resuming = false;
   private weather: VanillaWeather | undefined;
   private calm: Calm | undefined;
   private hailUntil = 0;
@@ -128,6 +130,7 @@ class StormController {
       this.state = { intensity, elapsed, source, plan, wavesFired: wavesBefore(plan, intensity, elapsed) };
       this.profile = profile;
       this.lastPhase = phaseAt(elapsed, profile).phase;
+      this.resuming = false;
       this.calm = undefined;
       this.weather = undefined;
       this.nextStrike.clear();
@@ -140,6 +143,7 @@ class StormController {
     this.state = { intensity, elapsed: 0, source, plan, wavesFired: 0 };
     this.profile = profile;
     this.lastPhase = undefined;
+    this.resuming = false;
     this.weather = undefined;
     this.calm = undefined;
     this.hailUntil = 0;
@@ -246,6 +250,7 @@ class StormController {
     this.state = saved;
     this.profile = PROFILES[saved.intensity];
     this.lastPhase = undefined;
+    this.resuming = true;
     this.weather = undefined;
     this.calm = undefined;
     this.resetTimers();
@@ -272,13 +277,14 @@ class StormController {
     this.state.elapsed++;
     const info = phaseAt(this.state.elapsed, this.profile);
     if (info.phase !== this.lastPhase) {
-      const first = this.lastPhase === undefined;
+      const resumed = this.resuming;
+      this.resuming = false;
       this.lastPhase = info.phase;
       if (info.phase === "terminada") {
         this.stop("fin");
         return;
       }
-      this.onPhase(info.phase, first);
+      this.onPhase(info.phase, resumed);
     }
     const now = system.currentTick;
     const settings = getSettings();
@@ -320,6 +326,7 @@ class StormController {
   // --------------------------------------------------------------------------- fases
 
   private onPhase(phase: Phase, resumed: boolean): void {
+    log(`fase ${phase}${resumed ? " (reanudada)" : ""}`);
     const label = `${this.profile.color}${this.profile.label}`;
     if (resumed) {
       this.actionBar(`§7Tormenta ${label}§7 en curso`);
