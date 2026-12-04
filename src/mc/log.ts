@@ -1,3 +1,4 @@
+import { LocationInUnloadedChunkError, LocationOutOfWorldBoundariesError } from "@minecraft/server";
 import { LOG_PREFIX } from "./constants.ts";
 
 const errorCounts = new Map<string, number>();
@@ -13,6 +14,11 @@ export function logError(where: string, error: unknown): void {
   if (n > 3 && n % 200 !== 0) return;
   const text = error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error);
   console.warn(`${LOG_PREFIX} error en ${where} (#${n}): ${text}`);
+}
+
+/** Errores normales de algo que se fue a una zona sin cargar (no son fallas del add-on). */
+export function isUnloadedError(error: unknown): boolean {
+  return error instanceof LocationInUnloadedChunkError || error instanceof LocationOutOfWorldBoundariesError;
 }
 
 /** Envuelve una función para que un error nunca detenga el sistema. */

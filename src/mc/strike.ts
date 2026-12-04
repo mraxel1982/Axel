@@ -6,6 +6,14 @@ import { drawFlickeringBolt } from "./boltRender.ts";
 import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
 import { strikeFeedbackAll } from "./feedback.ts";
 import { logError } from "./log.ts";
+
+function step(name: string, fn: () => void): void {
+  try {
+    fn();
+  } catch (e) {
+    logError(`rayo:${name}`, e);
+  }
+}
 import { electrifyWater, isWater, scorchGround } from "./terrain.ts";
 
 export interface StrikeOptions {
@@ -26,11 +34,23 @@ function vars(values: Record<string, number>): MolangVariableMap {
   return m;
 }
 
-/** Chispas, brasas, humo, onda y destello en el punto de impacto. */
+/**
+ * Destello del impacto. Es lo primero que se crea porque también comprueba que el lugar esté
+ * cargado y simulándose: si no, el rayo se cancela (devuelve false).
+ */
+function impactFlash(dim: Dimension, ground: Vector3, big: boolean): boolean {
+  try {
+    dim.spawnParticle(PARTICLES.destello, { x: ground.x, y: ground.y + 0.8, z: ground.z }, vars({ size: big ? 7 : 3.2 }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Chispas, brasas, humo, onda y sonido en el punto de impacto. */
 export function impactEffects(dim: Dimension, ground: Vector3, big: boolean, quality: Quality): void {
   const mul = QUALITY_MULTIPLIER[quality];
   const up = { x: ground.x, y: ground.y + 0.15, z: ground.z };
-  dim.spawnParticle(PARTICLES.destello, { x: ground.x, y: ground.y + 0.8, z: ground.z }, vars({ size: big ? 7 : 3.2 }));
   dim.spawnParticle(PARTICLES.onda, up, vars({ size: big ? 10 : 4.5 }));
   dim.spawnParticle(PARTICLES.chispas, up, vars({ count: Math.round((big ? 70 : 32) * mul), power: big ? 1.7 : 1 }));
   dim.spawnParticle(PARTICLES.arco, { x: ground.x, y: ground.y + 0.6, z: ground.z }, vars({ count: Math.round((big ? 14 : 6) * mul), radius: big ? 2.5 : 1.3 }));
@@ -59,8 +79,9 @@ function zap(dim: Dimension, ground: Vector3, radius: number, amount: number): v
  * marcas en el suelo, agua electrificada y la reacción de cada jugador (destello, temblor, trueno).
  * `ground` es el punto donde termina el rayo (encima del bloque golpeado).
  */
-export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptions): void {
+export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptions): boolean {
   const big = opts.big ?? false;
+  if (!impactFlash(dim, ground, big)) return false;
   const top = dim.heightRange.max - 1;
   const start = {
     x: ground.x + range(mathRng, -12, 12),
@@ -72,18 +93,21 @@ export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptio
     branchChance: big ? 0.45 : 0.35,
     maxSegments: SEGMENTS_BY_QUALITY[opts.quality] * (big ? 1.5 : 1),
   });
-  drawFlickeringBolt(dim, segments, big ? "gigante" : "suelo", opts.quality);
-  impactEffects(dim, ground, big, opts.quality);
+  step("dibujo", () => drawFlickeringBolt(dim, segments, big ? "gigante" : "suelo", opts.quality));
+  step("impacto", () => impactEffects(dim, ground, big, opts.quality));
 
   const struck = { x: ground.x, y: ground.y - 1, z: ground.z };
   if (!opts.absorbed) {
     if (opts.terrain) {
-      dim.spawnEntity("minecraft:lightning_bolt", ground);
-      scorchGround(dim, struck);
+      step("vanilla", () => dim.spawnEntity("minecraft:lightning_bolt", ground));
+      step("terreno", () => scorchGround(dim, struck));
     } else {
-      zap(dim, ground, 3, 5);
+      step("daño", () => zap(dim, ground, 3, 5));
     }
-    if (isWater(dim, struck) || isWater(dim, ground)) electrifyWater(dim, ground, opts.quality);
+    step("agua", () => {
+      if (isWater(dim, struck) || isWater(dim, ground)) electrifyWater(dim, ground, opts.quality);
+    });
   }
-  strikeFeedbackAll(dim, ground, big);
+  step("jugadores", () => strikeFeedbackAll(dim, ground, big));
+  return true;
 }

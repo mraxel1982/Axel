@@ -14,10 +14,16 @@ export function overworld(): Dimension {
   return world.getDimension("overworld");
 }
 
-/** Altura del bloque más alto en (x, z), o undefined si la columna no está cargada o está vacía. */
+/**
+ * Altura del bloque más alto en (x, z), o undefined si la columna no está cargada, está vacía
+ * o el juego devuelve el techo del mundo (pasa con chunks que apenas se están cargando).
+ */
 export function topBlockY(dim: Dimension, x: number, z: number): number | undefined {
   try {
-    return dim.getTopmostBlock({ x: Math.floor(x), z: Math.floor(z) })?.location.y;
+    const b = dim.getTopmostBlock({ x: Math.floor(x), z: Math.floor(z) });
+    if (!b || !b.isValid || b.isAir) return undefined;
+    const y = b.location.y;
+    return y < dim.heightRange.max - 1 ? y : undefined;
   } catch {
     return undefined;
   }

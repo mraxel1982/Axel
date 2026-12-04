@@ -3,7 +3,7 @@ import { ballExpired, steerBall, type BallState } from "../core/ball.ts";
 import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
 import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
-import { log, logError } from "./log.ts";
+import { isUnloadedError, log, logError } from "./log.ts";
 import { distance, topBlockY } from "./players.ts";
 
 /** La centella es un objeto del script (no una entidad): nada se queda guardado si se cierra el mundo. */
@@ -127,7 +127,8 @@ export function ballsTick(now: number, quality: Quality): void {
     try {
       alive = tickBall(balls[i]!, now, quality);
     } catch (e) {
-      logError("centella", e);
+      // Si se fue a una zona sin cargar, simplemente se desvanece.
+      if (!isUnloadedError(e)) logError("centella", e);
     }
     if (!alive) balls.splice(i, 1);
   }

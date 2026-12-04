@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Desastres - jugador simulado (solo pruebas)",
+    "description": "Solo para tools/bds_test.py: crea un jugador simulado. No va en el .mcaddon.",
+    "uuid": "28508c73-104f-4cb3-9d97-87cf6517712e",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "c0aaa80c-41fa-4c08-947c-fb657af48b31",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.0.0" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

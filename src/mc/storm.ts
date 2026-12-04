@@ -40,6 +40,8 @@ class StormController {
   private readonly nextCoreStrike = new Map<string, number>();
   private readonly wind: Wind = { angle: Math.random() * Math.PI * 2, speed: 0 };
   private lastStrikeTick = -1000;
+  /** Rayos que han caído en esta tormenta (para el comando de estado). */
+  private strikes = 0;
   /** Para que el HUD no tape un mensaje recién mostrado. */
   private hudPausedUntil = 0;
   private readonly endListeners: ((reason: EndReason) => void)[] = [];
@@ -50,6 +52,10 @@ class StormController {
 
   isActive(): boolean {
     return this.state !== undefined;
+  }
+
+  strikeCount(): number {
+    return this.strikes;
   }
 
   intensity(): Intensity | undefined {
@@ -87,6 +93,7 @@ class StormController {
     this.state = { intensity, elapsed: 0, source };
     this.profile = profile;
     this.lastPhase = undefined;
+    this.strikes = 0;
     this.resetTimers();
     saveStormState(this.state);
     log(`tormenta iniciada: ${intensity} (${source})`);
@@ -126,6 +133,13 @@ class StormController {
         logError("fin:aviso", e);
       }
     }
+  }
+
+  /** Para pruebas: salta el aviso y va directo a la tormenta. */
+  skipWarning(): boolean {
+    if (!this.state || this.phaseInfo()?.phase !== "aviso") return false;
+    this.state.elapsed = this.profile.warningTicks - 1;
+    return true;
   }
 
   /** Al cargar el mundo: si se cerró a media tormenta, sigue donde iba. */
@@ -277,7 +291,7 @@ class StormController {
       this.lastHit.set(player.id, now);
       const l = player.location;
       log(`rayo directo a ${player.name}`);
-      performStrike(dim, { x: l.x, y: l.y, z: l.z }, { terrain: settings.danoTerreno, quality: settings.calidad });
+      if (performStrike(dim, { x: l.x, y: l.y, z: l.z }, { terrain: settings.danoTerreno, quality: settings.calidad })) this.strikes++;
       return;
     }
     const samples: ColumnSample[] = [];
@@ -290,11 +304,10 @@ class StormController {
     const best = pickTallest(samples, mathRng);
     if (!best) return;
     const rod = findRod(dim, best);
-    if (rod) {
-      performStrike(dim, { x: rod.x + 0.5, y: rod.y + 1, z: rod.z + 0.5 }, { terrain: false, absorbed: true, quality: settings.calidad });
-      return;
-    }
-    performStrike(dim, { x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 }, { terrain: settings.danoTerreno, quality: settings.calidad });
+    const ok = rod
+      ? performStrike(dim, { x: rod.x + 0.5, y: rod.y + 1, z: rod.z + 0.5 }, { terrain: false, absorbed: true, quality: settings.calidad })
+      : performStrike(dim, { x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 }, { terrain: settings.danoTerreno, quality: settings.calidad });
+    if (ok) this.strikes++;
   }
 
   private cloudTimer(player: Player, info: PhaseInfo, now: number): void {
@@ -321,7 +334,8 @@ class StormController {
       if (now < due) continue;
       this.nextCoreStrike.set(core.key, now + Math.round(range(mathRng, 200, 420) / info.strength));
       const l = core.location;
-      performStrike(overworld(), { x: l.x + 0.5, y: l.y + 1, z: l.z + 0.5 }, { terrain: false, absorbed: true, quality: settings.calidad });
+      log(`rayo al núcleo en ${l.x} ${l.y} ${l.z}`);
+      if (performStrike(overworld(), { x: l.x + 0.5, y: l.y + 1, z: l.z + 0.5 }, { terrain: false, absorbed: true, quality: settings.calidad })) this.strikes++;
     }
   }
 
@@ -344,7 +358,10 @@ export function stormStatus(): string {
   const info = storm.phaseInfo();
   const intensity = storm.intensity();
   if (!info || !intensity) return "sin tormenta";
-  return `${intensity} · ${info.phase} · fuerza ${info.strength.toFixed(2)} · quedan ${formatDuration(storm.remainingTicks())} · centellas ${ballCount()}`;
+  return (
+    `${intensity} · ${info.phase} · fuerza ${info.strength.toFixed(2)} · quedan ${formatDuration(storm.remainingTicks())} · ` +
+    `rayos ${storm.strikeCount()} · centellas ${ballCount()}`
+  );
 }
 
 export const tickStorm = guard("tormenta", () => storm.tick());

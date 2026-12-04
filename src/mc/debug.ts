@@ -1,6 +1,7 @@
 import { Player, system, type Dimension, type Vector3 } from "@minecraft/server";
 import { isIntensity } from "../core/intensity.ts";
 import { ballSpawnPoint, spawnBall } from "./ballLightning.ts";
+import { findRod } from "./lightningRods.ts";
 import { guard, log } from "./log.ts";
 import { forceNaturalNow } from "./natural.ts";
 import { getSettings } from "./persist.ts";
@@ -10,7 +11,7 @@ import { performStrike } from "./strike.ts";
 
 /**
  * Comandos de prueba (requieren permisos de operador):
- *   /scriptevent desastres:tormenta <debil|fuerte|extrema|detener|estado>
+ *   /scriptevent desastres:tormenta <debil|fuerte|extrema|detener|estado|saltar>
  *   /scriptevent desastres:rayo [x y z]
  *   /scriptevent desastres:centella [x y z]
  *   /scriptevent desastres:natural ahora
@@ -48,6 +49,8 @@ function handle(id: string, message: string, source: unknown): void {
       if (isIntensity(arg)) {
         storm.start(arg, "debug");
         reply(source, `tormenta ${arg}: ${stormStatus()}`);
+      } else if (arg === "saltar") {
+        reply(source, storm.skipWarning() ? "aviso saltado: llega la tormenta" : "no hay aviso que saltar");
       } else if (arg === "detener") {
         storm.stop("detenida");
         reply(source, "tormenta detenida");
@@ -59,6 +62,13 @@ function handle(id: string, message: string, source: unknown): void {
       const place = placeFor(source, message);
       if (!place) return reply(source, "rayo: no hay dónde (da coordenadas x y z)");
       const s = getSettings();
+      // Igual que en la tormenta: un pararrayos cercano desvía el rayo.
+      const rod = findRod(place.dim, { x: place.at.x, y: place.at.y - 1, z: place.at.z });
+      if (rod) {
+        performStrike(place.dim, { x: rod.x + 0.5, y: rod.y + 1, z: rod.z + 0.5 }, { terrain: false, absorbed: true, quality: s.calidad });
+        reply(source, `rayo desviado al pararrayos en ${rod.x} ${rod.y} ${rod.z}`);
+        return;
+      }
       performStrike(place.dim, place.at, { terrain: s.danoTerreno, quality: s.calidad });
       reply(source, `rayo en ${place.at.x.toFixed(1)} ${place.at.y.toFixed(1)} ${place.at.z.toFixed(1)}`);
       return;

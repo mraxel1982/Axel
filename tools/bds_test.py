@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Prueba de integración en el servidor oficial de Minecraft Bedrock (BDS para Linux).
+
+Uso: python3 tools/bds_test.py /ruta/a/bedrock-server
+
+Copia los paquetes a un mundo plano nuevo, arranca el servidor, ejecuta los comandos de prueba
+(tormenta, rayos, Núcleo de Tormenta, centella), reinicia el servidor a media tormenta y revisa
+que no haya errores de contenido ni de scripts. Sale con código 1 si algo falla.
+"""
+from __future__ import annotations
+
+import json
+import os
+import queue
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LEVEL = "desastres_prueba"
+LOG_FILE = ROOT / "build" / "bds_test.log"
+# Avisos del servidor que no tienen que ver con el add-on.
+BENIGN = (
+    "telemetry",
+    "No CA certificates",
+    "Network port occupied",
+    "IPv6 not supported",
+    "No targets matched selector",  # comandos de sintaxis lanzados sin jugadores
+)
+
+
+class Server:
+    def __init__(self, bds: Path, log) -> None:
+        self.bds = bds
+        self.log = log
+        self.lines: list[str] = []
+        self.proc: subprocess.Popen[str] | None = None
+        self.new_lines: queue.Queue[str] = queue.Queue()
+
+    def start(self) -> None:
+        env = dict(os.environ, LD_LIBRARY_PATH=str(self.bds))
+        self.proc = subprocess.Popen(
+            ["./bedrock_server"], cwd=self.bds, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, bufsize=1, env=env,
+        )
+        threading.Thread(target=self._read, daemon=True).start()
+        self.wait_for(r"Server started", 180)
+
+    def _read(self) -> None:
+        assert self.proc and self.proc.stdout
+        for raw in self.proc.stdout:
+            line = raw.rstrip("\n")
+            self.lines.append(line)
+            self.log.write(line + "\n")
+            self.log.flush()
+
+    def mark(self) -> int:
+        return len(self.lines)
+
+    def send(self, command: str) -> int:
+        assert self.proc and self.proc.stdin
+        mark = self.mark()
+        self.log.write(f">>> {command}\n")
+        self.proc.stdin.write(command + "\n")
+        self.proc.stdin.flush()
+        return mark
+
+    def wait_for(self, pattern: str, timeout: float, since: int = 0) -> str:
+        rx = re.compile(pattern)
+        end = time.time() + timeout
+        while time.time() < end:
+            for line in self.lines[since:]:
+                if rx.search(line):
+                    return line
+            if self.proc and self.proc.poll() is not None:
+                break
+            time.sleep(0.2)
+        raise AssertionError(f"no apareció /{pattern}/ en {timeout:.0f} s")
+
+    def expect(self, command: str, pattern: str, timeout: float = 15) -> str:
+        line = self.wait_for(pattern, timeout, self.send(command))
+        print(f"  ok  {command}  →  {line.split('[Desastres]')[-1].strip()[:90]}")
+        return line
+
+    def stop(self) -> None:
+        if not self.proc or self.proc.poll() is not None:
+            return
+        self.send("stop")
+        try:
+            self.proc.wait(90)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+
+
+def set_properties(bds: Path) -> None:
+    props = bds / "server.properties"
+    wanted = {
+        "level-name": LEVEL,
+        "level-type": "FLAT",
+        "gamemode": "creative",
+        "allow-cheats": "true",
+        "content-log-console-output-enabled": "true",
+        "content-log-file-enabled": "false",
+        "content-log-level": "info",
+        "online-mode": "false",
+        "allow-list": "false",
+    }
+    lines, seen = [], set()
+    for line in props.read_text().splitlines():
+        key = line.split("=", 1)[0].strip()
+        if key in wanted:
+            lines.append(f"{key}={wanted[key]}")
+            seen.add(key)
+        else:
+            lines.append(line)
+    lines += [f"{k}={v}" for k, v in wanted.items() if k not in seen]
+    props.write_text("\n".join(lines) + "\n")
+
+
+def install_packs(bds: Path) -> None:
+    for kind, src, folder in (("behavior", ROOT / "packs/BP", "desastres_bp"), ("resource", ROOT / "packs/RP", "desastres_rp")):
+        dst = bds / f"{kind}_packs" / folder
+        shutil.rmtree(dst, ignore_errors=True)
+        shutil.copytree(src, dst)
+    world = bds / "worlds" / LEVEL
+    shutil.rmtree(world, ignore_errors=True)
+    world.mkdir(parents=True)
+    for kind, pack in (("behavior", "BP"), ("resource", "RP")):
+        header = json.loads((ROOT / "packs" / pack / "manifest.json").read_text())["header"]
+        (world / f"world_{kind}_packs.json").write_text(
+            json.dumps([{"pack_id": header["uuid"], "version": header["version"]}], indent=2)
+        )
+
+
+# --------------------------------------------------------------------------- NBT (level.dat)
+# Bedrock guarda level.dat como NBT little-endian con una cabecera de 8 bytes (versión, largo).
+# Solo hace falta para activar "Beta APIs" en el mundo de prueba (los jugadores simulados lo piden).
+
+_SCALARS = {1: "<b", 2: "<h", 3: "<i", 4: "<q", 5: "<f", 6: "<d"}
+
+
+def _read_str(b: bytes, i: int) -> tuple[str, int]:
+    (n,) = struct.unpack_from("<H", b, i)
+    return b[i + 2 : i + 2 + n].decode("utf-8"), i + 2 + n
+
+
+def _read_payload(t: int, b: bytes, i: int):
+    if t in _SCALARS:
+        fmt = _SCALARS[t]
+        return struct.unpack_from(fmt, b, i)[0], i + struct.calcsize(fmt)
+    if t == 8:
+        return _read_str(b, i)
+    if t in (7, 11, 12):
+        (n,) = struct.unpack_from("<i", b, i)
+        size = {7: 1, 11: 4, 12: 8}[t]
+        return (t, b[i + 4 : i + 4 + n * size]), i + 4 + n * size
+    if t == 9:
+        et, n = b[i], struct.unpack_from("<i", b, i + 1)[0]
+        i += 5
+        items = []
+        for _ in range(n):
+            v, i = _read_payload(et, b, i)
+            items.append(v)
+        return ("list", et, items), i
+    if t == 10:
+        out: dict = {}
+        while True:
+            ct = b[i]
+            i += 1
+            if ct == 0:
+                return out, i
+            name, i = _read_str(b, i)
+            v, i = _read_payload(ct, b, i)
+            out[name] = (ct, v)
+    raise ValueError(f"tipo NBT desconocido {t}")
+
+
+def _write_str(s: str) -> bytes:
+    raw = s.encode("utf-8")
+    return struct.pack("<H", len(raw)) + raw
+
+
+def _write_payload(t: int, v) -> bytes:
+    if t in _SCALARS:
+        return struct.pack(_SCALARS[t], v)
+    if t == 8:
+        return _write_str(v)
+    if t in (7, 11, 12):
+        size = {7: 1, 11: 4, 12: 8}[t]
+        return struct.pack("<i", len(v[1]) // size) + v[1]
+    if t == 9:
+        _, et, items = v
+        return bytes([et]) + struct.pack("<i", len(items)) + b"".join(_write_payload(et, x) for x in items)
+    if t == 10:
+        return b"".join(bytes([ct]) + _write_str(k) + _write_payload(ct, cv) for k, (ct, cv) in v.items()) + b"\x00"
+    raise ValueError(t)
+
+
+def enable_beta_apis(level_dat: Path) -> None:
+    data = level_dat.read_bytes()
+    version = struct.unpack_from("<i", data, 0)[0]
+    assert data[8] == 10, "level.dat no empieza con un compound"
+    _, i = _read_str(data, 9)
+    root, _ = _read_payload(10, data, i)
+    exp = root.get("experiments", (10, {}))[1]
+    exp["gametest"] = (1, 1)
+    exp["experiments_ever_used"] = (1, 1)
+    exp["saved_with_toggled_experiments"] = (1, 1)
+    root["experiments"] = (10, exp)
+    body = bytes([10]) + _write_str("") + _write_payload(10, root)
+    level_dat.write_bytes(struct.pack("<ii", version, len(body)) + body)
+
+
+def add_test_pack(bds: Path) -> None:
+    src = ROOT / "tools" / "bds_testpack"
+    dst = bds / "behavior_packs" / "desastres_prueba_bp"
+    shutil.rmtree(dst, ignore_errors=True)
+    shutil.copytree(src, dst)
+    header = json.loads((src / "manifest.json").read_text())["header"]
+    lst = bds / "worlds" / LEVEL / "world_behavior_packs.json"
+    packs = json.loads(lst.read_text())
+    packs.append({"pack_id": header["uuid"], "version": header["version"]})
+    lst.write_text(json.dumps(packs, indent=2))
+
+
+def problems(lines: list[str]) -> list[str]:
+    bad = []
+    for line in lines:
+        low = line.lower()
+        is_problem = (
+            re.search(r"\b(ERROR|WARN(ING)?)\b", line)
+            or "[desastres] error" in low
+            or ("[scripting]" in low and "error" in low)
+        )
+        if is_problem and not any(b.lower() in low for b in BENIGN):
+            bad.append(line)
+    return bad
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    bds = Path(sys.argv[1]).resolve()
+    if not (bds / "bedrock_server").exists():
+        print(f"no encuentro bedrock_server en {bds}")
+        return 2
+    if not (ROOT / "packs/BP/scripts/main.js").exists():
+        print("falta packs/BP/scripts/main.js: corre npm run build")
+        return 2
+    set_properties(bds)
+    install_packs(bds)
+    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    failures: list[str] = []
+    all_lines: list[str] = []
+    with LOG_FILE.open("w") as log:
+        # ----------------------------------------------------------- primera sesión
+        print("1) servidor nuevo, mundo plano")
+        s = Server(bds, log)
+        try:
+            s.start()
+            s.wait_for(r"\[Desastres\] cargado v", 30)
+            print("  ok  scripts cargados")
+            s.send("tickingarea add 0 -64 0 31 0 31 prueba")
+            time.sleep(4)
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta")
+            s.expect("scriptevent desastres:tormenta fuerte", r"\[Desastres\] tormenta iniciada: fuerte \(debug\)")
+            s.expect("scriptevent desastres:rayo 4 -60 4", r"\[Desastres\] rayo en 4\.0 -60\.0 4\.0")
+            s.expect("setblock 8 -60 8 desastres:nucleo_tormenta", r"\[Desastres\] núcleo colocado en 8 -60 8")
+            s.wait_for(r"\[Desastres\] núcleo: rayo gigante en 8 -60 8", 10)
+            print("  ok  el núcleo se cargó y recibió el rayo gigante")
+            s.expect("scriptevent desastres:centella 20 -58 20", r"\[Desastres\] centella en 20\.0 -58\.0 20\.0")
+            s.expect("scriptevent desastres:tormenta saltar", r"\[Desastres\] aviso saltado")
+            s.wait_for(r"\[Desastres\] rayo al núcleo en 8 -60 8", 20, s.mark())
+            print("  ok  en plena tormenta el núcleo atrae rayos")
+            s.expect("scriptevent desastres:tormenta extrema", r"\[Desastres\] tormenta cambiada a extrema \(debug\)")
+            s.expect("scriptevent desastres:rayo", r"\[Desastres\] rayo: no hay dónde")
+            time.sleep(7)  # el estado se guarda cada 5 s
+            s.wait_for(r"próxima tormenta natural en", 30)
+            print("  ok  tormentas naturales programadas")
+        except AssertionError as e:
+            failures.append(f"sesión 1: {e}")
+        finally:
+            s.stop()
+            all_lines += s.lines
+        # ----------------------------------------------------------- reinicio a media tormenta
+        print("2) reinicio a media tormenta (+ jugadores simulados)")
+        enable_beta_apis(bds / "worlds" / LEVEL / "level.dat")
+        add_test_pack(bds)
+        s = Server(bds, log)
+        try:
+            s.start()
+            s.wait_for(r"\[Desastres\] tormenta reanudada: extrema en el tick \d+", 30)
+            print("  ok  la tormenta se reanudó")
+            time.sleep(3)
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta")
+            s.expect("scriptevent desastres:tormenta detener", r"\[Desastres\] tormenta terminada: extrema \(detenida\)")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta")
+            s.expect("setblock 8 -60 8 air", r"")
+            # Comandos que el script usa con jugadores: que la sintaxis sea válida.
+            for cmd in ("fog @a push desastres:tormenta_2 desastres_tormenta", "fog @a remove desastres_tormenta",
+                        "camerashake add @a 0.60 0.45 positional"):
+                line = s.wait_for(r"No targets matched|Syntax error|Unknown command|\S", 10, s.send(cmd))
+                if "Syntax error" in line or "Unknown command" in line:
+                    raise AssertionError(f"comando inválido: {cmd} → {line}")
+            print("  ok  sintaxis de fog y camerashake")
+            # ----- con jugadores (simulados): lluvia, niebla, relámpagos, rayos alrededor y directos
+            s.expect("scriptevent prueba:jugador supervivencia 0 -60 0", r"\[Prueba\] jugador simulado Prueba1")
+            s.expect("scriptevent prueba:jugador creativo 40 -60 40", r"\[Prueba\] jugador simulado Prueba2")
+            s.expect("setblock 24 -60 0 lightning_rod", r"")
+            s.expect("scriptevent desastres:tormenta extrema", r"\[Desastres\] tormenta iniciada: extrema")
+            s.expect("scriptevent desastres:tormenta saltar", r"\[Desastres\] aviso saltado")
+            s.expect("scriptevent desastres:rayo 26 -60 2", r"\[Desastres\] rayo desviado al pararrayos en 24 -60 0")
+            s.wait_for(r"\[Desastres\] pararrayos reconocidos: [1-8]", 5)
+            print("  ok  pararrayos reconocidos y desvían el rayo")
+            s.expect("scriptevent desastres:centella", r"\[Desastres\] centella en")
+            time.sleep(40)  # tormenta extrema en pleno con dos jugadores
+            s.expect("scriptevent prueba:vida", r"\[Prueba\] Prueba1 vida")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta · .* · rayos ([2-9]|\d\d+) ·")
+            s.expect("scriptevent desastres:tormenta detener", r"\[Desastres\] tormenta terminada: extrema \(detenida\)")
+            s.expect("scriptevent prueba:salir", r"\[Prueba\] jugadores simulados fuera")
+        except AssertionError as e:
+            failures.append(f"sesión 2: {e}")
+        finally:
+            s.stop()
+            all_lines += s.lines
+    bad = problems(all_lines)
+    if bad:
+        failures.append("errores o avisos en el registro:\n    " + "\n    ".join(bad[:40]))
+    if failures:
+        print("FALLÓ:")
+        for f in failures:
+            print(" -", f)
+        print(f"registro completo: {LOG_FILE.relative_to(ROOT)}")
+        return 1
+    print(f"OK: sin errores de contenido ni de scripts ({len(all_lines)} líneas, registro en {LOG_FILE.relative_to(ROOT)})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

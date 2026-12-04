@@ -3,3 +3,4 @@ node_modules/
 build/
 packs/BP/scripts/
 *.log
+__pycache__/

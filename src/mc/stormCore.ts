@@ -68,6 +68,7 @@ export function onCorePlaced(block: Block, dim: Dimension): void {
       system.clearRun(run);
       charging.delete(key);
       performStrike(dim, { x: l.x + 0.5, y: l.y + 1, z: l.z + 0.5 }, { big: true, terrain: false, absorbed: true, quality: getSettings().calidad });
+      log(`núcleo: rayo gigante en ${l.x} ${l.y} ${l.z}`);
       if (dim.id !== OVERWORLD_ID) {
         for (const p of dim.getPlayers({ location: at, maxDistance: 24 })) {
           p.onScreenDisplay.setActionBar("§7La tormenta solo puede formarse en el mundo normal");

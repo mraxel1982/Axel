@@ -41,7 +41,7 @@ export function rainAround(player: Player, now: number, info: PhaseInfo, wind: W
   const { wx, wz } = windVector(wind);
   const slant = 0.35;
   // Arriba del techo (si hay) para que la lluvia choque con él y no caiga adentro de la casa.
-  const y = Math.max(head.y + 11, (topY ?? -Infinity) + 1.5);
+  const y = Math.min(player.dimension.heightRange.max - 1, Math.max(head.y + 11, (topY ?? -Infinity) + 1.5));
   const at: Vector3 = {
     // Se corre contra el viento para que la lluvia inclinada caiga sobre el jugador, y hacia donde camina.
     x: head.x - wx * slant * 11 + vel.x * 10,
@@ -86,7 +86,8 @@ export function cloudFlash(player: Player, now: number, quality: Quality, distan
   const underground = shelterOf(player, now).shelter.underground;
   const head = player.getHeadLocation();
   const angle = range(mathRng, 0, Math.PI * 2);
-  const dist = distant ? range(mathRng, 45, 75) : range(mathRng, 22, 55);
+  // No muy lejos: más allá los chunks pueden no estar cargados y la partícula no se crea.
+  const dist = distant ? range(mathRng, 38, 56) : range(mathRng, 20, 44);
   const center = {
     x: head.x + Math.cos(angle) * dist,
     y: Math.min(player.dimension.heightRange.max - 2, Math.max(head.y + 35, 120) + range(mathRng, 0, 25)),
@@ -106,7 +107,11 @@ export function cloudFlash(player: Player, now: number, quality: Quality, distan
     drawBolt(player, segments, "nube", quality);
     const glow = new MolangVariableMap();
     glow.setFloat("variable.size", range(mathRng, 14, 26));
-    player.spawnParticle(PARTICLES.destello, center, glow);
+    try {
+      player.spawnParticle(PARTICLES.destello, center, glow);
+    } catch {
+      // Chunk sin cargar: solo se oye el trueno.
+    }
   }
   playThunder(player, center, { close: false, muffled: underground, boost: 0.8 });
 }

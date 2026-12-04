@@ -43,9 +43,13 @@ export function drawBolt(
     vars.setFloat("variable.width", seg.width * s.width);
     vars.setFloat("variable.life", s.life * (seg.branch ? 0.75 : 1));
     vars.setFloat("variable.alpha", s.alpha * alphaScale);
-    target.spawnParticle(PARTICLES.rayoNucleo, p.center, vars);
-    // El halo azul es lo más caro: en calidad baja solo en el canal principal.
-    if (quality !== "baja" || !seg.branch) target.spawnParticle(PARTICLES.rayoHalo, p.center, vars);
+    try {
+      target.spawnParticle(PARTICLES.rayoNucleo, p.center, vars);
+      // El halo azul es lo más caro: en calidad baja solo en el canal principal.
+      if (quality !== "baja" || !seg.branch) target.spawnParticle(PARTICLES.rayoHalo, p.center, vars);
+    } catch {
+      // Segmento en un chunk sin cargar o fuera del mundo: se omite y se sigue con el resto.
+    }
   }
 }
 
