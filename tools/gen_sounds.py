@@ -181,7 +181,10 @@ def write_ogg(name: str, x: np.ndarray) -> None:
             w.setframerate(SR)
             w.writeframes(pcm.tobytes())
         subprocess.run(
-            ["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "3", str(OUT / f"{name}.ogg")],
+            [
+                "ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "3",
+                "-fflags", "+bitexact", "-flags:a", "+bitexact", "-serial_offset", "7", str(OUT / f"{name}.ogg"),
+            ],
             check=True,
         )
 
