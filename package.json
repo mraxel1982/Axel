@@ -1,0 +1,21 @@
+{
+  "name": "desastres-naturales-tormenta",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Add-on de Minecraft Bedrock: Desastres Naturales - Tormenta Eléctrica",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "package": "node tools/build.mjs --package",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json && python3 tools/check_packs.py",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@minecraft/server": "2.0.0",
+    "@minecraft/server-ui": "2.0.0",
+    "@types/node": "26.6.11",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}
