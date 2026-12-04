@@ -95,6 +95,7 @@ export const ICONS = {
   extrema: "textures/ui/desastres/extrema",
   detener: "textures/ui/desastres/detener",
   ajustes: "textures/ui/desastres/ajustes",
+  adelantar: "textures/ui/desastres/adelantar",
 } as const;
 
 /** Propiedades dinámicas guardadas en el mundo. */

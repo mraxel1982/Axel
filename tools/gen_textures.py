@@ -282,6 +282,19 @@ def icon_stop() -> Image.Image:
     return img
 
 
+def icon_forward() -> Image.Image:
+    """Dos flechas (adelantar fase), en el azul de los rayos."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    layer = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for ox in (3, 15):
+        d.polygon([(ox, 6), (ox + 13, 16), (ox, 26)], fill=(98, 200, 255, 255))
+    img = Image.alpha_composite(img, layer.filter(ImageFilter.GaussianBlur(1.5)))
+    img = Image.alpha_composite(img, layer)
+    ImageDraw.Draw(img).line([(5, 10), (10, 14)], fill=(235, 248, 255, 230), width=2)
+    return img
+
+
 def icon_gear() -> Image.Image:
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -342,6 +355,7 @@ def main() -> None:
         "extrema": icon_bolt((240, 60, 60), double=True),
         "detener": icon_stop(),
         "ajustes": icon_gear(),
+        "adelantar": icon_forward(),
     }
     for name, img in icons.items():
         save(img, RP / f"textures/ui/desastres/{name}.png")

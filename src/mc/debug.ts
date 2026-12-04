@@ -1,5 +1,6 @@
 import { Player, system, type Dimension, type Vector3 } from "@minecraft/server";
 import { isIntensity } from "../core/intensity.ts";
+import { phaseLabel } from "../core/hud.ts";
 import { ballSpawnPoint, spawnBall } from "./ballLightning.ts";
 import { findRod } from "./lightningRods.ts";
 import { guard, log } from "./log.ts";
@@ -8,14 +9,20 @@ import { getSettings } from "./persist.ts";
 import { overworld, topBlockY } from "./players.ts";
 import { storm, stormStatus } from "./storm.ts";
 import { performStrike } from "./strike.ts";
+import { spawnTornado } from "./tornado.ts";
 
 /**
  * Comandos de prueba (requieren permisos de operador):
- *   /scriptevent desastres:tormenta <debil|fuerte|extrema|detener|estado|saltar>
+ *   /scriptevent desastres:tormenta <debil|fuerte|extrema|detener|estado|adelantar|saltar|oleada>
+ *   /scriptevent desastres:tornado [x y z]
+ *   /scriptevent desastres:granizo
  *   /scriptevent desastres:rayo [x y z]
  *   /scriptevent desastres:centella [x y z]
  *   /scriptevent desastres:natural ahora
  */
+
+/** El tornado del comando baja a esta distancia frente al jugador. */
+const TORNADO_AHEAD = 28;
 
 function reply(source: unknown, text: string): void {
   log(text);
@@ -28,15 +35,21 @@ function parseXYZ(message: string): Vector3 | undefined {
   return { x: parts[0]!, y: parts[1]!, z: parts[2]! };
 }
 
+/** Quien ejecutó el comando, o el primer jugador del mundo normal. */
+function playerFor(source: unknown): Player | undefined {
+  return source instanceof Player ? source : overworld().getPlayers()[0];
+}
+
 /** Dónde actuar: coordenadas dadas, o frente a quien ejecutó el comando, o el primer jugador. */
-function placeFor(source: unknown, message: string): { dim: Dimension; at: Vector3 } | undefined {
+function placeFor(source: unknown, message: string, ahead = 12): { dim: Dimension; at: Vector3 } | undefined {
   const xyz = parseXYZ(message);
   if (xyz) return { dim: source instanceof Player ? source.dimension : overworld(), at: xyz };
-  const player = source instanceof Player ? source : overworld().getPlayers()[0];
+  const player = playerFor(source);
   if (!player) return undefined;
   const view = player.getViewDirection();
-  const x = player.location.x + view.x * 12;
-  const z = player.location.z + view.z * 12;
+  const flat = Math.hypot(view.x, view.z) || 1;
+  const x = player.location.x + (view.x / flat) * ahead;
+  const z = player.location.z + (view.z / flat) * ahead;
   const top = topBlockY(player.dimension, x, z);
   if (top === undefined) return undefined;
   return { dim: player.dimension, at: { x: Math.floor(x) + 0.5, y: top + 1, z: Math.floor(z) + 0.5 } };
@@ -49,14 +62,30 @@ function handle(id: string, message: string, source: unknown): void {
       if (isIntensity(arg)) {
         storm.start(arg, "debug");
         reply(source, `tormenta ${arg}: ${stormStatus()}`);
+      } else if (arg === "adelantar") {
+        const phase = storm.advancePhase();
+        reply(source, phase ? `fase adelantada: ${phase === "terminada" ? "fin" : phaseLabel(phase)}` : "no hay tormenta");
       } else if (arg === "saltar") {
-        reply(source, storm.skipWarning() ? "aviso saltado: llega la tormenta" : "no hay aviso que saltar");
+        reply(source, storm.skipToStorm() ? "saltado a la tormenta" : "no hay tormenta");
+      } else if (arg === "oleada") {
+        reply(source, storm.forceWave(source instanceof Player ? source : undefined));
       } else if (arg === "detener") {
         storm.stop("detenida");
         reply(source, "tormenta detenida");
       } else {
         reply(source, `estado: ${stormStatus()}`);
       }
+      return;
+    case "desastres:tornado": {
+      const anchor = playerFor(source);
+      const place = placeFor(source, message, TORNADO_AHEAD);
+      if (!anchor || !place) return reply(source, "tornado: no hay dónde (da coordenadas x y z)");
+      const ok = spawnTornado(place.dim, place.at, anchor, { shot: true });
+      reply(source, ok ? `tornado en ${place.at.x.toFixed(1)} ${place.at.z.toFixed(1)}` : "tornado: no se pudo (solo en el mundo normal, en un lugar cargado y máximo 6)");
+      return;
+    }
+    case "desastres:granizo":
+      reply(source, storm.forceHail() ? "granizo por 30 s" : "granizo: no hay tormenta");
       return;
     case "desastres:rayo": {
       const place = placeFor(source, message);

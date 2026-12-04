@@ -69,3 +69,13 @@ export function dueWave(plan: StormPlan, info: PhaseInfo, wavesFired: number): n
   if (!wave || info.phaseProgress < wave.at) return undefined;
   return wavesFired;
 }
+
+/** La calma tensa antes de que bajen los tornados: 6 s. */
+export const CALM_TICKS = 120;
+const CALM_RAIN = 0.3;
+const CALM_WIND = 0.4;
+
+/** Durante la calma la lluvia y el viento casi se detienen (el cielo sigue negro y los rayos siguen). */
+export function calmInfo(info: PhaseInfo): PhaseInfo {
+  return { ...info, rain: info.rain * CALM_RAIN, wind: info.wind * CALM_WIND };
+}

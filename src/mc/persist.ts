@@ -1,4 +1,5 @@
 import { world } from "@minecraft/server";
+import { mathRng } from "../core/random.ts";
 import { parseSettings, serializeSettings, type Settings } from "../core/settings.ts";
 import { parseStormState, serializeStormState, type StormState } from "../core/stormState.ts";
 import { PROPS } from "./constants.ts";
@@ -15,8 +16,9 @@ export function saveSettings(settings: Settings): void {
   world.setDynamicProperty(PROPS.settings, serializeSettings(settings));
 }
 
+/** Estado guardado (una tormenta de la v1 se convierte y se le sortea un plan nuevo). */
 export function loadStormState(): StormState | undefined {
-  return parseStormState(world.getDynamicProperty(PROPS.storm));
+  return parseStormState(world.getDynamicProperty(PROPS.storm), mathRng);
 }
 
 export function saveStormState(state: StormState | undefined): void {

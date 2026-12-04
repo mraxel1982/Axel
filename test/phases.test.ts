@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROFILES } from "../src/core/intensity.ts";
 import {
+  elapsedForIntensity,
+  flashesAllowed,
   fogLevelFor,
   nextPhaseElapsed,
   nextStrikeDelay,
@@ -9,6 +11,7 @@ import {
   phaseStart,
   strikeRingFor,
   totalTicks,
+  vanillaWeather,
   PHASE_ORDER,
 } from "../src/core/phases.ts";
 import { createRng } from "../src/core/random.ts";
@@ -132,4 +135,42 @@ test("strikes during drizzle are rare and far away", () => {
   const [min, max] = strikeRingFor(info, P);
   assert.ok(min >= 30 && max > min);
   assert.deepEqual(strikeRingFor(phaseAt(4500, P), P), P.strikeRadius);
+});
+
+test("vanilla weather: clear while clouds arrive, rain from mid-drizzle, thunder in the storm, clear at 60 % of leaving", () => {
+  const at = (phase: "nubes" | "llovizna" | "tormenta" | "alejandose", k: number) => vanillaWeather(phaseAt(phaseStart(phase, X) + Math.round(k * phaseLength(phase)), X));
+  const phaseLength = (phase: "nubes" | "llovizna" | "tormenta" | "alejandose") =>
+    ({ nubes: X.cloudsTicks, llovizna: X.drizzleTicks, tormenta: X.stormTicks, alejandose: X.leavingTicks })[phase];
+  assert.equal(at("nubes", 0.1), "despejado");
+  assert.equal(at("nubes", 0.95), "despejado");
+  assert.equal(at("llovizna", 0.3), "despejado");
+  assert.equal(at("llovizna", 0.55), "lluvia");
+  assert.equal(at("tormenta", 0.01), "tormenta");
+  assert.equal(at("tormenta", 0.99), "tormenta");
+  assert.equal(at("alejandose", 0.3), "lluvia");
+  assert.equal(at("alejandose", 0.65), "despejado");
+  assert.equal(vanillaWeather(phaseAt(totalTicks(X), X)), "despejado");
+});
+
+test("cloud flashes start in the second half of the clouds and stop when the storm has faded", () => {
+  assert.equal(flashesAllowed(phaseAt(phaseStart("nubes", P) + 300, P)), false);
+  assert.equal(flashesAllowed(phaseAt(phaseStart("nubes", P) + 1000, P)), true);
+  assert.equal(flashesAllowed(phaseAt(phaseStart("llovizna", P) + 10, P)), true);
+  assert.equal(flashesAllowed(phaseAt(phaseStart("tormenta", P) + 10, P)), true);
+  assert.equal(flashesAllowed(phaseAt(phaseStart("alejandose", P) + 100, P)), true);
+  assert.equal(flashesAllowed(phaseAt(totalTicks(P) - 5, P)), false, "almost no strength left");
+});
+
+test("changing the intensity keeps the phase and how far into it the storm is", () => {
+  const F = PROFILES.fuerte;
+  // A la mitad de la tormenta débil (2400) → a la mitad de la extrema (4800).
+  const e = elapsedForIntensity(phaseStart("tormenta", P) + 1200, P, X);
+  assert.equal(e, phaseStart("tormenta", X) + 2400);
+  const info = phaseAt(e, X);
+  assert.equal(info.phase, "tormenta");
+  assert.ok(Math.abs(info.phaseProgress - 0.5) < 1e-9);
+  // Las nubes duran lo mismo en todas: mismo tick.
+  assert.equal(elapsedForIntensity(700, P, F), 700);
+  // Al final de todo se queda al final.
+  assert.equal(elapsedForIntensity(totalTicks(X), X, P), totalTicks(P));
 });

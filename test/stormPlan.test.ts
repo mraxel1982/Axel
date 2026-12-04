@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PROFILES } from "../src/core/intensity.ts";
 import { phaseAt, phaseStart } from "../src/core/phases.ts";
 import { createRng } from "../src/core/random.ts";
-import { dueWave, hailStrength, isStormPlan, planStorm, type StormPlan } from "../src/core/stormPlan.ts";
+import { CALM_TICKS, calmInfo, dueWave, hailStrength, isStormPlan, planStorm, type StormPlan } from "../src/core/stormPlan.ts";
 
 test("a weak storm has no hail and no tornadoes", () => {
   const plan = planStorm(PROFILES.debil, createRng(1));
@@ -67,4 +67,16 @@ test("dueWave fires each wave once, in order, only during the storm phase", () =
   assert.equal(dueWave(plan, stormAt(0.75), 1), 1);
   assert.equal(dueWave(plan, stormAt(0.9), 2), undefined);
   assert.equal(dueWave(plan, phaseAt(0, P), 0), undefined);
+});
+
+test("the tense calm before the tornadoes lasts 6 s and quiets the rain and wind", () => {
+  assert.equal(CALM_TICKS, 120);
+  const X = PROFILES.extrema;
+  const info = phaseAt(phaseStart("tormenta", X) + 2000, X);
+  const calm = calmInfo(info);
+  assert.ok(calm.rain < info.rain * 0.5 && calm.rain > 0, `rain ${calm.rain}`);
+  assert.ok(calm.wind < info.wind * 0.6 && calm.wind > 0, `wind ${calm.wind}`);
+  assert.equal(calm.phase, info.phase);
+  assert.equal(calm.darkness, info.darkness, "the sky stays dark");
+  assert.equal(calm.strength, info.strength);
 });

@@ -1,17 +1,19 @@
 import { GameMode, system, type Player } from "@minecraft/server";
 import { ActionFormData, FormCancelationReason, ModalFormData } from "@minecraft/server-ui";
-import { formatDuration, phaseLabel } from "../core/hud.ts";
-import { INTENSITIES, PROFILES } from "../core/intensity.ts";
+import { eventTag, formatDuration, phaseLabel } from "../core/hud.ts";
+import { PROFILES } from "../core/intensity.ts";
 import { FREQUENCIES } from "../core/scheduler.ts";
-import { QUALITIES, type Settings } from "../core/settings.ts";
+import { DESTRUCTIONS, QUALITIES, type Settings } from "../core/settings.ts";
 import { ICONS } from "./constants.ts";
 import { guard, logError } from "./log.ts";
 import { daysUntilNatural, rescheduleNatural } from "./natural.ts";
 import { getSettings, saveSettings } from "./persist.ts";
 import { storm } from "./storm.ts";
+import { tornadoCount } from "./tornado.ts";
 
 const FREQUENCY_LABELS = ["Rara (cada 5-9 días)", "Normal (cada 2.5-5 días)", "Frecuente (cada 1-2.5 días)"];
 const QUALITY_LABELS = ["Baja (para celular)", "Normal", "Alta"];
+const DESTRUCTION_LABELS = ["Todo (también casas)", "Solo naturaleza (árboles, pasto y tierra)", "Nada (solo empujan)"];
 
 function statusText(): string {
   const info = storm.phaseInfo();
@@ -19,7 +21,10 @@ function statusText(): string {
   const lines: string[] = [];
   if (info && intensity) {
     const p = PROFILES[intensity];
-    lines.push(`§fEstado: ${p.color}Tormenta ${p.label}§f · ${phaseLabel(info.phase)} · quedan ${formatDuration(storm.remainingTicks())}`);
+    const tag = eventTag(storm.isCalm() || tornadoCount() > 0, storm.hailNow(info) > 0);
+    lines.push(
+      `§fEstado: ${p.color}Tormenta ${p.label}§f · ${phaseLabel(info.phase)}${tag ? ` ${tag}§f` : ""} · quedan ${formatDuration(storm.remainingTicks())}`,
+    );
   } else {
     lines.push("§fEstado: §aCielo despejado");
   }
@@ -55,27 +60,31 @@ export function openCoreMenu(player: Player): void {
     player.onScreenDisplay.setActionBar("§cSolo en modo creativo");
     return;
   }
-  const form = new ActionFormData()
-    .title("§l§bNúcleo de Tormenta")
-    .body(statusText())
-    .button("§2Tormenta Débil\n§8Lluvia y pocos rayos", ICONS.debil)
-    .button("§6Tormenta Fuerte\n§8Rayos frecuentes y viento", ICONS.fuerte)
-    .button("§4Tormenta Extrema\n§8Caos eléctrico", ICONS.extrema)
-    .button("§0Detener tormenta", ICONS.detener)
-    .button("§0Ajustes", ICONS.ajustes);
+  const form = new ActionFormData().title("§l§bNúcleo de Tormenta").body(statusText());
+  const actions: (() => void)[] = [];
+  const add = (text: string, icon: string, action: () => void): void => {
+    form.button(text, icon);
+    actions.push(action);
+  };
+  add("§2Tormenta Débil\n§8Nubes, llovizna y pocos rayos", ICONS.debil, () => storm.start("debil", "menu"));
+  add("§6Tormenta Fuerte\n§8Granizo y 1-2 tornados", ICONS.fuerte, () => storm.start("fuerte", "menu"));
+  add("§4Tormenta Extrema\n§8Todo al máximo: 3-5 tornados", ICONS.extrema, () => storm.start("extrema", "menu"));
+  if (storm.isActive()) {
+    add("§1Adelantar fase\n§8Pasa a lo que sigue", ICONS.adelantar, () => {
+      const phase = storm.advancePhase();
+      if (phase) player.onScreenDisplay.setActionBar(`§bAhora: ${phase === "terminada" ? "la tormenta termina" : phaseLabel(phase)}`);
+    });
+  }
+  add("§0Detener tormenta", ICONS.detener, () => {
+    if (storm.isActive()) storm.stop("detenida");
+    else player.onScreenDisplay.setActionBar("§7No hay ninguna tormenta");
+  });
+  add("§0Ajustes", ICONS.ajustes, () => openSettings(player));
   showWithRetry(
     () => form.show(player),
     guard("menú:respuesta", (r) => {
       if (r.canceled || r.selection === undefined) return;
-      const intensity = INTENSITIES[r.selection];
-      if (intensity) {
-        storm.start(intensity, "menu");
-      } else if (r.selection === 3) {
-        if (storm.isActive()) storm.stop("detenida");
-        else player.onScreenDisplay.setActionBar("§7No hay ninguna tormenta");
-      } else if (r.selection === 4) {
-        openSettings(player);
-      }
+      actions[r.selection]?.();
     }),
   );
 }
@@ -89,18 +98,27 @@ function openSettings(player: Player): void {
     .toggle("Daño al terreno (fuego, pasto quemado, arena a vidrio)", { defaultValue: s.danoTerreno })
     .toggle("Rayos directos a jugadores a cielo abierto", { defaultValue: s.rayosAJugadores })
     .dropdown("Calidad de los efectos", QUALITY_LABELS, { defaultValueIndex: QUALITIES.indexOf(s.calidad) })
+    .dropdown("Lo que destruyen los tornados", DESTRUCTION_LABELS, { defaultValueIndex: DESTRUCTIONS.indexOf(s.destruccionTornado) })
+    .toggle("El granizo lastima (survival, a cielo abierto)", { defaultValue: s.granizoLastima })
+    .toggle("Tomas de cine en creativo (Núcleo y tornados)", { defaultValue: s.tomasDeCine })
+    .toggle("Mostrar la barra de la tormenta abajo", { defaultValue: s.mostrarBarra })
     .submitButton("Guardar");
   showWithRetry(
     () => form.show(player),
     guard("ajustes:respuesta", (r) => {
       const v = r.formValues;
       if (r.canceled || !v) return;
+      const bool = (i: number, fallback: boolean): boolean => (typeof v[i] === "boolean" ? (v[i] as boolean) : fallback);
       const next: Settings = {
-        naturales: typeof v[0] === "boolean" ? v[0] : s.naturales,
+        naturales: bool(0, s.naturales),
         frecuencia: (typeof v[1] === "number" && FREQUENCIES[v[1]]) || s.frecuencia,
-        danoTerreno: typeof v[2] === "boolean" ? v[2] : s.danoTerreno,
-        rayosAJugadores: typeof v[3] === "boolean" ? v[3] : s.rayosAJugadores,
+        danoTerreno: bool(2, s.danoTerreno),
+        rayosAJugadores: bool(3, s.rayosAJugadores),
         calidad: (typeof v[4] === "number" && QUALITIES[v[4]]) || s.calidad,
+        destruccionTornado: (typeof v[5] === "number" && DESTRUCTIONS[v[5]]) || s.destruccionTornado,
+        granizoLastima: bool(6, s.granizoLastima),
+        tomasDeCine: bool(7, s.tomasDeCine),
+        mostrarBarra: bool(8, s.mostrarBarra),
       };
       saveSettings(next);
       if (next.frecuencia !== s.frecuencia || (next.naturales && !s.naturales)) rescheduleNatural();

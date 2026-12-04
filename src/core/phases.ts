@@ -133,3 +133,44 @@ export function strikeRingFor(i: PhaseInfo, p: IntensityProfile): readonly [numb
   if (i.phase !== "llovizna") return p.strikeRadius;
   return [DRIZZLE_STRIKE_MIN_RADIUS, Math.max(p.strikeRadius[1], DRIZZLE_STRIKE_MIN_RADIUS + 14)];
 }
+
+function phaseLength(phase: Phase, p: IntensityProfile): number {
+  return durations(p)[PHASE_ORDER.indexOf(phase)] ?? 0;
+}
+
+/** Al cambiar la fuerza a media tormenta: misma fase y mismo avance dentro de ella. */
+export function elapsedForIntensity(elapsed: number, from: IntensityProfile, to: IntensityProfile): number {
+  const i = phaseAt(elapsed, from);
+  if (i.phase === "terminada") return totalTicks(to);
+  return phaseStart(i.phase, to) + Math.round(i.phaseProgress * phaseLength(i.phase, to));
+}
+
+/** Clima de Minecraft que acompaña cada momento de la tormenta. */
+export type VanillaWeather = "despejado" | "lluvia" | "tormenta";
+
+/** En la llovizna la lluvia vanilla empieza a la mitad; al alejarse se despeja al 60 %. */
+const DRIZZLE_RAIN_FROM = 0.5;
+const LEAVING_CLEAR_AT = 0.6;
+
+export function vanillaWeather(i: PhaseInfo): VanillaWeather {
+  switch (i.phase) {
+    case "llovizna":
+      return i.phaseProgress >= DRIZZLE_RAIN_FROM ? "lluvia" : "despejado";
+    case "tormenta":
+      return "tormenta";
+    case "alejandose":
+      return i.phaseProgress < LEAVING_CLEAR_AT ? "lluvia" : "despejado";
+    default:
+      return "despejado";
+  }
+}
+
+/** Relámpagos entre nubes: desde la segunda mitad de las nubes y mientras a la tormenta le quede fuerza. */
+const CLOUD_FLASH_FROM = 0.5;
+const MIN_FLASH_STRENGTH = 0.05;
+
+export function flashesAllowed(i: PhaseInfo): boolean {
+  if (i.phase === "terminada") return false;
+  if (i.phase === "nubes") return i.phaseProgress >= CLOUD_FLASH_FROM;
+  return i.strength > MIN_FLASH_STRENGTH;
+}
