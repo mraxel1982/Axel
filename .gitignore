@@ -4,3 +4,4 @@ build/
 packs/BP/scripts/
 *.log
 __pycache__/
+dist/

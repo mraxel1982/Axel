@@ -1,9 +1,10 @@
-import { EntityDamageCause, MolangVariableMap, world, type Dimension, type Vector3 } from "@minecraft/server";
+import { EntityDamageCause, MolangVariableMap, Player, world, type Dimension, type Vector3 } from "@minecraft/server";
 import { ballExpired, steerBall, type BallState } from "../core/ball.ts";
 import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
 import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
 import { isUnloadedError, log, logError } from "./log.ts";
+import { getSettings } from "./persist.ts";
 import { distance, topBlockY } from "./players.ts";
 
 /** La centella es un objeto del script (no una entidad): nada se queda guardado si se cierra el mundo. */
@@ -73,8 +74,11 @@ function burst(dim: Dimension, pos: Vector3, quality: Quality, violent: boolean)
 
 function explode(dim: Dimension, pos: Vector3, quality: Quality): void {
   burst(dim, pos, quality, true);
+  // Con "rayos a jugadores" apagado, la centella tampoco lastima jugadores (solo mobs).
+  const hurtPlayers = getSettings().rayosAJugadores;
   for (const e of dim.getEntities({ location: pos, maxDistance: 2.5, excludeTypes: IGNORED_ENTITIES })) {
-    if (e.isValid) e.applyDamage(4, { cause: EntityDamageCause.lightning });
+    if (!e.isValid || (!hurtPlayers && e instanceof Player)) continue;
+    e.applyDamage(4, { cause: EntityDamageCause.lightning });
   }
 }
 
