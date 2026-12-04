@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRng } from "../src/core/random.ts";
-import { DAY_TICKS, isDue, nextNaturalStormTime, pickNaturalIntensity } from "../src/core/scheduler.ts";
+import { DAY_TICKS, isDue, needsReschedule, nextNaturalStormTime, pickNaturalIntensity } from "../src/core/scheduler.ts";
 
 test("frecuente schedules between 1 and 2.5 days ahead", () => {
   for (let seed = 0; seed < 200; seed++) {
@@ -36,4 +36,18 @@ test("isDue compares against the scheduled tick", () => {
   assert.equal(isDue(99, 100), false);
   assert.equal(isDue(100, 100), true);
   assert.equal(isDue(500, 100), true);
+});
+
+test("needsReschedule when nothing is scheduled", () => {
+  assert.equal(needsReschedule(1000, undefined, "normal"), true);
+});
+
+test("needsReschedule keeps a schedule inside the frequency window", () => {
+  assert.equal(needsReschedule(0, 3 * DAY_TICKS, "normal"), false);
+  assert.equal(needsReschedule(5000, 1000, "normal"), false); // ya toca: isDue se encarga
+});
+
+test("needsReschedule when the schedule is absurdly far (time was set back)", () => {
+  assert.equal(needsReschedule(0, 40 * DAY_TICKS, "normal"), true);
+  assert.equal(needsReschedule(0, 40 * DAY_TICKS, "rara"), true);
 });

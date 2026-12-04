@@ -136,8 +136,8 @@ def crystal_flipbook(frames: int = 8) -> Image.Image:
         base = hex_rgb("#1b6fd1")[None, None] * facet[..., None]
         light = hex_rgb("#bff6ff")[None, None]
         rgb = base * (1 - core[..., None]) + light * core[..., None]
-        alpha = 150 + 105 * core
-        frame = np.dstack([rgb, alpha])
+        # Opaco: todas las partes de un bloque deben usar el mismo render_method y el modelo es "opaque".
+        frame = np.dstack([rgb, np.full_like(core, 255.0)])
         # chispas que recorren el cristal
         for _ in range(4):
             x, y = rng.randrange(16), rng.randrange(16)

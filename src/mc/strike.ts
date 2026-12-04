@@ -1,0 +1,89 @@
+import { EntityDamageCause, MolangVariableMap, type Dimension, type Vector3 } from "@minecraft/server";
+import { generateBolt } from "../core/bolt.ts";
+import { mathRng, range } from "../core/random.ts";
+import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
+import { drawFlickeringBolt } from "./boltRender.ts";
+import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
+import { strikeFeedbackAll } from "./feedback.ts";
+import { logError } from "./log.ts";
+import { electrifyWater, isWater, scorchGround } from "./terrain.ts";
+
+export interface StrikeOptions {
+  /** Rayo enorme (el del Núcleo al colocarlo). */
+  big?: boolean;
+  /** Daño al terreno: rayo vanilla (fuego) y marcas en el suelo. */
+  terrain: boolean;
+  /** Lo recibe un pararrayos o el Núcleo: sin fuego, sin daño, solo chispas. */
+  absorbed?: boolean;
+  quality: Quality;
+}
+
+const SEGMENTS_BY_QUALITY: Readonly<Record<Quality, number>> = { baja: 48, normal: 120, alta: 180 };
+
+function vars(values: Record<string, number>): MolangVariableMap {
+  const m = new MolangVariableMap();
+  for (const [k, v] of Object.entries(values)) m.setFloat(`variable.${k}`, v);
+  return m;
+}
+
+/** Chispas, brasas, humo, onda y destello en el punto de impacto. */
+export function impactEffects(dim: Dimension, ground: Vector3, big: boolean, quality: Quality): void {
+  const mul = QUALITY_MULTIPLIER[quality];
+  const up = { x: ground.x, y: ground.y + 0.15, z: ground.z };
+  dim.spawnParticle(PARTICLES.destello, { x: ground.x, y: ground.y + 0.8, z: ground.z }, vars({ size: big ? 7 : 3.2 }));
+  dim.spawnParticle(PARTICLES.onda, up, vars({ size: big ? 10 : 4.5 }));
+  dim.spawnParticle(PARTICLES.chispas, up, vars({ count: Math.round((big ? 70 : 32) * mul), power: big ? 1.7 : 1 }));
+  dim.spawnParticle(PARTICLES.arco, { x: ground.x, y: ground.y + 0.6, z: ground.z }, vars({ count: Math.round((big ? 14 : 6) * mul), radius: big ? 2.5 : 1.3 }));
+  if (quality !== "baja" || big) {
+    dim.spawnParticle(PARTICLES.brasas, up, vars({ count: Math.round((big ? 30 : 14) * mul) }));
+    dim.spawnParticle(PARTICLES.humo, up, vars({ wx: range(mathRng, -0.4, 0.4), wz: range(mathRng, -0.4, 0.4) }));
+  }
+  dim.playSound(SOUNDS.chispa, ground, { volume: big ? 1.5 : 1, pitch: range(mathRng, 0.8, 1.15) });
+}
+
+/** Daño de rayo sin el rayo vanilla (cuando el daño al terreno está apagado). */
+function zap(dim: Dimension, ground: Vector3, radius: number, amount: number): void {
+  for (const e of dim.getEntities({ location: ground, maxDistance: radius, excludeTypes: IGNORED_ENTITIES })) {
+    try {
+      if (!e.isValid) continue;
+      e.applyDamage(amount, { cause: EntityDamageCause.lightning });
+      e.setOnFire(3, true);
+    } catch (err) {
+      logError("rayo:daño", err);
+    }
+  }
+}
+
+/**
+ * Un rayo completo: canal 3D con ramas, impacto, rayo vanilla (si el terreno se puede dañar),
+ * marcas en el suelo, agua electrificada y la reacción de cada jugador (destello, temblor, trueno).
+ * `ground` es el punto donde termina el rayo (encima del bloque golpeado).
+ */
+export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptions): void {
+  const big = opts.big ?? false;
+  const top = dim.heightRange.max - 1;
+  const start = {
+    x: ground.x + range(mathRng, -12, 12),
+    y: Math.min(top, ground.y + (big ? 100 : range(mathRng, 55, 80))),
+    z: ground.z + range(mathRng, -12, 12),
+  };
+  const segments = generateBolt(start, ground, mathRng, {
+    generations: opts.quality === "baja" ? 4 : big ? 6 : 5,
+    branchChance: big ? 0.45 : 0.35,
+    maxSegments: SEGMENTS_BY_QUALITY[opts.quality] * (big ? 1.5 : 1),
+  });
+  drawFlickeringBolt(dim, segments, big ? "gigante" : "suelo", opts.quality);
+  impactEffects(dim, ground, big, opts.quality);
+
+  const struck = { x: ground.x, y: ground.y - 1, z: ground.z };
+  if (!opts.absorbed) {
+    if (opts.terrain) {
+      dim.spawnEntity("minecraft:lightning_bolt", ground);
+      scorchGround(dim, struck);
+    } else {
+      zap(dim, ground, 3, 5);
+    }
+    if (isWater(dim, struck) || isWater(dim, ground)) electrifyWater(dim, ground, opts.quality);
+  }
+  strikeFeedbackAll(dim, ground, big);
+}

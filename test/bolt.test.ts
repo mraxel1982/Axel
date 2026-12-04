@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateBolt, type BoltSegment } from "../src/core/bolt.ts";
+import { generateBolt, type BoltSegment, segmentParticle } from "../src/core/bolt.ts";
 import { createRng } from "../src/core/random.ts";
 
 const start = { x: 10, y: 120, z: -4 };
@@ -50,4 +50,17 @@ test("branches are thinner than the main channel", () => {
 test("same seed gives the same bolt, different seed a different one", () => {
   assert.deepEqual(generateBolt(start, end, createRng(6)), generateBolt(start, end, createRng(6)));
   assert.notDeepEqual(generateBolt(start, end, createRng(6)), generateBolt(start, end, createRng(7)));
+});
+
+test("segmentParticle centers the particle and uses half the length", () => {
+  const p = segmentParticle({ a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 4, z: 0 }, width: 1, branch: false });
+  assert.deepEqual(p.center, { x: 0, y: 2, z: 0 });
+  assert.deepEqual(p.dir, { x: 0, y: 1, z: 0 });
+  assert.equal(p.halfLength, 2);
+});
+
+test("segmentParticle handles a zero-length segment", () => {
+  const p = segmentParticle({ a: { x: 1, y: 1, z: 1 }, b: { x: 1, y: 1, z: 1 }, width: 1, branch: false });
+  assert.equal(p.halfLength, 0);
+  assert.deepEqual(p.dir, { x: 0, y: -1, z: 0 });
 });

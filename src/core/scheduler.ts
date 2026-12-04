@@ -31,3 +31,9 @@ export function pickNaturalIntensity(rng: Rng): Intensity {
 export function isDue(now: number, scheduled: number | undefined): boolean {
   return scheduled !== undefined && now >= scheduled;
 }
+
+/** Sin fecha, o una fecha absurdamente lejana (p. ej. alguien regresó el tiempo): hay que reprogramar. */
+export function needsReschedule(now: number, scheduled: number | undefined, frequency: Frequency): boolean {
+  if (scheduled === undefined) return true;
+  return scheduled - now > FREQUENCY_DAYS[frequency][1] * DAY_TICKS * 1.5;
+}

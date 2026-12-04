@@ -40,6 +40,7 @@ async function bundleScripts() {
     target: "es2020",
     platform: "neutral",
     external: ["@minecraft/server", "@minecraft/server-ui"],
+    define: { __VERSION__: JSON.stringify(pkg.version) },
     banner: { js: `// Desastres Naturales - Tormenta Eléctrica v${pkg.version} (generado, no editar)` },
     legalComments: "none",
     logLevel: "warning",

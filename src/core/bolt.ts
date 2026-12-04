@@ -106,3 +106,22 @@ export function generateBolt(start: Vec3, end: Vec3, rng: Rng, opts: Partial<Bol
   }
   return segments;
 }
+
+export interface SegmentParticle {
+  readonly center: Vec3;
+  /** Dirección unitaria de a hacia b. */
+  readonly dir: Vec3;
+  /** Las partículas miden medio tamaño hacia cada lado: el largo total es el doble. */
+  readonly halfLength: number;
+}
+
+/** Cómo dibujar un segmento con una partícula orientada (centrada y con medio largo). */
+export function segmentParticle(seg: BoltSegment): SegmentParticle {
+  const dx = seg.b.x - seg.a.x;
+  const dy = seg.b.y - seg.a.y;
+  const dz = seg.b.z - seg.a.z;
+  const len = Math.hypot(dx, dy, dz);
+  const center = { x: (seg.a.x + seg.b.x) / 2, y: (seg.a.y + seg.b.y) / 2, z: (seg.a.z + seg.b.z) / 2 };
+  if (len < 1e-9) return { center, dir: { x: 0, y: -1, z: 0 }, halfLength: 0 };
+  return { center, dir: { x: dx / len, y: dy / len, z: dz / len }, halfLength: len / 2 };
+}
