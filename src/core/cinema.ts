@@ -21,6 +21,16 @@ export interface Viewer {
   readonly look: Vec3;
 }
 
+/** Hasta dónde alcanza a ver la toma de un tornado (bloques). */
+export const SHOT_RANGE = 100;
+/** La toma del Núcleo es para el jugador en creativo más cercano dentro de esta distancia. */
+export const CORE_SHOT_RANGE = 12;
+
+/** Solo en creativo, con el ajuste encendido y a la vista. */
+export function wantsShot(gameMode: string, distance: number, enabled: boolean): boolean {
+  return enabled && gameMode.toLowerCase() === "creative" && distance <= SHOT_RANGE;
+}
+
 export function orbitPoint(center: Vec3, radius: number, height: number, angleDeg: number): Vec3 {
   const a = (angleDeg * Math.PI) / 180;
   return { x: center.x + Math.cos(a) * radius, y: center.y + height, z: center.z + Math.sin(a) * radius };

@@ -17,7 +17,8 @@ function flash(player: Player, strength: number): void {
   });
 }
 
-function shake(player: Player, intensity: number, seconds: number): void {
+/** Temblor de cámara (comando vanilla). */
+export function shake(player: Player, intensity: number, seconds: number): void {
   try {
     player.runCommand(`camerashake add @s ${intensity.toFixed(2)} ${seconds.toFixed(2)} positional`);
   } catch {
@@ -25,7 +26,8 @@ function shake(player: Player, intensity: number, seconds: number): void {
   }
 }
 
-function soundAnchor(player: Player, source: Vector3): Vector3 {
+/** Punto cercano al jugador en la dirección de `source`: así se oye de qué lado viene el sonido. */
+export function soundAnchor(player: Player, source: Vector3): Vector3 {
   const p = player.location;
   const d = distance(p, source);
   if (d <= SOUND_ANCHOR_DISTANCE) return source;

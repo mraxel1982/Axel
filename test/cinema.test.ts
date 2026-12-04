@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coreShot, orbitPoint, tornadoShot, type Shot } from "../src/core/cinema.ts";
+import { CORE_SHOT_RANGE, SHOT_RANGE, coreShot, orbitPoint, tornadoShot, wantsShot, type Shot } from "../src/core/cinema.ts";
 
 const viewer = { eye: { x: 0, y: 70.6, z: 0 }, look: { x: 0, y: 0, z: 1 } };
 const dist = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -41,4 +41,14 @@ test("the core shot orbits the block during the charge", () => {
   const shot = coreShot(core, viewer);
   checkShot(shot);
   for (const k of shot.keys.slice(0, -1)) assert.ok(dist(k.location, core) < 20);
+});
+
+test("only creative players with the setting on and close enough get a shot", () => {
+  assert.equal(wantsShot("Creative", 40, true), true);
+  assert.equal(wantsShot("creative", SHOT_RANGE, true), true);
+  assert.equal(wantsShot("Creative", SHOT_RANGE + 1, true), false);
+  assert.equal(wantsShot("Creative", 10, false), false, "setting off");
+  assert.equal(wantsShot("Survival", 10, true), false);
+  assert.equal(wantsShot("Spectator", 10, true), false);
+  assert.ok(CORE_SHOT_RANGE >= 8 && CORE_SHOT_RANGE < SHOT_RANGE);
 });

@@ -102,6 +102,8 @@ export const PROPS = {
   storm: "desastres:tormenta",
   settings: "desastres:ajustes",
   nextNatural: "desastres:siguiente_natural",
+  /** En el jugador: hay una toma de cine en curso (para devolverle la cámara si se cierra el mundo). */
+  shot: "desastres:toma",
 } as const;
 
 /** Todas las variantes de pararrayos; las que no existan en la versión del juego se ignoran. */

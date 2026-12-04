@@ -1,10 +1,22 @@
-import { MolangVariableMap, system, type Block, type BlockCustomComponent, type Dimension, type Vector3 } from "@minecraft/server";
+import {
+  MolangVariableMap,
+  system,
+  type Block,
+  type BlockCustomComponent,
+  type Dimension,
+  type Entity,
+  type Player,
+  type Vector3,
+} from "@minecraft/server";
+import { CORE_SHOT_RANGE, coreShot, wantsShot } from "../core/cinema.ts";
 import { chance, mathRng, range } from "../core/random.ts";
-import { CORE_BLOCK, OVERWORLD_ID, PARTICLES, SOUNDS } from "./constants.ts";
+import { playShot, viewerOf } from "./cinema.ts";
+import { CORE_BLOCK, ENTITIES, OVERWORLD_ID, PARTICLES, SOUNDS } from "./constants.ts";
 import { coreKey, registerCore } from "./coreRegistry.ts";
-import { guard, log } from "./log.ts";
+import { guard, isUnloadedError, log, logError } from "./log.ts";
 import { openCoreMenu } from "./menu.ts";
 import { getSettings } from "./persist.ts";
+import { distance } from "./players.ts";
 import { storm } from "./storm.ts";
 import { performStrike } from "./strike.ts";
 
@@ -31,6 +43,49 @@ function emit(dim: Dimension, id: string, at: Vector3, values: Record<string, nu
   dim.spawnParticle(id, at, vars);
 }
 
+/** Auras vivas (anillos que giran durante la carga). */
+const auras = new Set<string>();
+
+export function isTrackedAura(id: string): boolean {
+  return auras.has(id);
+}
+
+function spawnAura(dim: Dimension, l: Vector3): Entity | undefined {
+  try {
+    const aura = dim.spawnEntity(ENTITIES.aura, { x: l.x + 0.5, y: l.y, z: l.z + 0.5 });
+    auras.add(aura.id);
+    return aura;
+  } catch (e) {
+    if (!isUnloadedError(e)) logError("núcleo:aura", e);
+    return undefined;
+  }
+}
+
+function removeAura(aura: Entity | undefined): void {
+  if (!aura) return;
+  auras.delete(aura.id);
+  try {
+    if (aura.isValid) aura.remove();
+  } catch {
+    // Ya no estaba.
+  }
+}
+
+/** Toma de cine de la carga para quien lo puso (el jugador en creativo más cercano). */
+function coreShotFor(dim: Dimension, at: Vector3): void {
+  if (!getSettings().tomasDeCine) return;
+  let best: Player | undefined;
+  let bestD = CORE_SHOT_RANGE;
+  for (const p of dim.getPlayers({ location: at, maxDistance: CORE_SHOT_RANGE })) {
+    const d = distance(p.location, at);
+    if (d <= bestD && wantsShot(p.getGameMode(), d, true)) {
+      best = p;
+      bestD = d;
+    }
+  }
+  if (best) playShot(best, coreShot(at, viewerOf(best)));
+}
+
 /** Chispitas en el cristal mientras el núcleo está cargado (más con tormenta). */
 function idleEffects(block: Block, dim: Dimension): void {
   const active = storm.isActive();
@@ -52,6 +107,8 @@ export function onCorePlaced(block: Block, dim: Dimension): void {
   const at = crystal(l);
   dim.playSound(SOUNDS.zumbido, at, { volume: 1.2 });
   log(`núcleo colocado en ${l.x} ${l.y} ${l.z}`);
+  const aura = spawnAura(dim, l);
+  coreShotFor(dim, at);
   let t = 0;
   const run = system.runInterval(
     guard("núcleo:carga", () => {
@@ -59,6 +116,7 @@ export function onCorePlaced(block: Block, dim: Dimension): void {
       if (!isStillCore(dim, l)) {
         system.clearRun(run);
         charging.delete(key);
+        removeAura(aura);
         return;
       }
       const k = t / CHARGE_TICKS;
@@ -67,6 +125,7 @@ export function onCorePlaced(block: Block, dim: Dimension): void {
       if (t < CHARGE_TICKS) return;
       system.clearRun(run);
       charging.delete(key);
+      removeAura(aura);
       performStrike(dim, { x: l.x + 0.5, y: l.y + 1, z: l.z + 0.5 }, { big: true, terrain: false, absorbed: true, quality: getSettings().calidad });
       log(`núcleo: rayo gigante en ${l.x} ${l.y} ${l.z}`);
       if (dim.id !== OVERWORLD_ID) {

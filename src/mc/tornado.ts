@@ -1,0 +1,473 @@
+import { EntityDamageCause, MolangVariableMap, system, world, type Dimension, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { tornadoShot, wantsShot } from "../core/cinema.ts";
+import { MAX_EMITTER_DISTANCE } from "../core/clouds.ts";
+import { int, mathRng, range } from "../core/random.ts";
+import { QUALITY_MULTIPLIER, type Settings } from "../core/settings.ts";
+import {
+  CORE_DAMAGE,
+  CORE_DAMAGE_INTERVAL,
+  DESCEND_TICKS,
+  GROUND_CHECK_INTERVAL,
+  LEASH,
+  MAX_TORNADOES,
+  PUSH_INTERVAL,
+  ROAR_INTERVAL,
+  canBePushed,
+  classifyBlock,
+  coreRadius,
+  inCore,
+  isGroundSkippable,
+  isStranded,
+  launchVelocity,
+  mobImpulse,
+  newMotion,
+  playerKnockback,
+  roarVolume,
+  rollActiveTicks,
+  rollScale,
+  sampleOffset,
+  sampleOutcome,
+  samplesPerTick,
+  scourTo,
+  smoothBaseY,
+  stageCode,
+  stepMotion,
+  touchdownShake,
+  tornadoStage,
+  waveGapTicks,
+  waveSpawnPoints,
+  windForce,
+  type TornadoMotion,
+  type TornadoStage,
+  type VecXZ,
+} from "../core/tornado.ts";
+import { playShot, viewerOf } from "./cinema.ts";
+import { ENTITIES, ENTITY_PROPS, IGNORED_ENTITIES, OVERWORLD_ID, PARTICLES, SOUNDS } from "./constants.ts";
+import { launchDebris, shatterAt } from "./debris.ts";
+import { shake, soundAnchor } from "./feedback.ts";
+import { guard, isUnloadedError, log, logError } from "./log.ts";
+import { getSettings } from "./persist.ts";
+import { distance, isVulnerable, overworld, shelterOf, topBlockY } from "./players.ts";
+
+/**
+ * Tornados: bajan de las nubes, serpentean alrededor de un jugador "ancla", jalan y levantan mobs y
+ * jugadores (survival/aventura), arrancan bloques y avientan escombros, rugen, y al final suben de regreso.
+ * Viven solo en memoria: si se recarga el mundo, los que queden se borran al cargar.
+ */
+
+/** Al tocar el suelo arranca de golpe: varias veces las muestras de un tick y más escombros. */
+const TOUCHDOWN_BURST = 4;
+/** Escombros que puede lanzar cada tornado por tick (fuera del toque). */
+const DEBRIS_PER_TICK = 1;
+/** Partículas del toque: tamaño del anillo por unidad de escala y polvo con calidad normal. */
+const TOUCHDOWN_RING = 13;
+const TOUCHDOWN_DUST = 40;
+/** Temblor del toque (s). */
+const TOUCHDOWN_SHAKE_SECONDS = 1.2;
+/** El crujido de lo que arranca suena como mucho cada medio segundo por tornado. */
+const RIP_SOUND_EVERY = 10;
+/** Hasta cuántos bloques hacia abajo se busca el suelo (árboles gigantes). */
+const GROUND_SEARCH = 48;
+
+interface Tornado {
+  readonly entity: Entity;
+  readonly id: string;
+  readonly dim: Dimension;
+  readonly scale: number;
+  anchorId: string;
+  motion: TornadoMotion;
+  baseY: number;
+  groundY: number;
+  age: number;
+  activeTicks: number;
+  stage: TornadoStage;
+  /** Jugador → tick del siguiente rugido. */
+  readonly nextRoar: Map<string, number>;
+  lastRipSound: number;
+}
+
+const tornadoes = new Map<string, Tornado>();
+/** Tornados de una oleada que todavía no bajan (tareas programadas). */
+const pending = new Set<number>();
+
+export function isTrackedTornado(id: string): boolean {
+  return tornadoes.has(id);
+}
+
+/** Tornados en el suelo o bajando (los que ya suben no cuentan). */
+export function activeTornadoes(): number {
+  let n = 0;
+  for (const t of tornadoes.values()) if (t.stage !== "subiendo") n++;
+  return n;
+}
+
+export function tornadoCount(): number {
+  return tornadoes.size + pending.size;
+}
+
+function removeQuietly(entity: Entity): void {
+  try {
+    if (entity.isValid) entity.remove();
+  } catch {
+    // Ya no estaba (chunk descargado): se borra al volver a cargar.
+  }
+}
+
+/** Suelo bajo (x, z) ignorando árboles, plantas y construcciones ligeras; undefined si no está cargado. */
+function groundAt(dim: Dimension, x: number, z: number): number | undefined {
+  const top = topBlockY(dim, x, z);
+  if (top === undefined) return undefined;
+  const bx = Math.floor(x);
+  const bz = Math.floor(z);
+  const bottom = Math.max(dim.heightRange.min, top - GROUND_SEARCH);
+  for (let y = top; y > bottom; y--) {
+    const block = dim.getBlock({ x: bx, y, z: bz });
+    if (!block) return undefined;
+    if (!isGroundSkippable(block.typeId)) return y + 1;
+  }
+  return bottom + 1;
+}
+
+/** Partícula para todos, solo si hay alguien lo bastante cerca para verla. */
+function spawnNear(dim: Dimension, players: readonly Player[], effect: string, at: Vector3, values: Record<string, number>): void {
+  if (!players.some((p) => Math.hypot(p.location.x - at.x, p.location.z - at.z) <= MAX_EMITTER_DISTANCE)) return;
+  try {
+    const vars = new MolangVariableMap();
+    for (const [k, v] of Object.entries(values)) vars.setFloat(`variable.${k}`, v);
+    dim.spawnParticle(effect, at, vars);
+  } catch {
+    // Zona sin cargar.
+  }
+}
+
+// ----------------------------------------------------------------------------- nacer
+
+export interface SpawnOptions {
+  /** Toma de cine para los jugadores en creativo (la del primer tornado de cada oleada). */
+  readonly shot: boolean;
+}
+
+/** Baja un tornado en (x, z) alrededor de `anchor`. false si no se pudo (lugar sin cargar, demasiados...). */
+export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: SpawnOptions): boolean {
+  if (dim.id !== OVERWORLD_ID || tornadoes.size >= MAX_TORNADOES) return false;
+  const ground = groundAt(dim, at.x, at.z);
+  if (ground === undefined) return false;
+  const settings = getSettings();
+  let entity: Entity;
+  try {
+    entity = dim.spawnEntity(ENTITIES.tornado, { x: at.x, y: ground, z: at.z });
+  } catch (e) {
+    if (!isUnloadedError(e)) logError("tornado:nace", e);
+    return false;
+  }
+  const scale = rollScale(mathRng);
+  try {
+    entity.setProperty(ENTITY_PROPS.fase, 0);
+    entity.setProperty(ENTITY_PROPS.escala, scale);
+    entity.setProperty(ENTITY_PROPS.semilla, int(mathRng, 0, 999));
+    entity.setProperty(ENTITY_PROPS.detalle, settings.calidad === "baja" ? 0 : 1);
+  } catch (e) {
+    logError("tornado:propiedades", e);
+    removeQuietly(entity);
+    return false;
+  }
+  const t: Tornado = {
+    entity,
+    id: entity.id,
+    dim,
+    scale,
+    anchorId: anchor.id,
+    motion: newMotion(at, anchor.location, mathRng),
+    baseY: ground,
+    groundY: ground,
+    age: 0,
+    activeTicks: rollActiveTicks(mathRng),
+    stage: "bajando",
+    nextRoar: new Map(),
+    lastRipSound: 0,
+  };
+  tornadoes.set(t.id, t);
+  log(`tornado en ${Math.round(at.x)} ${ground} ${Math.round(at.z)} (escala ${scale.toFixed(2)})`);
+  if (opts.shot) startShots(t, settings);
+  return true;
+}
+
+/** Toma abierta del embudo bajando, para quien esté en creativo y a la vista. */
+function startShots(t: Tornado, settings: Settings): void {
+  const target = { x: t.motion.x, y: t.baseY, z: t.motion.z };
+  for (const p of t.dim.getPlayers()) {
+    if (!wantsShot(p.getGameMode(), distance(p.location, target), settings.tomasDeCine)) continue;
+    playShot(p, tornadoShot(target, viewerOf(p)));
+  }
+}
+
+function anyOverworldPlayer(): Player | undefined {
+  return overworld().getPlayers()[0];
+}
+
+/**
+ * Oleada: los tornados bajan uno tras otro (1-3 s entre cada uno) del lado de donde viene la tormenta,
+ * alrededor de `anchor`. El primero que baja lleva la toma de cine.
+ */
+export function startWave(anchor: Player, count: number, windAngle: number): void {
+  const points = waveSpawnPoints(anchor.location, count, windAngle, mathRng);
+  const anchorId = anchor.id;
+  let shotDone = false;
+  let delay = 0;
+  points.forEach((point, i) => {
+    const land = (): void => {
+      const who = world.getEntity(anchorId);
+      const a = who?.isValid && who.dimension.id === OVERWORLD_ID ? (who as Player) : anyOverworldPlayer();
+      if (!a) return;
+      if (spawnTornado(overworld(), point, a, { shot: !shotDone })) shotDone = true;
+    };
+    if (i === 0) {
+      land();
+      return;
+    }
+    delay += waveGapTicks(mathRng);
+    const run = system.runTimeout(
+      guard("tornado:oleada", () => {
+        pending.delete(run);
+        land();
+      }),
+      delay,
+    );
+    pending.add(run);
+  });
+}
+
+// ----------------------------------------------------------------------------- subir y quitar
+
+/** Que suba ya (si está bajando, sube en cuanto toque el suelo). */
+function lift(t: Tornado): void {
+  t.activeTicks = Math.max(0, Math.min(t.activeTicks, t.age - DESCEND_TICKS));
+}
+
+/** Al terminar o detener la tormenta: los que faltaban ya no bajan y los demás suben. */
+export function liftAll(): void {
+  for (const run of pending) system.clearRun(run);
+  pending.clear();
+  for (const t of tornadoes.values()) lift(t);
+}
+
+function drop(t: Tornado): void {
+  tornadoes.delete(t.id);
+  removeQuietly(t.entity);
+}
+
+/** Borra todo de golpe (por ejemplo, al recargar los scripts). */
+export function removeAllTornadoes(): void {
+  for (const run of pending) system.clearRun(run);
+  pending.clear();
+  for (const t of [...tornadoes.values()]) drop(t);
+}
+
+// ----------------------------------------------------------------------------- cada tick
+
+/** Correr cada tick. */
+export function tickTornadoes(): void {
+  if (tornadoes.size === 0) return;
+  const now = system.currentTick;
+  const settings = getSettings();
+  const players = overworld().getPlayers();
+  for (const t of [...tornadoes.values()]) {
+    try {
+      tickOne(t, now, settings, players);
+    } catch (e) {
+      // Se fue a una zona sin cargar o desapareció: se quita sin repetir el error cada tick.
+      if (!isUnloadedError(e)) logError("tornado:tick", e);
+      drop(t);
+    }
+  }
+}
+
+function anchorOf(t: Tornado, players: readonly Player[]): Player | undefined {
+  const current = players.find((p) => p.id === t.anchorId);
+  if (current) return current;
+  // El ancla se fue (salió, murió en otra dimensión...): el jugador más cercano, si hay alguno a la mano.
+  let best: Player | undefined;
+  let bestD = LEASH * 2;
+  for (const p of players) {
+    const d = Math.hypot(p.location.x - t.motion.x, p.location.z - t.motion.z);
+    if (d < bestD) {
+      best = p;
+      bestD = d;
+    }
+  }
+  if (best) t.anchorId = best.id;
+  return best;
+}
+
+function tickOne(t: Tornado, now: number, settings: Settings, players: readonly Player[]): void {
+  if (!t.entity.isValid) {
+    tornadoes.delete(t.id);
+    return;
+  }
+  t.age++;
+  const stage = tornadoStage(t.age, t.activeTicks);
+  if (stage === "fin") {
+    drop(t);
+    return;
+  }
+  if (stage !== t.stage) {
+    t.stage = stage;
+    t.entity.setProperty(ENTITY_PROPS.fase, stageCode(stage));
+  }
+
+  move(t, now, players);
+  const base = { x: t.motion.x, y: t.baseY, z: t.motion.z };
+
+  if (t.age === DESCEND_TICKS) touchdown(t, base, now, settings, players);
+  if (stage === "activo") {
+    destroy(t, base, now, settings, players, samplesPerTick(settings.calidad), DEBRIS_PER_TICK);
+    if (now % PUSH_INTERVAL === 0) push(t, base, now, players);
+  }
+  if (stage !== "subiendo") roar(t, base, now, players);
+}
+
+function move(t: Tornado, now: number, players: readonly Player[]): void {
+  const anchor = anchorOf(t, players);
+  if (!anchor) {
+    lift(t);
+    return;
+  }
+  const next = stepMotion(t.motion, anchor.location, mathRng);
+  if (isStranded(next, anchor.location)) lift(t);
+  // No se mete a chunks sin cargar: se queda donde está y sube.
+  if (!t.dim.getBlock({ x: next.x, y: t.baseY, z: next.z })) {
+    lift(t);
+    return;
+  }
+  t.motion = next;
+  if (now % GROUND_CHECK_INTERVAL === 0) {
+    const g = groundAt(t.dim, next.x, next.z);
+    if (g !== undefined) t.groundY = g;
+  }
+  t.baseY = smoothBaseY(t.baseY, t.groundY);
+  t.entity.teleport({ x: next.x, y: t.baseY, z: next.z });
+}
+
+// ----------------------------------------------------------------------------- efectos
+
+function touchdown(t: Tornado, base: Vector3, now: number, settings: Settings, players: readonly Player[]): void {
+  spawnNear(t.dim, players, PARTICLES.tornadoToque, base, { size: TOUCHDOWN_RING * t.scale });
+  spawnNear(t.dim, players, PARTICLES.tornadoEstallido, base, {
+    count: Math.round(TOUCHDOWN_DUST * QUALITY_MULTIPLIER[settings.calidad]),
+  });
+  for (const p of players) {
+    const d = distance(p.location, base);
+    const volume = roarVolume(d);
+    if (volume > 0) p.playSound(SOUNDS.tornadoToque, { location: soundAnchor(p, base), volume, pitch: range(mathRng, 0.9, 1.05) });
+    const strength = touchdownShake(d);
+    if (strength > 0 && !shelterOf(p, now).shelter.underground) shake(p, strength, TOUCHDOWN_SHAKE_SECONDS);
+  }
+  destroy(t, base, now, settings, players, samplesPerTick(settings.calidad) * TOUCHDOWN_BURST, TOUCHDOWN_BURST);
+}
+
+function roar(t: Tornado, base: Vector3, now: number, players: readonly Player[]): void {
+  for (const p of players) {
+    if ((t.nextRoar.get(p.id) ?? 0) > now) continue;
+    t.nextRoar.set(p.id, now + ROAR_INTERVAL);
+    const volume = roarVolume(distance(p.location, base));
+    if (volume <= 0) continue;
+    p.playSound(SOUNDS.tornadoRugido, { location: soundAnchor(p, base), volume, pitch: range(mathRng, 0.85, 1.05) });
+  }
+}
+
+/** Jala, hace girar y levanta; en el núcleo pega. Los de creativo/espectador y los que están bajo tierra, no. */
+function push(t: Tornado, base: Vector3, now: number, players: readonly Player[]): void {
+  const reach = 4 * coreRadius(t.scale);
+  const hurt = now % CORE_DAMAGE_INTERVAL === 0;
+  for (const p of players) {
+    const rel = { x: p.location.x - base.x, y: p.location.y - base.y, z: p.location.z - base.z };
+    const f = windForce(rel, t.scale);
+    if (!f) continue;
+    try {
+      if (!canBePushed(p.getGameMode()) || shelterOf(p, now).shelter.underground) continue;
+      const k = playerKnockback(f, rel.y);
+      p.applyKnockback({ x: k.x, z: k.z }, k.y);
+      if (hurt && inCore(rel, t.scale) && isVulnerable(p)) p.applyDamage(CORE_DAMAGE, { cause: EntityDamageCause.fallingBlock });
+    } catch (e) {
+      // Un jugador que se acaba de ir o morir no detiene al tornado.
+      if (!isUnloadedError(e)) logError("tornado:empujar", e);
+    }
+  }
+  const mobs = t.dim.getEntities({
+    location: { x: base.x, y: base.y + 8, z: base.z },
+    maxDistance: reach + 10,
+    excludeFamilies: ["inanimate"],
+    excludeTypes: ["minecraft:player", ...IGNORED_ENTITIES],
+  });
+  for (const mob of mobs) {
+    const l = mob.location;
+    const rel = { x: l.x - base.x, y: l.y - base.y, z: l.z - base.z };
+    const f = windForce(rel, t.scale);
+    if (!f) continue;
+    try {
+      mob.applyImpulse(mobImpulse(f));
+      if (hurt && inCore(rel, t.scale)) mob.applyDamage(CORE_DAMAGE, { cause: EntityDamageCause.fallingBlock });
+    } catch {
+      // Algunas entidades no se dejan empujar.
+    }
+  }
+}
+
+/** Muestrea el núcleo: arranca bloques (algunos salen volando), raspa el pasto. */
+function destroy(
+  t: Tornado,
+  base: Vector3,
+  now: number,
+  settings: Settings,
+  players: readonly Player[],
+  samples: number,
+  maxDebris: number,
+): void {
+  const mode = settings.destruccionTornado;
+  if (mode === "nada") return;
+  const r = coreRadius(t.scale);
+  let debrisLeft = maxDebris;
+  let shattered = false;
+  let ripped = false;
+  for (let i = 0; i < samples; i++) {
+    const o = sampleOffset(t.scale, i, mathRng);
+    const pos = { x: Math.floor(base.x + o.x), y: Math.floor(base.y) + o.y, z: Math.floor(base.z + o.z) };
+    try {
+      const block = t.dim.getBlock(pos);
+      if (!block || block.isAir) continue;
+      const typeId = block.typeId;
+      const cat = classifyBlock(typeId);
+      if (cat === "intocable") continue;
+      const center = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 };
+      const radial = Math.hypot(center.x - base.x, center.z - base.z) / r;
+      const outcome = sampleOutcome(typeId, cat, mode, radial, mathRng.next());
+      if (outcome === "nada") continue;
+      if (outcome === "raspar") {
+        block.setType(scourTo(typeId)!);
+        continue;
+      }
+      // Nunca un bloque que guarde cosas, aunque no esté en la lista.
+      if (block.getComponent("minecraft:inventory")) continue;
+      const permutation = block.permutation;
+      // La planta de encima se va con él (así no suelta semillas ni flores).
+      const above = block.above();
+      if (above && classifyBlock(above.typeId) === "planta") above.setType("minecraft:air");
+      block.setType("minecraft:air");
+      ripped = true;
+      const rel = { x: center.x - base.x, y: center.y - base.y, z: center.z - base.z };
+      if (debrisLeft > 0 && launchDebris(t.dim, center, { typeId, cat, permutation }, launchVelocity(rel, t.scale, mathRng), settings.calidad)) {
+        debrisLeft--;
+      } else if (!shattered && players.some((p) => Math.hypot(p.location.x - center.x, p.location.z - center.z) <= MAX_EMITTER_DISTANCE)) {
+        shatterAt(t.dim, center, cat);
+        shattered = true;
+      }
+    } catch (e) {
+      // Un bloque en el borde del mundo o de un chunk que se descarga: se salta esa muestra.
+      if (!isUnloadedError(e)) logError("tornado:arrancar", e);
+    }
+  }
+  if (ripped && now - t.lastRipSound >= RIP_SOUND_EVERY) {
+    t.lastRipSound = now;
+    t.dim.playSound(SOUNDS.escombro, { x: base.x, y: base.y + 1, z: base.z }, { volume: 1.2, pitch: range(mathRng, 0.6, 0.9) });
+  }
+}

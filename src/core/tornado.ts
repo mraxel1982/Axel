@@ -37,6 +37,33 @@ export function rollActiveTicks(rng: Rng): number {
   return int(rng, 600, 1100);
 }
 
+/** Tamaño al nacer: las partículas pegadas al embudo están calibradas para este rango. */
+export const SCALE_RANGE: readonly [number, number] = [0.9, 1.25];
+
+export function rollScale(rng: Rng): number {
+  return range(rng, SCALE_RANGE[0], SCALE_RANGE[1]);
+}
+
+/** Entre un tornado y el siguiente de la misma oleada: 1-3 s. */
+export function waveGapTicks(rng: Rng): number {
+  return int(rng, 20, 60);
+}
+
+/** Nunca más de estos tornados a la vez (rendimiento en celular). */
+export const MAX_TORNADOES = 6;
+
+/** Cada cuántos ticks se busca el suelo bajo el tornado. */
+export const GROUND_CHECK_INTERVAL = 4;
+const BASE_FOLLOW = 0.3;
+const BASE_MAX_STEP = 0.6;
+
+/** La base sigue al suelo poco a poco (sin saltos al pasar por escalones o zanjas). */
+export function smoothBaseY(current: number, ground: number): number {
+  const d = ground - current;
+  if (Math.abs(d) <= 0.1) return ground;
+  return current + Math.max(-BASE_MAX_STEP, Math.min(BASE_MAX_STEP, d * BASE_FOLLOW));
+}
+
 // ----------------------------------------------------------------------------- movimiento
 
 export interface TornadoMotion {
@@ -169,6 +196,30 @@ export function windForce(rel: Vec3, scale: number): Vec3 | undefined {
   const pull = 0.05 + 0.1 * f;
   const swirl = 0.16 * f;
   return { x: inX * pull + tanX * swirl, y: lift, z: inZ * pull + tanZ * swirl };
+}
+
+/** Cada cuántos ticks empuja a las entidades (el empujón lleva el viento de esos ticks). */
+export const PUSH_INTERVAL = 2;
+/** Más arriba de esto (bloques sobre la base) ya no sube a los jugadores: la caída duele pero no mata de un golpe. */
+export const PLAYER_LIFT_CAP = 8;
+
+/** Impulso para un mob (`applyImpulse`) cada PUSH_INTERVAL ticks. */
+export function mobImpulse(f: Vec3): Vec3 {
+  return { x: f.x * PUSH_INTERVAL, y: f.y * PUSH_INTERVAL, z: f.z * PUSH_INTERVAL };
+}
+
+/** Empujón para un jugador (`applyKnockback`) cada PUSH_INTERVAL ticks. */
+export function playerKnockback(f: Vec3, relY: number): { x: number; z: number; y: number } {
+  return { x: f.x * PUSH_INTERVAL, z: f.z * PUSH_INTERVAL, y: relY < PLAYER_LIFT_CAP ? f.y * PUSH_INTERVAL : 0 };
+}
+
+/** El núcleo pega un corazón por segundo. */
+export const CORE_DAMAGE = 2;
+export const CORE_DAMAGE_INTERVAL = 20;
+
+/** ¿Está dentro del núcleo (donde pega)? Del suelo hasta 30 bloques arriba. */
+export function inCore(rel: Vec3, scale: number): boolean {
+  return Math.hypot(rel.x, rel.z) <= coreRadius(scale) && rel.y >= -1 && rel.y <= 30;
 }
 
 /** En creativo o espectador nadie sale volando (para poder grabar). */
@@ -381,6 +432,76 @@ export function isGroundSkippable(typeId: string): boolean {
   return cat !== "intocable" && cat !== "tierra" && cat !== "arena" && cat !== "piedra" && cat !== "nieve";
 }
 
+// ----------------------------------------------------------------------------- muestreo
+
+/** Altura (sobre la base) hasta donde arranca bloques: árboles y casas. */
+export const RIP_HEIGHT = 12;
+/** Si el pasto no sale volando, muchas veces queda raspado (tierra): el rastro del tornado. */
+const SCOUR_CHANCE = 0.6;
+
+/**
+ * Bloque (relativo a la base) que revisa la muestra número `i` del tick: las pares en el suelo
+ * (de un bloque abajo a uno arriba), las nones a lo alto de la columna; parejo por área en el núcleo.
+ */
+export function sampleOffset(scale: number, i: number, rng: Rng): Vec3 {
+  const r = coreRadius(scale) * Math.sqrt(rng.next());
+  const a = range(rng, 0, Math.PI * 2);
+  const y = i % 2 === 0 ? int(rng, -1, 1) : int(rng, 2, RIP_HEIGHT);
+  return { x: Math.cos(a) * r, y, z: Math.sin(a) * r };
+}
+
+export type SampleOutcome = "arrancar" | "raspar" | "nada";
+
+/** Qué le pasa al bloque que tocó la muestra (`roll` en [0, 1)). Con "nada" nunca cambia un bloque. */
+export function sampleOutcome(typeId: string, cat: BlockCategory, mode: Destruction, radial: number, roll: number): SampleOutcome {
+  if (mode === "nada") return "nada";
+  const p = ripProbability(cat, mode, radial);
+  if (roll < p) return "arrancar";
+  if (scourTo(typeId) !== undefined && roll < p + (1 - p) * SCOUR_CHANCE) return "raspar";
+  return "nada";
+}
+
+// ----------------------------------------------------------------------------- escombros
+
+/** De los bloques simples que caen, estos se vuelven a colocar (campo de escombros). */
+export const LAND_CHANCE = 0.4;
+
+export function debrisLands(typeId: string, cat: BlockCategory, roll: number): boolean {
+  return landsAsBlock(typeId, cat) && roll < LAND_CHANCE;
+}
+
+/** Pedacitos al romperse: 0 madera, 1 tierra, 2 piedra, 3 hojas (atlas de `escombro_choque`). */
+export function shatterKind(cat: BlockCategory): 0 | 1 | 2 | 3 {
+  switch (cat) {
+    case "madera":
+    case "tronco":
+      return 0;
+    case "tierra":
+    case "arena":
+    case "nieve":
+      return 1;
+    case "hojas":
+    case "planta":
+    case "lana":
+      return 3;
+    default:
+      return 2;
+  }
+}
+
+/** Tamaño del escombro volador (`desastres:tam`, 0.3-1.5): hojas chicas, troncos grandes. */
+export function debrisSize(cat: BlockCategory, rng: Rng): number {
+  switch (cat) {
+    case "hojas":
+    case "planta":
+      return range(rng, 0.35, 0.6);
+    case "tronco":
+      return range(rng, 0.8, 1.2);
+    default:
+      return range(rng, 0.55, 0.95);
+  }
+}
+
 // ----------------------------------------------------------------------------- presupuesto
 
 const SAMPLES: Readonly<Record<Quality, number>> = { baja: 5, normal: 8, alta: 11 };
@@ -403,6 +524,9 @@ export function touchdownShake(distance: number): number {
   if (distance >= 90) return 0;
   return Math.min(0.8, 0.8 * (1 - Math.max(0, distance - 12) / 78));
 }
+
+/** Cada jugador oye el rugido de cada tornado cada 5 s. */
+export const ROAR_INTERVAL = 100;
 
 /** Volumen del rugido según la distancia (0 a partir de ~110 bloques). */
 export function roarVolume(distance: number): number {

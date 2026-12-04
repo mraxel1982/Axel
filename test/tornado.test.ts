@@ -2,10 +2,30 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRng } from "../src/core/random.ts";
 import {
+  CORE_DAMAGE,
+  CORE_DAMAGE_INTERVAL,
   DESCEND_TICKS,
+  LAND_CHANCE,
   LEASH,
   LIFT_TICKS,
+  MAX_TORNADOES,
+  PLAYER_LIFT_CAP,
+  PUSH_INTERVAL,
+  RIP_HEIGHT,
+  ROAR_INTERVAL,
+  SCALE_RANGE,
   canBePushed,
+  debrisLands,
+  debrisSize,
+  inCore,
+  mobImpulse,
+  playerKnockback,
+  rollScale,
+  sampleOffset,
+  sampleOutcome,
+  shatterKind,
+  smoothBaseY,
+  waveGapTicks,
   classifyBlock,
   coreRadius,
   debrisBudget,
@@ -259,4 +279,124 @@ test("touchdown shake and roar fade with distance", () => {
   assert.ok(touchdownShake(10) <= 0.8);
   assert.ok(roarVolume(10) > roarVolume(60));
   assert.equal(roarVolume(200), 0);
+});
+
+test("tornadoes are born at a scale the attached particles are calibrated for", () => {
+  const rng = createRng(4);
+  assert.deepEqual(SCALE_RANGE, [0.9, 1.25]);
+  for (let i = 0; i < 200; i++) {
+    const s = rollScale(rng);
+    assert.ok(s >= 0.9 && s <= 1.25, `scale ${s}`);
+  }
+});
+
+test("tornadoes of a wave come down 1-3 s apart and never more than six at once", () => {
+  const rng = createRng(5);
+  for (let i = 0; i < 200; i++) {
+    const g = waveGapTicks(rng);
+    assert.ok(Number.isInteger(g) && g >= 20 && g <= 60, `gap ${g}`);
+  }
+  assert.equal(MAX_TORNADOES, 6);
+});
+
+test("pushes every other tick carry two ticks of wind", () => {
+  assert.equal(PUSH_INTERVAL, 2);
+  const f = { x: 0.1, y: 0.15, z: -0.05 };
+  assert.deepEqual(mobImpulse(f), { x: 0.2, y: 0.3, z: -0.1 });
+});
+
+test("players are lifted only up to a survivable height", () => {
+  const f = { x: 0.1, y: 0.15, z: -0.05 };
+  const low = playerKnockback(f, 2);
+  assert.deepEqual(low, { x: 0.2, z: -0.1, y: 0.3 });
+  const high = playerKnockback(f, PLAYER_LIFT_CAP + 0.5);
+  assert.equal(high.y, 0, "no more lift above the cap");
+  assert.equal(high.x, 0.2, "still swirls");
+  assert.ok(PLAYER_LIFT_CAP >= 6 && PLAYER_LIFT_CAP <= 10);
+});
+
+test("the core hurts one heart per second inside its radius", () => {
+  assert.equal(CORE_DAMAGE, 2);
+  assert.equal(CORE_DAMAGE_INTERVAL, 20);
+  assert.equal(inCore({ x: 1, y: 0, z: 1 }, 1), true);
+  assert.equal(inCore({ x: 3.4, y: 2, z: 0 }, 1), true);
+  assert.equal(inCore({ x: 3.6, y: 2, z: 0 }, 1), false);
+  assert.equal(inCore({ x: 0, y: -2, z: 0 }, 1), false, "below the ground");
+  assert.equal(inCore({ x: 0, y: 31, z: 0 }, 1), false, "far up the funnel");
+});
+
+test("destruction samples fill the core, half at the ground and half up the column", () => {
+  const rng = createRng(6);
+  let ground = 0;
+  for (let i = 0; i < 400; i++) {
+    const o = sampleOffset(1.2, i, rng);
+    assert.ok(Math.hypot(o.x, o.z) <= 3.5 * 1.2 + 1e-9, "inside the core");
+    assert.ok(Number.isInteger(o.y) && o.y >= -1 && o.y <= RIP_HEIGHT, `height ${o.y}`);
+    if (o.y <= 1) ground++;
+  }
+  assert.ok(ground >= 180 && ground <= 240, `ground samples ${ground}`);
+});
+
+test("a sample rips, scours grass to dirt or leaves the block", () => {
+  assert.equal(sampleOutcome("minecraft:oak_leaves", "hojas", "todo", 0, 0.99), "arrancar");
+  assert.equal(sampleOutcome("minecraft:grass_block", "tierra", "todo", 0, 0.1), "arrancar");
+  assert.equal(sampleOutcome("minecraft:grass_block", "tierra", "todo", 0, 0.5), "raspar");
+  assert.equal(sampleOutcome("minecraft:grass_block", "tierra", "todo", 0, 0.97), "nada");
+  assert.equal(sampleOutcome("minecraft:stone", "piedra", "todo", 0, 0.5), "nada");
+  assert.equal(sampleOutcome("minecraft:stone", "piedra", "todo", 0, 0.05), "arrancar");
+  assert.equal(sampleOutcome("minecraft:grass_block", "tierra", "naturaleza", 0, 0.5), "raspar");
+  assert.equal(sampleOutcome("minecraft:oak_planks", "madera", "naturaleza", 0, 0.01), "nada");
+  for (const roll of [0, 0.3, 0.6, 0.99]) {
+    assert.equal(sampleOutcome("minecraft:grass_block", "tierra", "nada", 0, roll), "nada", "nada never changes blocks");
+  }
+});
+
+test("40 % of simple full blocks land back as blocks", () => {
+  assert.equal(LAND_CHANCE, 0.4);
+  assert.equal(debrisLands("minecraft:cobblestone", "piedra", 0.39), true);
+  assert.equal(debrisLands("minecraft:cobblestone", "piedra", 0.41), false);
+  assert.equal(debrisLands("minecraft:oak_slab", "madera", 0), false);
+  assert.equal(debrisLands("minecraft:oak_leaves", "hojas", 0), false);
+});
+
+test("shattered debris uses the wood, dirt, stone or leaf pieces", () => {
+  assert.equal(shatterKind("madera"), 0);
+  assert.equal(shatterKind("tronco"), 0);
+  assert.equal(shatterKind("tierra"), 1);
+  assert.equal(shatterKind("arena"), 1);
+  assert.equal(shatterKind("nieve"), 1);
+  assert.equal(shatterKind("piedra"), 2);
+  assert.equal(shatterKind("metal"), 2);
+  assert.equal(shatterKind("vidrio"), 2);
+  assert.equal(shatterKind("otro"), 2);
+  assert.equal(shatterKind("hojas"), 3);
+  assert.equal(shatterKind("planta"), 3);
+  assert.equal(shatterKind("lana"), 3);
+});
+
+test("debris size stays in the entity's range, leaves smaller than logs", () => {
+  const rng = createRng(7);
+  let leaves = 0;
+  let logs = 0;
+  for (let i = 0; i < 100; i++) {
+    const a = debrisSize("hojas", rng);
+    const b = debrisSize("tronco", rng);
+    for (const s of [a, b]) assert.ok(s >= 0.3 && s <= 1.5, `size ${s}`);
+    leaves += a;
+    logs += b;
+  }
+  assert.ok(leaves < logs);
+});
+
+test("the base follows the ground smoothly", () => {
+  assert.equal(smoothBaseY(64, 64), 64);
+  const up = smoothBaseY(64, 70);
+  assert.ok(up > 64 && up - 64 <= 0.6, `step ${up - 64}`);
+  const down = smoothBaseY(70, 69);
+  assert.ok(down < 70 && down > 69);
+  assert.equal(smoothBaseY(64, 64.05), 64.05, "snaps when close");
+});
+
+test("each player hears the roar every 5 s", () => {
+  assert.equal(ROAR_INTERVAL, 100);
 });
