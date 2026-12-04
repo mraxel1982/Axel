@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDuration, phaseLabel, progressBar } from "../src/core/hud.ts";
+import { eventTag, formatDuration, phaseLabel, progressBar } from "../src/core/hud.ts";
 
 test("progressBar fills proportionally and clamps", () => {
   assert.equal(progressBar(0.5, 10), "§b|||||§8|||||");
@@ -18,8 +18,17 @@ test("formatDuration shows minutes and seconds, rounding seconds up", () => {
 });
 
 test("phase labels in Spanish", () => {
-  assert.equal(phaseLabel("aviso"), "Se acerca");
-  assert.equal(phaseLabel("tormenta"), "En curso");
-  assert.equal(phaseLabel("disipacion"), "Se aleja");
+  assert.equal(phaseLabel("nubes"), "Nubes");
+  assert.equal(phaseLabel("llovizna"), "Llovizna");
+  assert.equal(phaseLabel("tormenta"), "Tormenta");
+  assert.equal(phaseLabel("alejandose"), "Se aleja");
   assert.equal(phaseLabel("terminada"), "Terminada");
+});
+
+test("event tags warn about tornadoes and hail", () => {
+  assert.equal(eventTag(false, false), "");
+  assert.ok(eventTag(true, false).includes("¡Tornado!"));
+  assert.ok(eventTag(false, true).includes("Granizo"));
+  const both = eventTag(true, true);
+  assert.ok(both.includes("¡Tornado!") && both.includes("Granizo"));
 });

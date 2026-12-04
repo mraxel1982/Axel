@@ -5,7 +5,7 @@ import { phaseAt } from "../src/core/phases.ts";
 import { classifyShelter, desiredFogLevel, rainBurstCount } from "../src/core/environment.ts";
 
 const P = PROFILES.fuerte;
-const peak = phaseAt(1200, P); // fase "tormenta"
+const peak = phaseAt(3000 + 1800, P); // fase "tormenta", ya en su punto más fuerte
 
 test("desiredFogLevel is 0 outside the overworld", () => {
   assert.equal(desiredFogLevel("minecraft:nether", peak), 0);
@@ -21,8 +21,9 @@ test("desiredFogLevel is 0 underground", () => {
 });
 
 test("desiredFogLevel follows the phase in the overworld", () => {
-  assert.equal(desiredFogLevel("minecraft:overworld", peak), 3);
-  assert.equal(desiredFogLevel("minecraft:overworld", phaseAt(0, P)), 1);
+  assert.equal(desiredFogLevel("minecraft:overworld", peak), 6);
+  assert.equal(desiredFogLevel("minecraft:overworld", phaseAt(0, P)), 0);
+  assert.equal(desiredFogLevel("minecraft:overworld", phaseAt(900, P)), 2);
 });
 
 test("classifyShelter: open sky when nothing is above the head", () => {

@@ -3,13 +3,26 @@ import assert from "node:assert/strict";
 import { PROFILES, isIntensity } from "../src/core/intensity.ts";
 
 test("profiles carry the spec durations", () => {
-  assert.equal(PROFILES.debil.warningTicks, 600);
-  assert.equal(PROFILES.debil.peakTicks, 2400);
-  assert.equal(PROFILES.fuerte.peakTicks, 3600);
-  assert.equal(PROFILES.extrema.peakTicks, 4800);
-  assert.equal(PROFILES.extrema.fadeTicks, 700);
+  for (const p of Object.values(PROFILES)) {
+    assert.equal(p.cloudsTicks, 1800);
+    assert.equal(p.drizzleTicks, 1200);
+    assert.equal(p.leavingTicks, 1200);
+  }
+  assert.equal(PROFILES.debil.stormTicks, 2400);
+  assert.equal(PROFILES.fuerte.stormTicks, 3600);
+  assert.equal(PROFILES.extrema.stormTicks, 4800);
   assert.deepEqual(PROFILES.extrema.strikeInterval, [12, 36]);
   assert.equal(PROFILES.extrema.maxBalls, 3);
+});
+
+test("only strong and extreme storms bring hail and tornadoes", () => {
+  assert.equal(PROFILES.debil.tornadoWaves.length, 0);
+  assert.equal(PROFILES.debil.hail.length, 0);
+  assert.equal(PROFILES.fuerte.tornadoWaves.length, 1);
+  assert.equal(PROFILES.extrema.tornadoWaves.length, 2);
+  assert.equal(PROFILES.extrema.hail.length, 2);
+  assert.ok(PROFILES.debil.windScale < PROFILES.fuerte.windScale && PROFILES.fuerte.windScale < PROFILES.extrema.windScale);
+  assert.equal(PROFILES.extrema.maxDarkness, 1);
 });
 
 test("stronger storms strike more often", () => {

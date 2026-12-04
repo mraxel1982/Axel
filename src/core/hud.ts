@@ -16,12 +16,21 @@ export function formatDuration(ticks: number): string {
 }
 
 const LABELS: Readonly<Record<Phase, string>> = {
-  aviso: "Se acerca",
-  tormenta: "En curso",
-  disipacion: "Se aleja",
+  nubes: "Nubes",
+  llovizna: "Llovizna",
+  tormenta: "Tormenta",
+  alejandose: "Se aleja",
   terminada: "Terminada",
 };
 
 export function phaseLabel(phase: Phase): string {
   return LABELS[phase];
+}
+
+/** Aviso extra en la barra cuando hay tornados o granizo. */
+export function eventTag(tornado: boolean, hail: boolean): string {
+  const parts: string[] = [];
+  if (tornado) parts.push("§4§l¡Tornado!§r");
+  if (hail) parts.push("§fGranizo");
+  return parts.join(" ");
 }
