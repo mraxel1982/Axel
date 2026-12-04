@@ -1,0 +1,115 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "desastres:tornado",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "desastres:fase": {
+          "type": "int",
+          "range": [
+            0,
+            2
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "desastres:escala": {
+          "type": "float",
+          "range": [
+            0.5,
+            2.0
+          ],
+          "default": 1.0,
+          "client_sync": true
+        },
+        "desastres:semilla": {
+          "type": "int",
+          "range": [
+            0,
+            999
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "desastres:detalle": {
+          "type": "int",
+          "range": [
+            0,
+            1
+          ],
+          "default": 1,
+          "client_sync": true
+        }
+      }
+    },
+    "component_groups": {
+      "desastres:quitar": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tornado",
+          "desastres",
+          "inanimate"
+        ]
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": "no"
+          }
+        ]
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:timer": {
+        "looping": false,
+        "time": 90,
+        "time_down_event": {
+          "event": "desastres:quitar"
+        }
+      },
+      "minecraft:collision_box": {
+        "width": 0.1,
+        "height": 0.1
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:custom_hit_test": {
+        "hitboxes": [
+          {
+            "pivot": [
+              0,
+              1000,
+              0
+            ],
+            "width": 0.01,
+            "height": 0.01
+          }
+        ]
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1
+      }
+    },
+    "events": {
+      "desastres:quitar": {
+        "add": {
+          "component_groups": [
+            "desastres:quitar"
+          ]
+        }
+      }
+    }
+  }
+}

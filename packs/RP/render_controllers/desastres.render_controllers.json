@@ -1,0 +1,86 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.desastres.tornado_embudo": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.embudo_bajo",
+            "Geometry.embudo"
+          ]
+        }
+      },
+      "geometry": "Array.geos[q.property('desastres:detalle')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.embudo"
+      ],
+      "uv_anim": {
+        "offset": [
+          "q.life_time * 0.07",
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "controller.render.desastres.tornado_nube": {
+      "geometry": "Geometry.nube",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.nube"
+      ]
+    },
+    "controller.render.desastres.escombro": {
+      "arrays": {
+        "textures": {
+          "Array.tipos": [
+            "Texture.t0",
+            "Texture.t1",
+            "Texture.t2",
+            "Texture.t3",
+            "Texture.t4",
+            "Texture.t5",
+            "Texture.t6",
+            "Texture.t7",
+            "Texture.t8",
+            "Texture.t9",
+            "Texture.t10",
+            "Texture.t11"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.tipos[q.property('desastres:tipo')]"
+      ]
+    },
+    "controller.render.desastres.aura": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ],
+      "ignore_lighting": true
+    }
+  }
+}

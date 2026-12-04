@@ -1,0 +1,94 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "desastres:escombro",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "desastres:tipo": {
+          "type": "int",
+          "range": [
+            0,
+            11
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "desastres:tam": {
+          "type": "float",
+          "range": [
+            0.3,
+            1.5
+          ],
+          "default": 0.8,
+          "client_sync": true
+        }
+      }
+    },
+    "component_groups": {
+      "desastres:quitar": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "escombro",
+          "desastres",
+          "inanimate"
+        ]
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": "no"
+          }
+        ]
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:timer": {
+        "looping": false,
+        "time": 10,
+        "time_down_event": {
+          "event": "desastres:quitar"
+        }
+      },
+      "minecraft:collision_box": {
+        "width": 0.4,
+        "height": 0.4
+      },
+      "minecraft:physics": {},
+      "minecraft:projectile": {
+        "on_hit": {
+          "impact_damage": {
+            "damage": 3,
+            "knockback": true,
+            "destroy_on_hit": true
+          },
+          "remove_on_hit": {}
+        },
+        "power": 1.0,
+        "gravity": 0.05,
+        "inertia": 0.99,
+        "liquid_inertia": 0.6,
+        "uncertainty_base": 0,
+        "uncertainty_multiplier": 0
+      }
+    },
+    "events": {
+      "desastres:quitar": {
+        "add": {
+          "component_groups": [
+            "desastres:quitar"
+          ]
+        }
+      }
+    }
+  }
+}

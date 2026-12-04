@@ -1,0 +1,74 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.desastres.tornado.fase": {
+      "initial_state": "inicio",
+      "states": {
+        "inicio": {
+          "animations": [
+            "oculto"
+          ],
+          "transitions": [
+            {
+              "bajando": "q.property('desastres:fase') == 0"
+            },
+            {
+              "activo": "q.property('desastres:fase') == 1"
+            },
+            {
+              "subiendo": "q.property('desastres:fase') == 2"
+            }
+          ]
+        },
+        "bajando": {
+          "animations": [
+            "bajar"
+          ],
+          "particle_effects": [
+            {
+              "effect": "polvo_inicio"
+            }
+          ],
+          "transitions": [
+            {
+              "activo": "q.property('desastres:fase') == 1"
+            },
+            {
+              "subiendo": "q.property('desastres:fase') == 2"
+            }
+          ],
+          "blend_transition": 0.15
+        },
+        "activo": {
+          "particle_effects": [
+            {
+              "effect": "polvo"
+            },
+            {
+              "effect": "escombros"
+            },
+            {
+              "effect": "hilos"
+            }
+          ],
+          "transitions": [
+            {
+              "subiendo": "q.property('desastres:fase') == 2"
+            }
+          ],
+          "blend_transition": 0.2
+        },
+        "subiendo": {
+          "animations": [
+            "subir"
+          ],
+          "particle_effects": [
+            {
+              "effect": "polvo_inicio"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

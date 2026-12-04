@@ -1,0 +1,70 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.desastres.escombro.girar": {
+      "loop": true,
+      "bones": {
+        "cubo": {
+          "rotation": [
+            "q.life_time * 540",
+            "q.life_time * 390",
+            "q.life_time * 270"
+          ]
+        }
+      }
+    },
+    "animation.desastres.aura.girar": {
+      "loop": true,
+      "bones": {
+        "anillo1": {
+          "rotation": [
+            0,
+            "q.life_time * 220",
+            0
+          ],
+          "scale": [
+            "1.7 - math.clamp(q.life_time / 3, 0, 1) * 1.1",
+            1,
+            "1.7 - math.clamp(q.life_time / 3, 0, 1) * 1.1"
+          ]
+        },
+        "anillo2": {
+          "rotation": [
+            0,
+            "-q.life_time * 300",
+            0
+          ],
+          "scale": [
+            "1.7 - math.clamp(q.life_time / 3, 0, 1) * 1.1",
+            1,
+            "1.7 - math.clamp(q.life_time / 3, 0, 1) * 1.1"
+          ]
+        },
+        "anillo3": {
+          "rotation": [
+            0,
+            "q.life_time * 160",
+            0
+          ],
+          "scale": [
+            "1.7 - math.clamp(q.life_time / 3, 0, 1) * 1.1",
+            1,
+            "1.7 - math.clamp(q.life_time / 3, 0, 1) * 1.1"
+          ]
+        },
+        "columna": {
+          "rotation": [
+            0,
+            "q.life_time * 90",
+            0
+          ],
+          "scale": [
+            1,
+            "0.3 + math.clamp(q.life_time / 3, 0, 1) * 1.2",
+            1
+          ]
+        }
+      }
+    }
+  }
+}

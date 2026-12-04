@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import tex_supercelda
+
 ROOT = Path(__file__).resolve().parent.parent
 RP = ROOT / "packs" / "RP"
 BP = ROOT / "packs" / "BP"
@@ -345,6 +347,8 @@ def main() -> None:
         save(img, RP / f"textures/ui/desastres/{name}.png")
     save(pack_icon("rp"), RP / "pack_icon.png")
     save(pack_icon("bp"), BP / "pack_icon.png")
+    for path, img in tex_supercelda.all_textures().items():
+        save(img, RP / f"{path}.png")
     print("texturas generadas")
 
 

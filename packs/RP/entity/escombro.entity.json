@@ -1,0 +1,40 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "desastres:escombro",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "t0": "textures/entity/desastres/escombro_0",
+        "t1": "textures/entity/desastres/escombro_1",
+        "t2": "textures/entity/desastres/escombro_2",
+        "t3": "textures/entity/desastres/escombro_3",
+        "t4": "textures/entity/desastres/escombro_4",
+        "t5": "textures/entity/desastres/escombro_5",
+        "t6": "textures/entity/desastres/escombro_6",
+        "t7": "textures/entity/desastres/escombro_7",
+        "t8": "textures/entity/desastres/escombro_8",
+        "t9": "textures/entity/desastres/escombro_9",
+        "t10": "textures/entity/desastres/escombro_10",
+        "t11": "textures/entity/desastres/escombro_11"
+      },
+      "geometry": {
+        "default": "geometry.desastres.escombro"
+      },
+      "scripts": {
+        "scale": "q.property('desastres:tam')",
+        "animate": [
+          "girar"
+        ]
+      },
+      "animations": {
+        "girar": "animation.desastres.escombro.girar"
+      },
+      "render_controllers": [
+        "controller.render.desastres.escombro"
+      ]
+    }
+  }
+}

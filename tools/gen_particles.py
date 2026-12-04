@@ -29,17 +29,17 @@ TEX = "textures/particle/desastres/"
 AGE = "(variable.particle_age / variable.particle_lifetime)"
 
 
-def effect(name: str, texture: str, material: str, components: dict) -> tuple[str, dict]:
-    return name, {
-        "format_version": "1.10.0",
-        "particle_effect": {
-            "description": {
-                "identifier": f"desastres:{name}",
-                "basic_render_parameters": {"material": material, "texture": TEX + texture},
-            },
-            "components": components,
+def effect(name: str, texture: str, material: str, components: dict, events: dict | None = None) -> tuple[str, dict]:
+    body: dict = {
+        "description": {
+            "identifier": f"desastres:{name}",
+            "basic_render_parameters": {"material": material, "texture": TEX + texture},
         },
     }
+    if events:
+        body["events"] = events
+    body["components"] = components
+    return name, {"format_version": "1.10.0", "particle_effect": body}
 
 
 def once(n="1", active=0.05):
@@ -223,11 +223,16 @@ def all_effects() -> list[tuple[str, dict]]:
                 "minecraft:particle_initial_speed": "math.random(20, 26)",
                 "minecraft:particle_lifetime_expression": {"max_lifetime": 1.4},
                 "minecraft:particle_motion_dynamic": {},
-                "minecraft:particle_motion_collision": {"collision_radius": 0.05, "expire_on_contact": True},
+                "minecraft:particle_motion_collision": {
+                    "collision_radius": 0.05,
+                    "expire_on_contact": True,
+                    "events": [{"event": "salpica", "min_speed": 2}],
+                },
                 **along_velocity([0.32, 0.012], uv(32, 4), 0.01),
                 **tint("0.72", "0.78", "0.88", "0.55"),
                 "minecraft:particle_appearance_lighting": {},
             },
+            events={"salpica": {"particle_effect": {"effect": "desastres:salpicadura", "type": "particle"}}},
         ),
         effect(
             "viento",
@@ -364,10 +369,16 @@ def all_effects() -> list[tuple[str, dict]]:
 
 
 def main() -> None:
+    import part_supercelda  # importado aquí: usa los ayudantes de este archivo
+
+    effects = all_effects() + part_supercelda.all_effects()
+    names = [name for name, _ in effects]
+    if len(names) != len(set(names)):
+        raise SystemExit(f"partículas repetidas: {names}")
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, data in all_effects():
+    for name, data in effects:
         (OUT / f"{name}.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-    print(f"{len(all_effects())} partículas")
+    print(f"{len(effects)} partículas")
 
 
 if __name__ == "__main__":

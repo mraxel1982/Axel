@@ -8,6 +8,14 @@
         "texture": "textures/particle/desastres/rain"
       }
     },
+    "events": {
+      "salpica": {
+        "particle_effect": {
+          "effect": "desastres:salpicadura",
+          "type": "particle"
+        }
+      }
+    },
     "components": {
       "minecraft:emitter_rate_instant": {
         "num_particles": "math.max(variable.count, 1)"
@@ -34,7 +42,13 @@
       "minecraft:particle_motion_dynamic": {},
       "minecraft:particle_motion_collision": {
         "collision_radius": 0.05,
-        "expire_on_contact": true
+        "expire_on_contact": true,
+        "events": [
+          {
+            "event": "salpica",
+            "min_speed": 2
+          }
+        ]
       },
       "minecraft:particle_appearance_billboard": {
         "size": [

@@ -1,1 +1,4 @@
 tile.desastres:nucleo_tormenta.name=Núcleo de Tormenta
+entity.desastres:tornado.name=Tornado
+entity.desastres:escombro.name=Escombro
+entity.desastres:aura.name=Aura de Tormenta

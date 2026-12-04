@@ -1,0 +1,53 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "desastres:tornado",
+      "materials": {
+        "default": "entity_alphablend"
+      },
+      "textures": {
+        "embudo": "textures/entity/desastres/tornado_embudo",
+        "nube": "textures/entity/desastres/tornado_nube"
+      },
+      "geometry": {
+        "embudo": "geometry.desastres.tornado_embudo",
+        "embudo_bajo": "geometry.desastres.tornado_embudo_bajo",
+        "nube": "geometry.desastres.tornado_nube"
+      },
+      "scripts": {
+        "pre_animation": [
+          "v.semilla = q.property('desastres:semilla');"
+        ],
+        "scale": "q.property('desastres:escala')",
+        "animate": [
+          "girar",
+          "balanceo",
+          "nube_giro",
+          "fase"
+        ],
+        "should_update_bones_and_effects_offscreen": "1.0",
+        "should_update_effects_offscreen": "1.0"
+      },
+      "animations": {
+        "girar": "animation.desastres.tornado.girar",
+        "balanceo": "animation.desastres.tornado.balanceo",
+        "nube_giro": "animation.desastres.tornado.nube_giro",
+        "oculto": "animation.desastres.tornado.oculto",
+        "bajar": "animation.desastres.tornado.bajar",
+        "subir": "animation.desastres.tornado.subir",
+        "fase": "controller.animation.desastres.tornado.fase"
+      },
+      "particle_effects": {
+        "polvo": "desastres:tornado_polvo",
+        "polvo_inicio": "desastres:tornado_polvo_inicio",
+        "escombros": "desastres:tornado_escombros",
+        "hilos": "desastres:tornado_hilos"
+      },
+      "render_controllers": [
+        "controller.render.desastres.tornado_embudo",
+        "controller.render.desastres.tornado_nube"
+      ]
+    }
+  }
+}

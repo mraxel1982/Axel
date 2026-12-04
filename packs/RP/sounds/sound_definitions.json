@@ -78,6 +78,127 @@
           "name": "sounds/desastres/centella"
         }
       ]
+    },
+    "desastres.llovizna": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/llovizna"
+        }
+      ]
+    },
+    "desastres.lluvia": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/lluvia"
+        }
+      ]
+    },
+    "desastres.lluvia.techo": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/lluvia_techo"
+        }
+      ]
+    },
+    "desastres.granizo": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/granizo"
+        }
+      ]
+    },
+    "desastres.granizo.techo": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/granizo_techo"
+        }
+      ]
+    },
+    "desastres.hojas": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/hojas"
+        }
+      ]
+    },
+    "desastres.viento.aullido": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/viento_aullido"
+        }
+      ]
+    },
+    "desastres.tornado.rugido": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/tornado_rugido1"
+        },
+        {
+          "name": "sounds/desastres/tornado_rugido2"
+        },
+        {
+          "name": "sounds/desastres/tornado_rugido3"
+        }
+      ]
+    },
+    "desastres.tornado.toque": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/tornado_toque"
+        }
+      ]
+    },
+    "desastres.sirena": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/sirena"
+        }
+      ]
+    },
+    "desastres.escombro": {
+      "category": "block",
+      "min_distance": 2.0,
+      "max_distance": 32.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/escombro1"
+        },
+        {
+          "name": "sounds/desastres/escombro2"
+        },
+        {
+          "name": "sounds/desastres/escombro3"
+        }
+      ]
+    },
+    "desastres.calma": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/calma"
+        }
+      ]
     }
   }
 }

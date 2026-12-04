@@ -1,0 +1,81 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "desastres:hoja",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particle/desastres/hoja"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": "math.max(variable.count, 1)"
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.05
+      },
+      "minecraft:emitter_shape_box": {
+        "half_dimensions": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "direction": [
+          "variable.wx",
+          "math.random(0.1, 0.6)",
+          "variable.wz"
+        ]
+      },
+      "minecraft:particle_initial_speed": "math.random(1.5, 4) * math.clamp(variable.power, 0.3, 1.6)",
+      "minecraft:particle_initial_spin": {
+        "rotation": "math.random(0, 360)",
+        "rotation_rate": "math.random(-420, 420)"
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(3.5, 6)"
+      },
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          "variable.wx * 5 * math.clamp(variable.power, 0.3, 1.6) + math.sin(variable.particle_age * 230 + variable.particle_random_1 * 360) * 2.4",
+          "-1.4 + math.cos(variable.particle_age * 180 + variable.particle_random_3 * 360) * 1.8",
+          "variable.wz * 5 * math.clamp(variable.power, 0.3, 1.6) + math.cos(variable.particle_age * 210 + variable.particle_random_2 * 360) * 2.4"
+        ],
+        "linear_drag_coefficient": 0.9
+      },
+      "minecraft:particle_motion_collision": {
+        "collision_radius": 0.05,
+        "coefficient_of_restitution": 0.1,
+        "collision_drag": 6
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.075 * math.clamp((1 - (variable.particle_age / variable.particle_lifetime)) / 0.15, 0, 1) * (0.3 + 0.7 * math.abs(math.cos(variable.particle_age * 320 + variable.particle_random_2 * 360)))",
+          "0.075 * math.clamp((1 - (variable.particle_age / variable.particle_lifetime)) / 0.15, 0, 1)"
+        ],
+        "facing_camera_mode": "lookat_xyz",
+        "uv": {
+          "texture_width": 32,
+          "texture_height": 8,
+          "uv": [
+            "math.floor(variable.particle_random_4 * 4) * 8",
+            "0"
+          ],
+          "uv_size": [
+            8,
+            8
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": [
+          "variable.r",
+          "variable.g",
+          "variable.b",
+          "1"
+        ]
+      },
+      "minecraft:particle_appearance_lighting": {}
+    }
+  }
+}

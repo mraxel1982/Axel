@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "desastres:aura",
+      "materials": {
+        "default": "entity_emissive_alpha"
+      },
+      "textures": {
+        "default": "textures/entity/desastres/aura"
+      },
+      "geometry": {
+        "default": "geometry.desastres.aura"
+      },
+      "scripts": {
+        "animate": [
+          "girar"
+        ]
+      },
+      "animations": {
+        "girar": "animation.desastres.aura.girar"
+      },
+      "render_controllers": [
+        "controller.render.desastres.aura"
+      ]
+    }
+  }
+}
