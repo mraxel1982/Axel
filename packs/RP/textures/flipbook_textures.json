@@ -1,0 +1,8 @@
+[
+  {
+    "flipbook_texture": "textures/blocks/desastres/nucleo_cristal",
+    "atlas_tile": "desastres_nucleo_cristal",
+    "ticks_per_frame": 3,
+    "blend_frames": true
+  }
+]

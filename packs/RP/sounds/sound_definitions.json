@@ -1,0 +1,83 @@
+{
+  "format_version": "1.20.20",
+  "sound_definitions": {
+    "desastres.trueno.cercano": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/trueno_cercano1"
+        },
+        {
+          "name": "sounds/desastres/trueno_cercano2"
+        },
+        {
+          "name": "sounds/desastres/trueno_cercano3"
+        }
+      ]
+    },
+    "desastres.trueno.lejano": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/trueno_lejano1"
+        },
+        {
+          "name": "sounds/desastres/trueno_lejano2"
+        },
+        {
+          "name": "sounds/desastres/trueno_lejano3"
+        }
+      ]
+    },
+    "desastres.viento": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/viento1"
+        },
+        {
+          "name": "sounds/desastres/viento2"
+        }
+      ]
+    },
+    "desastres.chispa": {
+      "category": "block",
+      "min_distance": 2.0,
+      "max_distance": 24.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/chispa1"
+        },
+        {
+          "name": "sounds/desastres/chispa2"
+        },
+        {
+          "name": "sounds/desastres/chispa3"
+        }
+      ]
+    },
+    "desastres.zumbido": {
+      "category": "block",
+      "min_distance": 4.0,
+      "max_distance": 32.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/zumbido"
+        }
+      ]
+    },
+    "desastres.centella": {
+      "category": "block",
+      "min_distance": 2.0,
+      "max_distance": 24.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/centella"
+        }
+      ]
+    }
+  }
+}
