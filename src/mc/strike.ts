@@ -4,7 +4,7 @@ import { LEADER_FRAMES, leaderFrames } from "../core/leader.ts";
 import { mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
 import { drawFlickeringBolt, drawLeader } from "./boltRender.ts";
-import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
+import { IGNORED_ENTITIES, OUR_FAMILY, PARTICLES, SOUNDS } from "./constants.ts";
 import { strikeFeedbackAll } from "./feedback.ts";
 import { guard, logError } from "./log.ts";
 import { topBlockY } from "./players.ts";
@@ -65,7 +65,7 @@ export function impactEffects(dim: Dimension, ground: Vector3, big: boolean, qua
 
 /** Daño de rayo sin el rayo vanilla. Quien tiene techo encima no lo recibe (p. ej. dentro de una casa). */
 function zap(dim: Dimension, ground: Vector3, radius: number, amount: number): void {
-  for (const e of dim.getEntities({ location: ground, maxDistance: radius, excludeTypes: IGNORED_ENTITIES })) {
+  for (const e of dim.getEntities({ location: ground, maxDistance: radius, excludeTypes: IGNORED_ENTITIES, excludeFamilies: [OUR_FAMILY] })) {
     try {
       if (!e.isValid) continue;
       const head = e.getHeadLocation();

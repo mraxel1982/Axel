@@ -38,6 +38,15 @@ system.afterEvents.scriptEventReceive.subscribe(
         try { const g = dim.getBlock({ x, y: -61, z }); info += ` | getBlock=${g ? g.typeId : "undefined"}`; } catch (e) { info += ` | getBlock lanza ${String(e).slice(0, 60)}`; }
         try { dim.spawnParticle("minecraft:basic_flame_particle", { x, y: -59, z }); info += " | particula ok"; } catch (e) { info += ` | particula lanza ${String(e).slice(0, 60)}`; }
         console.log(`[Prueba] columna ${x} ${z}: ${info}`);
+      } else if (ev.id === "prueba:rayo_tornado") {
+        // Un rayo justo en cada tornado: no debe lastimarlo ni "matarlo".
+        const dim = world.getDimension("overworld");
+        const ts = dim.getEntities({ type: "desastres:tornado" });
+        for (const t of ts) {
+          const l = t.location;
+          dim.runCommand(`scriptevent desastres:rayo ${l.x.toFixed(1)} ${l.y.toFixed(1)} ${l.z.toFixed(1)}`);
+        }
+        console.log(`[Prueba] rayo a ${ts.length} tornados`);
       } else if (ev.id === "prueba:salir") {
         for (const p of sims.splice(0)) p.disconnect();
         console.log("[Prueba] jugadores simulados fuera");
@@ -48,3 +57,10 @@ system.afterEvents.scriptEventReceive.subscribe(
   },
   { namespaces: ["prueba"] },
 );
+
+// Ninguna entidad del add-on debe morir como un mob (animación roja, se cae y polvo de muerte).
+world.afterEvents.entityDie.subscribe((ev) => {
+  const e = ev.deadEntity;
+  if (!e.typeId.startsWith("desastres:")) return;
+  console.log(`[Prueba] MUERE ${e.typeId} causa=${ev.damageSource.cause}`);
+});

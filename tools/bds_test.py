@@ -333,7 +333,11 @@ def main() -> int:
             print("  ok  pararrayos reconocidos y desvían el rayo")
             s.expect("scriptevent desastres:centella", r"\[Desastres\] centella en")
             s.expect("scriptevent desastres:tornado 20 -60 -10", r"\[Desastres\] tornado en 20\.0 -10\.0")
-            time.sleep(6)
+            time.sleep(3)
+            for _ in range(5):
+                # Rayos justo encima del tornado (5 × 5 de daño > 20 de vida): no debe recibir daño ni morir.
+                s.expect("scriptevent prueba:rayo_tornado", r"\[Prueba\] rayo a [1-9]\d* tornados")
+                time.sleep(1.5)
             s.expect("scriptevent prueba:donde", r"\[Prueba\] Prueba1 en")
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta .* tornados 1 ")
             mark = s.mark()
@@ -378,6 +382,9 @@ def main() -> int:
         finally:
             s.stop()
             all_lines += s.lines
+    deaths = [l for l in all_lines if "[Prueba] MUERE desastres:" in l]
+    if deaths:
+        failures.append("entidades del add-on que murieron como mobs:\n    " + "\n    ".join(d.split("[Prueba]")[-1].strip() for d in deaths[:20]))
     bad = problems(all_lines)
     if bad:
         failures.append("errores o avisos en el registro:\n    " + "\n    ".join(bad[:40]))

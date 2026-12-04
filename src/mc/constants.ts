@@ -121,3 +121,5 @@ export const LIGHTNING_RODS = [
 
 /** Entidades que no reciben daño ni cuentan como objetivo (objetos tirados, orbes, etc.). */
 export const IGNORED_ENTITIES = ["minecraft:item", "minecraft:xp_orb", "minecraft:lightning_bolt", "minecraft:arrow"];
+/** Familia de todas nuestras entidades (tornado, escombro, aura): nuestros rayos nunca las lastiman. */
+export const OUR_FAMILY = "desastres";

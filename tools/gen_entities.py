@@ -347,7 +347,9 @@ def bp_entity(ident: str, properties: dict, extra: dict, despawn_seconds: float)
     if properties:
         description["properties"] = properties
     return {
-        "format_version": "1.21.0",
+        # 1.21.90: en 1.21.0 el sensor de daño ignora "deals_damage": "no" y la entidad muere como un mob
+        # (probado en el servidor 1.26.66: rayos y asfixia mataban al tornado).
+        "format_version": "1.21.90",
         "minecraft:entity": {
             "description": description,
             "component_groups": {"desastres:quitar": {"minecraft:instant_despawn": {}}},
@@ -389,7 +391,9 @@ def behavior_entities() -> dict[str, dict]:
                 "minecraft:collision_box": {"width": 0.4, "height": 0.4},
                 "minecraft:physics": {},
                 "minecraft:projectile": {
-                    "on_hit": {"impact_damage": {"damage": 3, "knockback": True, "destroy_on_hit": True}, "remove_on_hit": {}},
+                    # Sin remove_on_hit ni destroy_on_hit: el motor "mataba" al escombro (animación de muerte).
+                    # Lo quita el script con remove() al chocar (onDebrisHitBlock / onDebrisHitEntity).
+                    "on_hit": {"impact_damage": {"damage": 3, "knockback": True, "destroy_on_hit": False}},
                     "power": 1.0,
                     "gravity": 0.05,
                     "inertia": 0.99,

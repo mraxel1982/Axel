@@ -2,7 +2,7 @@ import { EntityDamageCause, MolangVariableMap, Player, world, type Dimension, ty
 import { ballExpired, steerBall, type BallState } from "../core/ball.ts";
 import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
-import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
+import { IGNORED_ENTITIES, OUR_FAMILY, PARTICLES, SOUNDS } from "./constants.ts";
 import { isUnloadedError, log, logError } from "./log.ts";
 import { getSettings } from "./persist.ts";
 import { distance, topBlockY } from "./players.ts";
@@ -76,7 +76,7 @@ function explode(dim: Dimension, pos: Vector3, quality: Quality): void {
   burst(dim, pos, quality, true);
   // Con "rayos a jugadores" apagado, la centella tampoco lastima jugadores (solo mobs).
   const hurtPlayers = getSettings().rayosAJugadores;
-  for (const e of dim.getEntities({ location: pos, maxDistance: 2.5, excludeTypes: IGNORED_ENTITIES })) {
+  for (const e of dim.getEntities({ location: pos, maxDistance: 2.5, excludeTypes: IGNORED_ENTITIES, excludeFamilies: [OUR_FAMILY] })) {
     if (!e.isValid || (!hurtPlayers && e instanceof Player)) continue;
     e.applyDamage(4, { cause: EntityDamageCause.lightning });
   }

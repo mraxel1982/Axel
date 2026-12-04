@@ -1,7 +1,7 @@
 import { EntityDamageCause, MolangVariableMap, system, type Block, type Dimension, type Vector3 } from "@minecraft/server";
 import { chance, mathRng } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
-import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
+import { IGNORED_ENTITIES, OUR_FAMILY, PARTICLES, SOUNDS } from "./constants.ts";
 import { guard } from "./log.ts";
 
 /** Qué le hace el rayo a cada bloque de la superficie. */
@@ -100,7 +100,7 @@ export function electrifyWater(dim: Dimension, surface: Vector3, quality: Qualit
     vars.setFloat("variable.radius", 5);
     dim.spawnParticle(PARTICLES.aguaElectrica, surface, vars);
     dim.playSound(SOUNDS.chispa, surface, { volume: 0.8, pitch: 0.8 + n * 0.15 });
-    for (const e of dim.getEntities({ location: surface, maxDistance: 7, excludeTypes: IGNORED_ENTITIES })) {
+    for (const e of dim.getEntities({ location: surface, maxDistance: 7, excludeTypes: IGNORED_ENTITIES, excludeFamilies: [OUR_FAMILY] })) {
       if (e.isValid && e.isInWater) e.applyDamage(n === 0 ? 4 : 2, { cause: EntityDamageCause.lightning });
     }
   };
