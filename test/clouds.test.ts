@@ -1,6 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alongWind, cloudBaseY, cloudClustersPerSecond, cloudCovers, cloudLifeRange, cloudShade } from "../src/core/clouds.ts";
+import {
+  alongWind,
+  cloudBaseY,
+  cloudCluster,
+  cloudClustersPerSecond,
+  cloudCovers,
+  cloudDriftSpeed,
+  cloudLifeRange,
+  cloudShade,
+  curtainCount,
+  MAX_EMITTER_DISTANCE,
+  splitForEmitter,
+  windSpeed,
+} from "../src/core/clouds.ts";
+import { createRng } from "../src/core/random.ts";
 import { PROFILES } from "../src/core/intensity.ts";
 import { phaseAt, phaseStart } from "../src/core/phases.ts";
 
@@ -59,4 +73,49 @@ test("clouds live shorter while the storm leaves", () => {
   const [lmin, lmax] = cloudLifeRange(at("alejandose", 0.5));
   assert.ok(min >= 30 && max <= 60 && min < max);
   assert.ok(lmax < max && lmin < lmax);
+});
+
+test("splitForEmitter keeps the emitter in simulated chunks and the cloud where it belongs", () => {
+  const near = splitForEmitter(20, -10);
+  assert.deepEqual(near, { ex: 20, ez: -10, ox: 0, oz: 0 });
+  const far = splitForEmitter(90, 0);
+  assert.ok(Math.hypot(far.ex, far.ez) <= MAX_EMITTER_DISTANCE + 1e-9);
+  assert.ok(Math.abs(far.ex + far.ox - 90) < 1e-9 && Math.abs(far.ez + far.oz) < 1e-9);
+  const diag = splitForEmitter(-70, 70);
+  assert.ok(Math.hypot(diag.ex, diag.ez) <= MAX_EMITTER_DISTANCE + 1e-9);
+  assert.ok(Math.abs(diag.ex + diag.ox + 70) < 1e-9 && Math.abs(diag.ez + diag.oz - 70) < 1e-9);
+});
+
+test("cloud clusters get darker with the storm and stay within the spec sizes", () => {
+  const rng = createRng(4);
+  const light = cloudCluster(at("nubes", 0.2), rng);
+  const dark = cloudCluster(at("tormenta", 0.5), rng);
+  assert.ok(dark.shade < light.shade - 0.3, `${dark.shade} vs ${light.shade}`);
+  for (let i = 0; i < 200; i++) {
+    const c = cloudCluster(at("tormenta", 0.5), rng);
+    assert.ok(c.size >= 7 && c.size <= 14, `size ${c.size}`);
+    assert.ok(Number.isInteger(c.count) && c.count >= 4 && c.count <= 7);
+    assert.ok(c.life >= 30 && c.life <= 58);
+    assert.ok(c.shade >= 0 && c.shade <= 1);
+  }
+  assert.ok(cloudCluster(at("alejandose", 0.5), rng).life <= 32);
+});
+
+test("wind speed follows the profile and the phase; clouds drift faster with more wind", () => {
+  const calm = windSpeed(PROFILES.debil, at("nubes", 0));
+  const peak = windSpeed(PROFILES.extrema, phaseAt(phaseStart("tormenta", PROFILES.extrema) + 2000, PROFILES.extrema));
+  assert.ok(calm > 0 && calm < 0.2, `${calm}`);
+  assert.ok(Math.abs(peak - PROFILES.extrema.windScale) < 1e-9);
+  assert.ok(cloudDriftSpeed(peak) > cloudDriftSpeed(calm));
+});
+
+test("rain curtains only show while it rains and scale with quality", () => {
+  const rng = createRng(9);
+  assert.equal(curtainCount(at("nubes", 0.9), 1, rng), 0);
+  let total = 0;
+  for (let i = 0; i < 50; i++) total += curtainCount(at("tormenta", 0.5), 1, rng);
+  assert.ok(total > 50, `${total}`);
+  let low = 0;
+  for (let i = 0; i < 50; i++) low += curtainCount(at("tormenta", 0.5), 0.4, rng);
+  assert.ok(low < total);
 });

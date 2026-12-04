@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROFILES } from "../src/core/intensity.ts";
 import { phaseAt } from "../src/core/phases.ts";
-import { classifyShelter, desiredFogLevel, rainBurstCount } from "../src/core/environment.ts";
+import { classifyShelter, desiredFogLevel, RAIN_PER_BURST, rainBurstCount, rainMix } from "../src/core/environment.ts";
 
 const P = PROFILES.fuerte;
 const peak = phaseAt(3000 + 1800, P); // fase "tormenta", ya en su punto más fuerte
@@ -44,4 +44,14 @@ test("rainBurstCount scales with strength and quality and is 0 when calm", () =>
   assert.equal(rainBurstCount(1, 1), 28);
   assert.equal(rainBurstCount(1, 0.4), 11);
   assert.ok(rainBurstCount(0.5, 1) < rainBurstCount(1, 1));
+});
+
+test("rainMix: drizzle when it barely rains, downpour when it pours", () => {
+  assert.deepEqual(rainMix(0, 1), { drizzle: 0, rain: 0 });
+  const drizzle = rainMix(0.25, 1);
+  assert.ok(drizzle.drizzle > 10 && drizzle.rain === 0, JSON.stringify(drizzle));
+  const mid = rainMix(0.55, 1);
+  assert.ok(mid.drizzle > 0 && mid.rain > 0, JSON.stringify(mid));
+  assert.deepEqual(rainMix(1, 1), { drizzle: 0, rain: RAIN_PER_BURST });
+  assert.ok(rainMix(1, 0.4).rain < rainMix(1, 1).rain);
 });

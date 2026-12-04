@@ -77,3 +77,26 @@ export function drawFlickeringBolt(
     );
   });
 }
+
+/**
+ * Líder escalonado: tramos tenues y delgados que bajan antes de la descarga. `life` (segundos) es
+ * lo que falta para la descarga brillante, para que no se apaguen antes.
+ */
+export function drawLeader(target: ParticleTarget, segments: readonly BoltSegment[], life: number): void {
+  for (const seg of segments) {
+    const p = segmentParticle(seg);
+    if (p.halfLength < 0.02) continue;
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.dx", p.dir.x);
+    vars.setFloat("variable.dy", p.dir.y);
+    vars.setFloat("variable.dz", p.dir.z);
+    vars.setFloat("variable.len", p.halfLength);
+    vars.setFloat("variable.life", life);
+    vars.setFloat("variable.alpha", seg.branch ? 0.45 : 0.8);
+    try {
+      target.spawnParticle(PARTICLES.lider, p.center, vars);
+    } catch {
+      // Tramo en un chunk sin cargar: se omite.
+    }
+  }
+}

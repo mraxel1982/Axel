@@ -28,3 +28,26 @@ export function classifyShelter(headY: number, topBlockY: number | undefined): S
 export function rainBurstCount(strength: number, qualityMultiplier: number): number {
   return Math.max(0, Math.round(RAIN_PER_BURST * strength * qualityMultiplier));
 }
+
+/** Gotas de llovizna por ráfaga cuando chispea (calidad normal). */
+export const DRIZZLE_PER_BURST = 24;
+
+function clamp01(x: number): number {
+  return Math.max(0, Math.min(1, x));
+}
+
+/** Cuánto de la lluvia es llovizna fina (1 cuando apenas llueve, 0 en el aguacero). */
+export function drizzleShare(rain: number): number {
+  return clamp01((0.75 - rain) / 0.45);
+}
+
+/** Cuánto de la lluvia es aguacero (0 al chispear, 1 a toda fuerza). */
+export function downpour(rain: number): number {
+  return clamp01((rain - 0.3) / 0.7);
+}
+
+/** Gotas por ráfaga de cada tipo: llovizna cuando llueve poco, aguacero cuando llueve fuerte. */
+export function rainMix(rain: number, qualityMultiplier: number): { drizzle: number; rain: number } {
+  const drizzle = Math.round(DRIZZLE_PER_BURST * Math.min(1, Math.max(0, rain) / 0.3) * drizzleShare(rain) * qualityMultiplier);
+  return { drizzle: Math.max(0, drizzle), rain: rainBurstCount(downpour(rain), qualityMultiplier) };
+}

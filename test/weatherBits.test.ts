@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hailBurstCount, hailDamageDue } from "../src/core/hail.ts";
-import { leaderFrames } from "../src/core/leader.ts";
-import { isGrassPlant, leafColor } from "../src/core/leaves.ts";
+import { LEADER_FRAMES, leaderFrames } from "../src/core/leader.ts";
+import { MIN_LEAF_WIND, isGrassPlant, leafColor, leafColumns, leafCount } from "../src/core/leaves.ts";
 
 test("leaf colors follow the kind of tree", () => {
   const oak = leafColor("minecraft:oak_leaves")!;
@@ -53,4 +53,17 @@ test("the stepped leader reveals every segment once, from the top down", () => {
   for (let i = 0; i < tops.length; i++)
     for (let j = 0; j < tops.length; j++) if (tops[i]! > tops[j]!) assert.ok(frameOf(i) <= frameOf(j));
   assert.deepEqual(leaderFrames([], 100, 0, 4), [[], [], [], []]);
+});
+
+test("leaves: more columns with better quality, more leaves with more wind, none in a breeze", () => {
+  assert.ok(leafColumns(1.6) > leafColumns(1) && leafColumns(0.4) >= 1);
+  assert.equal(leafCount(MIN_LEAF_WIND - 0.01, 1), 0);
+  assert.ok(leafCount(1.2, 1) > leafCount(0.5, 1) && leafCount(0.5, 1) >= 1);
+  assert.ok(leafCount(1.2, 1.6) > leafCount(1.2, 1));
+});
+
+test("the stepped leader takes LEADER_FRAMES ticks before the bright stroke", () => {
+  assert.equal(LEADER_FRAMES, 5);
+  const frames = leaderFrames([100, 80, 60, 40, 20], 100, 0, LEADER_FRAMES);
+  assert.equal(frames.length, LEADER_FRAMES);
 });

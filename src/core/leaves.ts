@@ -31,3 +31,22 @@ const GRASS = new Set(["short_grass", "tall_grass", "tallgrass", "fern", "large_
 export function isGrassPlant(typeId: string): boolean {
   return GRASS.has(typeId.slice(typeId.indexOf(":") + 1));
 }
+
+/** Con menos viento que esto no vuelan hojas. */
+export const MIN_LEAF_WIND = 0.35;
+/** Radio (bloques) en el que se buscan árboles y pasto alrededor del jugador. */
+export const LEAF_SAMPLE_RADIUS = 14;
+
+/** Columnas que se revisan cada medio segundo buscando hojas o pasto. */
+export function leafColumns(qualityMul: number): number {
+  return Math.max(1, Math.round(4 * qualityMul));
+}
+
+/** Hojas que se desprenden de una copa encontrada (0 si casi no hay viento). */
+export function leafCount(wind: number, qualityMul: number): number {
+  if (wind < MIN_LEAF_WIND) return 0;
+  return Math.max(1, Math.round((1 + 4 * Math.min(1, wind)) * qualityMul));
+}
+
+/** Color de las briznas de pasto (en el juego cambia con el bioma; este es un verde medio). */
+export const GRASS_COLOR: Rgb = [0.42, 0.62, 0.22];

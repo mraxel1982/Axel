@@ -12,3 +12,6 @@ export function leaderFrames(tops: readonly number[], startY: number, groundY: n
   });
   return out;
 }
+
+/** Ticks que tarda el líder en bajar antes de la descarga brillante. */
+export const LEADER_FRAMES = 5;

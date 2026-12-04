@@ -1,6 +1,6 @@
 /**
  * Identificadores compartidos con el paquete de recursos.
- * tools/check_packs.py lee PARTICLES, FOG_IDS, SOUNDS e ICONS y verifica que existan en el RP.
+ * tools/check_packs.py lee PARTICLES, FOG_*, SOUNDS, ENTITIES, ENTITY_PROPS e ICONS y verifica que existan.
  */
 
 export const LOG_PREFIX = "[Desastres]";
@@ -24,9 +24,31 @@ export const PARTICLES = {
   centellaAura: "desastres:centella_aura",
   carga: "desastres:carga",
   aguaElectrica: "desastres:agua_electrica",
+  nubeBola: "desastres:nube_bola",
+  nubeBase: "desastres:nube_base",
+  nubeBrillo: "desastres:nube_brillo",
+  cortina: "desastres:cortina",
+  llovizna: "desastres:llovizna",
+  granizo: "desastres:granizo",
+  hoja: "desastres:hoja",
+  pasto: "desastres:pasto",
+  tornadoToque: "desastres:tornado_toque",
+  tornadoEstallido: "desastres:tornado_estallido",
+  escombroChoque: "desastres:escombro_choque",
+  lider: "desastres:lider",
 } as const;
 
-export const FOG_IDS = ["desastres:tormenta_1", "desastres:tormenta_2", "desastres:tormenta_3"] as const;
+/** Niebla por nivel de oscuridad (índice = nivel - 1). */
+export const FOG_IDS = [
+  "desastres:tormenta_1",
+  "desastres:tormenta_2",
+  "desastres:tormenta_3",
+  "desastres:tormenta_4",
+  "desastres:tormenta_5",
+  "desastres:tormenta_6",
+] as const;
+/** Niebla verdosa de la calma antes de los tornados. */
+export const FOG_TORNADO = "desastres:tornado";
 /** Id propio con el que se apila nuestra niebla, para quitar solo la nuestra. */
 export const FOG_STACK_ID = "desastres_tormenta";
 
@@ -37,6 +59,34 @@ export const SOUNDS = {
   chispa: "desastres.chispa",
   zumbido: "desastres.zumbido",
   centella: "desastres.centella",
+  llovizna: "desastres.llovizna",
+  lluvia: "desastres.lluvia",
+  lluviaTecho: "desastres.lluvia.techo",
+  granizo: "desastres.granizo",
+  granizoTecho: "desastres.granizo.techo",
+  hojas: "desastres.hojas",
+  aullido: "desastres.viento.aullido",
+  tornadoRugido: "desastres.tornado.rugido",
+  tornadoToque: "desastres.tornado.toque",
+  sirena: "desastres.sirena",
+  escombro: "desastres.escombro",
+  calma: "desastres.calma",
+} as const;
+
+export const ENTITIES = {
+  tornado: "desastres:tornado",
+  escombro: "desastres:escombro",
+  aura: "desastres:aura",
+} as const;
+
+/** Propiedades de las entidades (las lee el paquete de recursos). */
+export const ENTITY_PROPS = {
+  fase: "desastres:fase",
+  escala: "desastres:escala",
+  semilla: "desastres:semilla",
+  detalle: "desastres:detalle",
+  tipo: "desastres:tipo",
+  tam: "desastres:tam",
 } as const;
 
 export const ICONS = {

@@ -1,11 +1,12 @@
-import { EntityDamageCause, MolangVariableMap, type Dimension, type Vector3 } from "@minecraft/server";
-import { generateBolt } from "../core/bolt.ts";
+import { EntityDamageCause, MolangVariableMap, system, type Dimension, type Vector3 } from "@minecraft/server";
+import { generateBolt, type BoltSegment } from "../core/bolt.ts";
+import { LEADER_FRAMES, leaderFrames } from "../core/leader.ts";
 import { mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
-import { drawFlickeringBolt } from "./boltRender.ts";
+import { drawFlickeringBolt, drawLeader } from "./boltRender.ts";
 import { IGNORED_ENTITIES, PARTICLES, SOUNDS } from "./constants.ts";
 import { strikeFeedbackAll } from "./feedback.ts";
-import { logError } from "./log.ts";
+import { guard, logError } from "./log.ts";
 import { topBlockY } from "./players.ts";
 
 function step(name: string, fn: () => void): void {
@@ -78,14 +79,25 @@ function zap(dim: Dimension, ground: Vector3, radius: number, amount: number): v
   }
 }
 
+/** ¿El lugar está cargado? (si no, el rayo no se puede dibujar ahí) */
+function isLoaded(dim: Dimension, at: Vector3): boolean {
+  try {
+    return dim.getBlock({ x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(at.z) }) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Un rayo completo: canal 3D con ramas, impacto, rayo vanilla (si el terreno se puede dañar),
- * marcas en el suelo, agua electrificada y la reacción de cada jugador (destello, temblor, trueno).
- * `ground` es el punto donde termina el rayo (encima del bloque golpeado).
+ * Un rayo completo: primero el líder escalonado (tenue, bajando por partes durante LEADER_FRAMES
+ * ticks) y luego la descarga: canal 3D con ramas, brillo en la nube, impacto, rayo vanilla (si el
+ * terreno se puede dañar), marcas en el suelo, agua electrificada y la reacción de cada jugador.
+ * `ground` es el punto donde termina el rayo (encima del bloque golpeado). Devuelve false si el
+ * lugar no está cargado.
  */
 export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptions): boolean {
   const big = opts.big ?? false;
-  if (!impactFlash(dim, ground, big)) return false;
+  if (!isLoaded(dim, ground)) return false;
   const top = dim.heightRange.max - 1;
   const start = {
     x: ground.x + range(mathRng, -12, 12),
@@ -97,7 +109,27 @@ export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptio
     branchChance: big ? 0.45 : 0.35,
     maxSegments: SEGMENTS_BY_QUALITY[opts.quality] * (big ? 1.5 : 1),
   });
+  const frames = leaderFrames(
+    segments.map((s) => Math.max(s.a.y, s.b.y)),
+    start.y,
+    ground.y,
+    LEADER_FRAMES,
+  );
+  frames.forEach((indices, f) => {
+    const draw = (): void => drawLeader(dim, indices.map((i) => segments[i]!), (LEADER_FRAMES - f) / 20 + 0.05);
+    if (f === 0) step("líder", draw);
+    else system.runTimeout(guard("rayo:líder", draw), f);
+  });
+  system.runTimeout(guard("rayo:descarga", () => returnStroke(dim, ground, start, segments, opts)), LEADER_FRAMES);
+  return true;
+}
+
+/** La descarga brillante, cuando el líder ya tocó el suelo. */
+function returnStroke(dim: Dimension, ground: Vector3, start: Vector3, segments: readonly BoltSegment[], opts: StrikeOptions): void {
+  const big = opts.big ?? false;
+  if (!impactFlash(dim, ground, big)) return;
   step("dibujo", () => drawFlickeringBolt(dim, segments, big ? "gigante" : "suelo", opts.quality));
+  step("nube", () => dim.spawnParticle(PARTICLES.nubeBrillo, start, vars({ ox: 0, oy: 0, oz: 0, size: big ? 30 : 18 })));
   step("impacto", () => impactEffects(dim, ground, big, opts.quality));
 
   const struck = { x: ground.x, y: ground.y - 1, z: ground.z };
@@ -114,5 +146,4 @@ export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptio
     });
   }
   step("jugadores", () => strikeFeedbackAll(dim, ground, big));
-  return true;
 }
