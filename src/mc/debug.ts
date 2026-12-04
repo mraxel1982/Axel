@@ -2,9 +2,11 @@ import { Player, system, type Dimension, type Vector3 } from "@minecraft/server"
 import { isIntensity } from "../core/intensity.ts";
 import { phaseLabel } from "../core/hud.ts";
 import { ballSpawnPoint, spawnBall } from "./ballLightning.ts";
+import { debrisCount, launchedCount } from "./debris.ts";
 import { findRod } from "./lightningRods.ts";
 import { guard, log } from "./log.ts";
 import { forceNaturalNow } from "./natural.ts";
+import { orphansRemoved } from "./orphans.ts";
 import { getSettings } from "./persist.ts";
 import { overworld, topBlockY } from "./players.ts";
 import { storm, stormStatus } from "./storm.ts";
@@ -73,7 +75,7 @@ function handle(id: string, message: string, source: unknown): void {
         storm.stop("detenida");
         reply(source, "tormenta detenida");
       } else {
-        reply(source, `estado: ${stormStatus()}`);
+        reply(source, `estado: ${stormStatus()} · escombros ${debrisCount()}/${launchedCount()} · huérfanos borrados ${orphansRemoved()}`);
       }
       return;
     case "desastres:tornado": {

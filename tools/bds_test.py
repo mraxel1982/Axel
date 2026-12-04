@@ -4,8 +4,9 @@
 Uso: python3 tools/bds_test.py /ruta/a/bedrock-server
 
 Copia los paquetes a un mundo plano nuevo, arranca el servidor, ejecuta los comandos de prueba
-(tormenta, rayos, Núcleo de Tormenta, centella), reinicia el servidor a media tormenta y revisa
-que no haya errores de contenido ni de scripts. Sale con código 1 si algo falla.
+(fases de la tormenta, granizo, rayos, Núcleo de Tormenta, centella, tornados, oleada y escombros),
+reinicia el servidor a media tormenta y a medio tornado, y revisa que no haya errores de contenido
+ni de scripts. Sale con código 1 si algo falla.
 """
 from __future__ import annotations
 
@@ -260,25 +261,33 @@ def main() -> int:
     all_lines: list[str] = []
     with LOG_FILE.open("w") as log:
         # ----------------------------------------------------------- primera sesión
-        print("1) servidor nuevo, mundo plano")
+        print("1) servidor nuevo, mundo plano: fases, granizo, Núcleo")
         s = Server(bds, log)
         try:
             s.start()
-            s.wait_for(r"\[Desastres\] cargado v", 30)
-            print("  ok  scripts cargados")
-            s.send("tickingarea add 0 -64 0 31 0 31 prueba")
-            time.sleep(4)
+            s.wait_for(r"\[Desastres\] cargado v2\.0\.0", 30)
+            print("  ok  scripts cargados (v2.0.0)")
+            # Área siempre cargada que cubre todo el recorrido de los tornados (correa de 56 bloques).
+            s.send("tickingarea add -64 -64 -64 63 0 63 prueba")
+            time.sleep(5)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta")
-            s.expect("scriptevent desastres:tormenta fuerte", r"\[Desastres\] tormenta iniciada: fuerte \(debug\)")
+            s.expect("scriptevent desastres:tormenta fuerte", r"\[Desastres\] tormenta iniciada: fuerte \(debug\), granizo 1, tornados [12]$")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: fuerte · nubes")
             s.expect("scriptevent desastres:rayo 4 -60 4", r"\[Desastres\] rayo en 4\.0 -60\.0 4\.0")
             s.expect("setblock 8 -60 8 desastres:nucleo_tormenta", r"\[Desastres\] núcleo colocado en 8 -60 8")
             s.wait_for(r"\[Desastres\] núcleo: rayo gigante en 8 -60 8", 10)
-            print("  ok  el núcleo se cargó y recibió el rayo gigante")
+            print("  ok  el núcleo se cargó (con su aura) y recibió el rayo gigante")
             s.expect("scriptevent desastres:centella 20 -58 20", r"\[Desastres\] centella en 20\.0 -58\.0 20\.0")
-            s.expect("scriptevent desastres:tormenta saltar", r"\[Desastres\] aviso saltado")
+            s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: Llovizna")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: fuerte · llovizna")
+            s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: Tormenta")
             s.wait_for(r"\[Desastres\] rayo al núcleo en 8 -60 8", 20, s.mark())
             print("  ok  en plena tormenta el núcleo atrae rayos")
+            s.expect("scriptevent desastres:granizo", r"\[Desastres\] granizo por 30 s")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: fuerte · tormenta .* granizo 1\.00")
+            s.expect("scriptevent desastres:tornado", r"\[Desastres\] tornado: no hay dónde")
             s.expect("scriptevent desastres:tormenta extrema", r"\[Desastres\] tormenta cambiada a extrema \(debug\)")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta")
             s.expect("scriptevent desastres:rayo", r"\[Desastres\] rayo: no hay dónde")
             time.sleep(7)  # el estado se guarda cada 5 s
             s.wait_for(r"próxima tormenta natural en", 30)
@@ -288,8 +297,8 @@ def main() -> int:
         finally:
             s.stop()
             all_lines += s.lines
-        # ----------------------------------------------------------- reinicio a media tormenta
-        print("2) reinicio a media tormenta (+ jugadores simulados)")
+        # ----------------------------------------------------------- reinicio + jugadores simulados + tornados
+        print("2) reinicio a media tormenta, jugadores simulados, tornados y escombros")
         enable_beta_apis(bds / "worlds" / LEVEL / "level.dat")
         add_test_pack(bds)
         s = Server(bds, log)
@@ -299,33 +308,63 @@ def main() -> int:
             print("  ok  la tormenta se reanudó")
             time.sleep(3)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta")
-            s.expect("scriptevent desastres:tormenta detener", r"\[Desastres\] tormenta terminada: extrema \(detenida\)")
-            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta")
-            s.expect("setblock 8 -60 8 air", r"")
             # Comandos que el script usa con jugadores: que la sintaxis sea válida.
-            for cmd in ("fog @a push desastres:tormenta_2 desastres_tormenta", "fog @a remove desastres_tormenta",
-                        "camerashake add @a 0.60 0.45 positional"):
+            for cmd in ("fog @a push desastres:tormenta_2 desastres_tormenta", "fog @a push desastres:tornado desastres_tormenta",
+                        "fog @a remove desastres_tormenta", "camerashake add @a 0.60 0.45 positional"):
                 line = s.wait_for(r"No targets matched|Syntax error|Unknown command|\S", 10, s.send(cmd))
                 if "Syntax error" in line or "Unknown command" in line:
                     raise AssertionError(f"comando inválido: {cmd} → {line}")
             print("  ok  sintaxis de fog y camerashake")
-            # ----- con jugadores (simulados): lluvia, niebla, relámpagos, rayos alrededor y directos
             s.expect("scriptevent prueba:jugador supervivencia 0 -60 0", r"\[Prueba\] jugador simulado Prueba1")
             s.expect("scriptevent prueba:jugador creativo 40 -60 40", r"\[Prueba\] jugador simulado Prueba2")
             s.expect("setblock 24 -60 0 lightning_rod", r"")
-            s.expect("scriptevent desastres:tormenta extrema", r"\[Desastres\] tormenta iniciada: extrema")
-            s.expect("scriptevent desastres:tormenta saltar", r"\[Desastres\] aviso saltado")
             s.expect("scriptevent desastres:rayo 26 -60 2", r"\[Desastres\] rayo desviado al pararrayos en 24 -60 0")
             s.wait_for(r"\[Desastres\] pararrayos reconocidos: [1-8]", 5)
             print("  ok  pararrayos reconocidos y desvían el rayo")
             s.expect("scriptevent desastres:centella", r"\[Desastres\] centella en")
-            time.sleep(40)  # tormenta extrema en pleno con dos jugadores
+            s.expect("scriptevent desastres:tornado 20 -60 -10", r"\[Desastres\] tornado en 20\.0 -10\.0")
+            time.sleep(6)
+            s.expect("scriptevent prueba:donde", r"\[Prueba\] Prueba1 en")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta .* tornados 1 ")
+            mark = s.mark()
+            s.expect("scriptevent desastres:tormenta oleada", r"\[Desastres\] oleada de [1-5] tornados en 6 s")
+            s.wait_for(r"\[Desastres\] aviso de tornado: [1-5]", 5, mark)
+            s.wait_for(r"\[Desastres\] tornado en -?\d+ -?\d+ -?\d+ \(escala", 15, s.mark())
+            print("  ok  calma tensa y luego bajan los tornados de la oleada")
+            for _ in range(4):
+                time.sleep(6)
+                s.expect("scriptevent prueba:donde", r"\[Prueba\] Prueba1 en")
             s.expect("scriptevent prueba:vida", r"\[Prueba\] Prueba1 vida")
-            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta · .* · rayos ([2-9]|\d\d+) ·")
-            s.expect("scriptevent desastres:tormenta detener", r"\[Desastres\] tormenta terminada: extrema \(detenida\)")
-            s.expect("scriptevent prueba:salir", r"\[Prueba\] jugadores simulados fuera")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta .* tornados [2-9] .* escombros \d+/[1-9]\d*")
+            print("  ok  los tornados arrancan bloques y avientan escombros")
+            # Se apaga con los tornados en el suelo: al volver deben borrarse.
         except AssertionError as e:
             failures.append(f"sesión 2: {e}")
+        finally:
+            s.stop()
+            all_lines += s.lines
+        # ----------------------------------------------------------- reinicio a medio tornado
+        print("3) reinicio a medio tornado: se borran los que quedaron, y la tormenta termina")
+        s = Server(bds, log)
+        try:
+            s.start()
+            s.wait_for(r"\[Desastres\] tormenta reanudada: extrema en el tick \d+", 30)
+            time.sleep(6)
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta .* tornados 0 .* huérfanos borrados [1-9]\d*")
+            print("  ok  no quedó ningún tornado viejo")
+            s.expect("scriptevent prueba:jugador supervivencia 0 -60 0", r"\[Prueba\] jugador simulado Prueba1")
+            s.expect("scriptevent desastres:tornado -15 -60 5", r"\[Desastres\] tornado en -15\.0 5\.0")
+            time.sleep(3)
+            s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: Se aleja")
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · alejandose")
+            s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: fin")
+            s.wait_for(r"\[Desastres\] tormenta terminada: extrema \(fin\)", 5)
+            time.sleep(5)  # los tornados suben (2.5 s) y se quitan
+            s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta · tornados 0")
+            print("  ok  al terminar, los tornados suben y desaparecen")
+            s.expect("scriptevent prueba:salir", r"\[Prueba\] jugadores simulados fuera")
+        except AssertionError as e:
+            failures.append(f"sesión 3: {e}")
         finally:
             s.stop()
             all_lines += s.lines

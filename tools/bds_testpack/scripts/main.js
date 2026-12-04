@@ -18,6 +18,15 @@ system.afterEvents.scriptEventReceive.subscribe(
           const h = p.getComponent("minecraft:health");
           console.log(`[Prueba] ${p.name} vida ${h ? h.currentValue : "?"}`);
         }
+      } else if (ev.id === "prueba:donde") {
+        for (const p of sims) {
+          const l = p.location;
+          const v = p.getVelocity();
+          const h = p.getComponent("minecraft:health");
+          console.log(
+            `[Prueba] ${p.name} en ${l.x.toFixed(1)} ${l.y.toFixed(1)} ${l.z.toFixed(1)} vel ${v.x.toFixed(2)} ${v.y.toFixed(2)} ${v.z.toFixed(2)} vida ${h ? h.currentValue : "?"}`,
+          );
+        }
       } else if (ev.id === "prueba:columna") {
         const [x, z] = ev.message.trim().split(/\s+/).map(Number);
         const dim = world.getDimension("overworld");

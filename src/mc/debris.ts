@@ -34,6 +34,8 @@ interface Flying extends DebrisSource {
 }
 
 const flying = new Map<string, Flying>();
+/** Escombros lanzados desde que cargó el mundo (para el comando de estado). */
+let launched = 0;
 
 /** El paquete de comportamiento los quita a los 10 s; si siguen aquí un poco después, se borran. */
 const STALE_TICKS = 240;
@@ -41,6 +43,10 @@ const SHATTER_PIECES = 10;
 
 export function debrisCount(): number {
   return flying.size;
+}
+
+export function launchedCount(): number {
+  return launched;
 }
 
 export function isTrackedDebris(id: string): boolean {
@@ -69,6 +75,7 @@ export function launchDebris(dim: Dimension, at: Vector3, src: DebrisSource, vel
     return false;
   }
   flying.set(entity.id, { ...src, entity, born: system.currentTick });
+  launched++;
   return true;
 }
 
