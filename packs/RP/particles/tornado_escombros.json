@@ -14,8 +14,8 @@
         "rotation": false
       },
       "minecraft:emitter_rate_steady": {
-        "spawn_rate": 16,
-        "max_particles": 70
+        "spawn_rate": 26,
+        "max_particles": 120
       },
       "minecraft:emitter_lifetime_looping": {
         "active_time": 1
@@ -26,23 +26,23 @@
       },
       "minecraft:particle_motion_parametric": {
         "relative_position": [
-          "(2.6 + variable.particle_random_3 * 2.4 + variable.particle_age * (0.5 + variable.particle_random_4 * 0.9)) * math.cos((variable.particle_random_1 * 360 - variable.particle_age * (230 + variable.particle_random_2 * 140)))",
-          "math.max(0.2, variable.particle_age * (2.5 + variable.particle_random_4 * 6) - variable.particle_age * variable.particle_age * (0.7 + variable.particle_random_2 * 0.6))",
-          "(2.6 + variable.particle_random_3 * 2.4 + variable.particle_age * (0.5 + variable.particle_random_4 * 0.9)) * math.sin((variable.particle_random_1 * 360 - variable.particle_age * (230 + variable.particle_random_2 * 140)))"
+          "((2.6 + variable.particle_random_3 * 2.4 + variable.particle_age * (0.5 + variable.particle_random_4 * 0.9)) * (variable.escala > 0 ? variable.escala / 1.1 : 1)) * math.cos((variable.particle_random_1 * 360 - variable.particle_age * (230 + variable.particle_random_2 * 140)))",
+          "(variable.escala > 0 ? variable.escala / 1.1 : 1) * math.max(0.2, variable.particle_age * (2.5 + variable.particle_random_4 * 6) - variable.particle_age * variable.particle_age * (0.7 + variable.particle_random_2 * 0.6))",
+          "((2.6 + variable.particle_random_3 * 2.4 + variable.particle_age * (0.5 + variable.particle_random_4 * 0.9)) * (variable.escala > 0 ? variable.escala / 1.1 : 1)) * math.sin((variable.particle_random_1 * 360 - variable.particle_age * (230 + variable.particle_random_2 * 140)))"
         ],
         "rotation": "variable.particle_random_1 * 360 + variable.particle_age * (300 + variable.particle_random_2 * 400)"
       },
       "minecraft:particle_appearance_billboard": {
         "size": [
-          "0.1 + variable.particle_random_1 * 0.16",
-          "0.1 + variable.particle_random_1 * 0.16"
+          "(0.12 + variable.particle_random_1 * 0.24) * (variable.escala > 0 ? variable.escala / 1.1 : 1)",
+          "(0.12 + variable.particle_random_1 * 0.24) * (variable.escala > 0 ? variable.escala / 1.1 : 1)"
         ],
         "facing_camera_mode": "lookat_xyz",
         "uv": {
-          "texture_width": 32,
+          "texture_width": 64,
           "texture_height": 8,
           "uv": [
-            "math.floor(variable.particle_random_2 * 4) * 8",
+            "math.floor(variable.particle_random_2 * 8) * 8",
             "0"
           ],
           "uv_size": [

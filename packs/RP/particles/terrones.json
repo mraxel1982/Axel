@@ -61,10 +61,10 @@
         ],
         "facing_camera_mode": "lookat_xyz",
         "uv": {
-          "texture_width": 32,
+          "texture_width": 64,
           "texture_height": 8,
           "uv": [
-            "(variable.mix > 0 ? math.floor(variable.particle_random_2 * 4) : 1 + math.floor(variable.particle_random_2 * 2)) * 8",
+            "(variable.mix > 0 ? math.floor(variable.particle_random_2 * 8) : 1 + math.floor(variable.particle_random_2 * 2)) * 8",
             "0"
           ],
           "uv_size": [

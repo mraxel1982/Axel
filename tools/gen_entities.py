@@ -20,12 +20,22 @@ RP = ROOT / "packs" / "RP"
 
 # ----------------------------------------------------------------------------- medidas del tornado
 HEIGHT = 52.0  # bloques, del suelo a la base de la nube
-SEG_H = 6.0  # alto de cada anillo (se enciman)
-SEGMENTS = 11
+SEG_H = 5.5  # alto de cada anillo (se enciman)
+SEGMENTS = 16
 R_BOTTOM, R_TOP = 3.2, 12.0
 OUTER_QUADS = {"alto": 12, "bajo": 8}
 INNER_QUADS = {"alto": 6, "bajo": 0}
 UV_W = 32
+# Funda brillante (aditiva): un poco más ancha que el embudo y con menos planos.
+GLOW_QUADS, GLOW_GROW = 8, 1.15
+# Mini vórtices (solo modelo completo): ángulo (grados) y distancia al eje (bloques); alto y radio.
+VORTICES = ((20, 7.5), (140, 8.5), (260, 6.5))
+# Cada mini vórtice son tres anillos encimados que se abren hacia arriba (cuerda de polvo, no poste):
+# (altura de la base, alto, radio, banda de la textura contada desde abajo).
+VORTEX_RINGS = ((0.0, 6.0, 0.3, 0), (4.8, 6.0, 0.5, 2), (9.6, 6.0, 0.75, 4), (14.4, 6.0, 1.05, 6))
+VORTEX_QUADS = 5
+# La nube pared de la v3 es 1.3 veces más ancha.
+CLOUD_GROW = 1.3
 
 
 def write(path: Path, data: dict) -> None:
@@ -57,6 +67,14 @@ def vertical_quad(radius: float, y: float, height: float, angle: float, n: int, 
         "rotation": [0, r3(angle), 0],
         "uv": {"north": face, "south": face},
     }
+
+
+def vertical_quad_at(cx: float, cz: float, radius: float, y: float, height: float, angle: float, n: int, uv: list, uv_size: list) -> dict:
+    """Como vertical_quad pero alrededor del eje vertical que pasa por (cx, cz)."""
+    q = vertical_quad(radius, y, height, angle, n, uv, uv_size, 1.3)
+    q["origin"] = [r3(q["origin"][0] + cx * 16), q["origin"][1], r3(q["origin"][2] + cz * 16)]
+    q["pivot"] = [r3(cx * 16), q["pivot"][1], r3(cz * 16)]
+    return q
 
 
 def flat_quad(radius: float, y: float, size: float, angle: float, uv: list, uv_size: list) -> dict:
@@ -97,6 +115,20 @@ def funnel_geometry(detail: str) -> dict:
         if inner:
             bone["cubes"] = inner
         bones.append(bone)
+    if detail == "alto":
+        # Mini vórtices: embudos delgados que orbitan cerca de la base (la animación decide si se ven).
+        bones.append({"name": "vortices", "parent": "raiz", "pivot": [0, 0, 0]})
+        for k, (deg, dist) in enumerate(VORTICES):
+            cx, cz = dist * math.cos(math.radians(deg)), dist * math.sin(math.radians(deg))
+            cubes = [
+                vertical_quad_at(
+                    cx, cz, r, y, h, i * 360 / VORTEX_QUADS + k * 25 + n * 40, VORTEX_QUADS,
+                    [(i * 61 + k * 47 + n * 29) % (T.FUNNEL_W - UV_W), (SEGMENTS - 1 - band) * T.FUNNEL_BAND_H], [UV_W, T.FUNNEL_BAND_H],
+                )
+                for n, (y, h, r, band) in enumerate(VORTEX_RINGS)
+                for i in range(VORTEX_QUADS)
+            ]
+            bones.append({"name": f"v{k}", "parent": "vortices", "pivot": [r3(cx * 16), 0, r3(cz * 16)], "cubes": cubes})
     ident = "geometry.desastres.tornado_embudo" + ("" if detail == "alto" else "_bajo")
     return {
         "description": {
@@ -111,6 +143,67 @@ def funnel_geometry(detail: str) -> dict:
     }
 
 
+def glow_geometry() -> dict:
+    """Funda aditiva del embudo: misma cadena de huesos (la animan las mismas animaciones), un poco más ancha."""
+    bones: list[dict] = [
+        {"name": "raiz", "pivot": [0, 0, 0]},
+        {"name": "embudo", "parent": "raiz", "pivot": [0, r3(HEIGHT * 16), 0]},
+    ]
+    for j in range(SEGMENTS):
+        y, r = ring_y(j), ring_r(j) * GLOW_GROW
+        band = (SEGMENTS - 1 - j) * T.FUNNEL_BAND_H
+        parent = "embudo" if j == 0 else f"s{j - 1}"
+        bones.append({"name": f"s{j}", "parent": parent, "pivot": [0, r3(y * 16), 0]})
+        cubes = [
+            vertical_quad(r, y, SEG_H, i * 360 / GLOW_QUADS + j * 19, GLOW_QUADS, [(i * T.GLOW_W // GLOW_QUADS + j * 29) % (T.GLOW_W - UV_W), band], [UV_W, T.FUNNEL_BAND_H])
+            for i in range(GLOW_QUADS)
+        ]
+        bones.append({"name": f"b{j}", "parent": f"s{j}", "pivot": [0, r3(y * 16), 0], "cubes": cubes})
+    return {
+        "description": {
+            "identifier": "geometry.desastres.tornado_brillo",
+            "texture_width": T.GLOW_W,
+            "texture_height": T.FUNNEL_H,
+            "visible_bounds_width": 72,
+            "visible_bounds_height": 96,
+            "visible_bounds_offset": [0, 44, 0],
+        },
+        "bones": bones,
+    }
+
+
+def dust_band_geometry() -> dict:
+    """Banda de polvo que gira en la base: dos anillos bajos (su textura se desliza)."""
+    cubes = []
+    for ring, (radius, count, height) in enumerate(((4.6, 10, 3.2), (6.8, 12, 2.2))):
+        for i in range(count):
+            u = (i * T.DUST_BAND_W // count + ring * 37) % (T.DUST_BAND_W - 64)
+            cubes.append(vertical_quad(radius, 0, height, i * 360 / count + ring * 15, count, [u, 0], [64, T.DUST_BAND_H], 1.3))
+    return {
+        "description": {
+            "identifier": "geometry.desastres.tornado_polvo",
+            "texture_width": T.DUST_BAND_W,
+            "texture_height": T.DUST_BAND_H,
+            "visible_bounds_width": 20,
+            "visible_bounds_height": 6,
+            "visible_bounds_offset": [0, 2, 0],
+        },
+        "bones": [
+            {"name": "raiz", "pivot": [0, 0, 0]},
+            {"name": "polvo_base", "parent": "raiz", "pivot": [0, 0, 0], "cubes": cubes},
+        ],
+    }
+
+
+def empty_geometry() -> dict:
+    """Sin nada (la funda brillante en calidad Baja)."""
+    return {
+        # Mismo tamaño de textura que la funda (se dibuja con la misma textura).
+        "description": {"identifier": "geometry.desastres.vacio", "texture_width": T.GLOW_W, "texture_height": T.FUNNEL_H},
+        "bones": [{"name": "raiz", "pivot": [0, 0, 0]}],
+    }
+
+
 def cloud_geometry() -> dict:
     tile = T.CLOUD_TILE
     per_row = T.CLOUD_TEX // tile
@@ -122,24 +215,25 @@ def cloud_geometry() -> dict:
         counter += 1
         return [(t % per_row) * tile, (t // per_row) * tile]
 
-    disk = [flat_quad(0, HEIGHT + 1.2, 18, 0, next_tile(), [tile, tile])]
+    g = CLOUD_GROW
+    disk = [flat_quad(0, HEIGHT + 1.2, 18 * g, 0, next_tile(), [tile, tile])]
     for ring, (radius, count, size, lift) in enumerate(((9, 8, 15, 0.4), (17, 12, 15, 0.0), (25, 14, 13, -0.6))):
         for i in range(count):
             y = HEIGHT + lift + ((i * 7 + ring * 3) % 5) * 0.45
-            disk.append(flat_quad(radius, y, size, i * 360 / count + ring * 11, next_tile(), [tile, tile]))
+            disk.append(flat_quad(radius * g, y, size * g, i * 360 / count + ring * 11, next_tile(), [tile, tile]))
     for i in range(6):  # capa de arriba, más chica, para dar grosor
-        disk.append(flat_quad(8, HEIGHT + 4.5 + (i % 3) * 0.6, 12, i * 60 + 20, next_tile(), [tile, tile]))
+        disk.append(flat_quad(8 * g, HEIGHT + 4.5 + (i % 3) * 0.6, 12 * g, i * 60 + 20, next_tile(), [tile, tile]))
     collar = []
     for i in range(14):
-        collar.append(vertical_quad(12.5, HEIGHT - 4, 6.5, i * 360 / 14, 14, next_tile(), [tile, tile], 1.3))
+        collar.append(vertical_quad(12.5 * g, HEIGHT - 4, 6.5, i * 360 / 14, 14, next_tile(), [tile, tile], 1.3))
     for i in range(10):
-        collar.append(vertical_quad(7.5, HEIGHT - 6.5, 5, i * 36 + 9, 10, next_tile(), [tile, tile], 1.3))
+        collar.append(vertical_quad(7.5 * g, HEIGHT - 6.5, 5, i * 36 + 9, 10, next_tile(), [tile, tile], 1.3))
     return {
         "description": {
             "identifier": "geometry.desastres.tornado_nube",
             "texture_width": T.CLOUD_TEX,
             "texture_height": T.CLOUD_TEX,
-            "visible_bounds_width": 96,
+            "visible_bounds_width": 124,
             "visible_bounds_height": 110,
             "visible_bounds_offset": [0, 50, 0],
         },
@@ -216,7 +310,7 @@ def aura_geometry() -> dict:
 
 
 def tornado_animations() -> dict:
-    spin, sway = {}, {}
+    spin, sway, breathe, rope_wave = {}, {}, {}, {}
     last = SEGMENTS - 1
     squash: dict = {}
     for j, peak in enumerate((1.8, 1.4, 1.2)):
@@ -228,24 +322,45 @@ def tornado_animations() -> dict:
         }
         squash[f"g{j}"] = {"scale": keys}
         squash[f"gi{j}"] = {"scale": keys}
+    # Onda en S al hacerse cuerda: los de abajo y los de arriba doblan a un lado, los de en medio al
+    # otro; así la punta sigue bajo la nube. Hasta ±8° acumulados, entrando en 2 s y retorciéndose.
+    ramp = "math.clamp(q.anim_time / 2.0, 0, 1)"
     for j in range(SEGMENTS):
         w = 420 - (420 - 90) * (j / last)
         spin[f"g{j}"] = {"rotation": [0, f"-q.life_time * {w:.0f} - v.semilla * {7 + j}", 0]}
         spin[f"gi{j}"] = {"rotation": [0, f"q.life_time * {w * 0.6:.0f} + {j * 20}", 0]}
+        spin[f"b{j}"] = {"rotation": [0, f"-q.life_time * {w * 0.8:.0f} - v.semilla * {5 + j}", 0]}
         # Onda que recorre el embudo: misma frecuencia en todos los tramos (si no, con el tiempo se
-        # alinean y la punta de arriba se va hasta 20 bloques); desfase de 20-32° por tramo.
+        # alinean y la punta de arriba se va hasta 20 bloques); desfase de 14-22° por tramo.
         sway[f"s{j}"] = {
             "rotation": [
-                f"math.sin(q.life_time * 34 + v.semilla + {j * 20}) * 1.5",
+                f"math.sin(q.life_time * 34 + v.semilla + {j * 14}) * 1.1",
                 0,
-                f"math.cos(q.life_time * 27 + v.semilla * 1.3 + {j * 32}) * 1.5",
+                f"math.cos(q.life_time * 27 + v.semilla * 1.3 + {j * 22}) * 1.1",
             ]
         }
+        # Respira: el ancho late poco a poco, desfasado por tramo.
+        pulse = f"1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + {j * 22})"
+        for bone in (f"g{j}", f"gi{j}", f"b{j}"):
+            breathe[bone] = {"scale": [pulse, 1, pulse]}
+        k = 1 if (j < 4 or j >= 12) else -1
+        rope_wave[f"s{j}"] = {
+            "rotation": [f"{2.0 * k} * {ramp}", 0, f"{1.2 * k} * {ramp} * math.sin(q.anim_time * 90 + {j * 12})"]
+        }
+    spin["polvo_base"] = {"rotation": [0, "-q.life_time * 160", 0]}
+    # Los mini vórtices: solo con el modelo completo en Máxima, en 1 de cada 3 tornados y en el suelo.
+    show = "((q.property('desastres:detalle') == 2 && math.mod(v.semilla, 3) == 0 && q.property('desastres:fase') == 1) ? 1 : 0)"
+    vortices = {"vortices": {"rotation": [0, "-q.life_time * 55", 0], "scale": [show, show, show]}}
+    for k, speed in enumerate((480, 520, 450)):
+        vortices[f"v{k}"] = {"rotation": [f"math.sin(q.life_time * 60 + {k * 120}) * 6", f"-q.life_time * {speed}", 0]}
+    hidden = [0.02, 0.02, 0.02]
     return {
         "format_version": "1.8.0",
         "animations": {
             "animation.desastres.tornado.girar": {"loop": True, "bones": spin},
             "animation.desastres.tornado.balanceo": {"loop": True, "bones": sway},
+            "animation.desastres.tornado.respirar": {"loop": True, "bones": breathe},
+            "animation.desastres.tornado.vortices": {"loop": True, "bones": vortices},
             "animation.desastres.tornado.nube_giro": {
                 "loop": True,
                 "bones": {
@@ -253,8 +368,11 @@ def tornado_animations() -> dict:
                     "nube_collar": {"rotation": [0, "-q.life_time * 42", 0]},
                 },
             },
-            "animation.desastres.tornado.oculto": {"loop": True, "bones": {"embudo": {"scale": [0.55, 0.02, 0.55]}}},
-            # Baja en 1.5 s (DESCEND_TICKS del servidor).
+            "animation.desastres.tornado.oculto": {
+                "loop": True,
+                "bones": {"embudo": {"scale": [0.55, 0.02, 0.55]}, "polvo_base": {"scale": hidden}},
+            },
+            # Baja en 1.5 s (DESCEND_TICKS del servidor); el polvo de la base sale al tocar.
             "animation.desastres.tornado.bajar": {
                 "animation_length": 1.5,
                 "loop": "hold_on_last_frame",
@@ -269,32 +387,44 @@ def tornado_animations() -> dict:
                         }
                     },
                     "nube": {"scale": {"0.0": [0.75, 0.75, 0.75], "0.75": [0.95, 0.95, 0.95], "1.5": [1.0, 1.0, 1.0]}},
+                    "polvo_base": {"scale": {"0.0": hidden, "1.1": hidden, "1.5": [1.0, 1.0, 1.0]}},
                 },
             },
             # Al pegar en el suelo la parte de abajo se aplasta hacia afuera y se acomoda (0.6 s).
             # Se escalan los anillos visibles (g, gi) y no la cadena (s): la escala de s pasaría a todo lo de arriba.
             "animation.desastres.tornado.toque": {"animation_length": 0.6, "loop": False, "bones": squash},
-            "animation.desastres.tornado.subir": {
-                "animation_length": 2.5,
+            # Final en cuerda (4.5 s = LIFT_TICKS): adelgaza hasta ser una cuerda, se recoge hacia la
+            # nube (el pivote de "embudo" está arriba) y el polvo de la base se apaga.
+            "animation.desastres.tornado.cuerda": {
+                "animation_length": 4.5,
                 "loop": "hold_on_last_frame",
                 "bones": {
                     "embudo": {
                         "scale": {
                             "0.0": [1.0, 1.0, 1.0],
-                            "0.8": [0.86, 0.66, 0.86],
-                            "1.6": [0.62, 0.26, 0.62],
-                            "2.5": [0.4, 0.02, 0.4],
+                            "1.2": [0.55, 1.0, 0.55],
+                            "3.0": [0.12, 1.0, 0.12],
+                            "3.7": [0.11, 0.55, 0.11],
+                            "4.5": [0.1, 0.02, 0.1],
                         }
                     },
-                    "nube": {"scale": {"0.0": [1.0, 1.0, 1.0], "2.5": [0.7, 0.7, 0.7]}},
+                    "nube": {"scale": {"0.0": [1.0, 1.0, 1.0], "4.5": [0.7, 0.7, 0.7]}},
+                    "polvo_base": {"scale": {"0.0": [1.0, 1.0, 1.0], "2.0": [0.6, 0.6, 0.6], "3.0": hidden}},
                 },
             },
+            "animation.desastres.tornado.cuerda_onda": {"animation_length": 4.5, "loop": "hold_on_last_frame", "bones": rope_wave},
         },
     }
 
 
 def tornado_controller() -> dict:
     fase = "q.property('desastres:fase')"
+    # Las partículas pegadas al tornado reciben su tamaño y el detalle del modelo.
+    pre = "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
+
+    def fx(*names: str) -> list[dict]:
+        return [{"effect": n, "pre_effect_script": pre} for n in names]
+
     return {
         "format_version": "1.10.0",
         "animation_controllers": {
@@ -307,17 +437,17 @@ def tornado_controller() -> dict:
                     },
                     "bajando": {
                         "animations": ["bajar"],
-                        "particle_effects": [{"effect": "polvo_inicio"}],
+                        "particle_effects": fx("polvo_inicio"),
                         "transitions": [{"activo": f"{fase} == 1"}, {"subiendo": f"{fase} == 2"}],
                         "blend_transition": 0.15,
                     },
                     "activo": {
                         "animations": ["toque"],
-                        "particle_effects": [{"effect": "polvo"}, {"effect": "escombros"}, {"effect": "hilos"}],
+                        "particle_effects": fx("polvo", "escombros", "hilos", "remolino", "nube_polvo", "relampago", "jirones"),
                         "transitions": [{"subiendo": f"{fase} == 2"}],
                         "blend_transition": 0.2,
                     },
-                    "subiendo": {"animations": ["subir"], "particle_effects": [{"effect": "polvo_inicio"}]},
+                    "subiendo": {"animations": ["cuerda", "cuerda_onda"], "particle_effects": fx("polvo_inicio")},
                 },
             }
         },
@@ -432,30 +562,38 @@ def client_entities() -> dict[str, dict]:
         "tornado": client(
             "desastres:tornado",
             {
-                "materials": {"default": "entity_alphablend"},
+                "materials": {"default": "entity_alphablend", "brillo": "entity_beam_additive"},
                 "textures": {
                     "embudo": "textures/entity/desastres/tornado_embudo",
                     "nube": "textures/entity/desastres/tornado_nube",
+                    "brillo": "textures/entity/desastres/tornado_brillo",
+                    "polvo": "textures/entity/desastres/tornado_polvo_base",
                 },
                 "geometry": {
                     "embudo": "geometry.desastres.tornado_embudo",
                     "embudo_bajo": "geometry.desastres.tornado_embudo_bajo",
                     "nube": "geometry.desastres.tornado_nube",
+                    "brillo": "geometry.desastres.tornado_brillo",
+                    "polvo": "geometry.desastres.tornado_polvo",
+                    "vacio": "geometry.desastres.vacio",
                 },
                 "scripts": {
                     "pre_animation": ["v.semilla = q.property('desastres:semilla');"],
                     "scale": "q.property('desastres:escala')",
-                    "animate": ["girar", "balanceo", "nube_giro", "fase"],
+                    "animate": ["girar", "balanceo", "respirar", "vortices", "nube_giro", "fase"],
                     **offscreen,
                 },
                 "animations": {
                     "girar": "animation.desastres.tornado.girar",
                     "balanceo": "animation.desastres.tornado.balanceo",
+                    "respirar": "animation.desastres.tornado.respirar",
+                    "vortices": "animation.desastres.tornado.vortices",
                     "nube_giro": "animation.desastres.tornado.nube_giro",
                     "oculto": "animation.desastres.tornado.oculto",
                     "bajar": "animation.desastres.tornado.bajar",
                     "toque": "animation.desastres.tornado.toque",
-                    "subir": "animation.desastres.tornado.subir",
+                    "cuerda": "animation.desastres.tornado.cuerda",
+                    "cuerda_onda": "animation.desastres.tornado.cuerda_onda",
                     "fase": "controller.animation.desastres.tornado.fase",
                 },
                 "particle_effects": {
@@ -463,8 +601,17 @@ def client_entities() -> dict[str, dict]:
                     "polvo_inicio": "desastres:tornado_polvo_inicio",
                     "escombros": "desastres:tornado_escombros",
                     "hilos": "desastres:tornado_hilos",
+                    "remolino": "desastres:remolino_suelo",
+                    "nube_polvo": "desastres:nube_polvo",
+                    "relampago": "desastres:relampago_nube",
+                    "jirones": "desastres:jirones_tornado",
                 },
-                "render_controllers": ["controller.render.desastres.tornado_embudo", "controller.render.desastres.tornado_nube"],
+                "render_controllers": [
+                    "controller.render.desastres.tornado_embudo",
+                    "controller.render.desastres.tornado_nube",
+                    "controller.render.desastres.tornado_polvo",
+                    "controller.render.desastres.tornado_brillo",
+                ],
             },
         ),
         "escombro": client(
@@ -509,6 +656,21 @@ def render_controllers() -> dict:
                 "materials": [{"*": "Material.default"}],
                 "textures": ["Texture.nube"],
             },
+            "controller.render.desastres.tornado_polvo": {
+                "geometry": "Geometry.polvo",
+                "materials": [{"*": "Material.default"}],
+                "textures": ["Texture.polvo"],
+                "uv_anim": {"offset": ["q.life_time * 0.3", 0.0], "scale": [1.0, 1.0]},
+            },
+            # Funda aditiva tenue (sin luz del mundo): de noche le da silueta al embudo. En Baja no va.
+            "controller.render.desastres.tornado_brillo": {
+                "arrays": {"geometries": {"Array.geos": ["Geometry.vacio", "Geometry.brillo", "Geometry.brillo"]}},
+                "geometry": "Array.geos[q.property('desastres:detalle')]",
+                "materials": [{"*": "Material.brillo"}],
+                "textures": ["Texture.brillo"],
+                "uv_anim": {"offset": ["q.life_time * 0.05", 0.0], "scale": [1.0, 1.0]},
+                "ignore_lighting": True,
+            },
             "controller.render.desastres.escombro": {
                 "arrays": {"textures": {"Array.tipos": [f"Texture.t{k}" for k in range(T.DEBRIS_KINDS)]}},
                 "geometry": "Geometry.default",
@@ -531,7 +693,7 @@ def main() -> None:
     for name, data in client_entities().items():
         write(RP / "entity" / f"{name}.entity.json", data)
     geos = {
-        "tornado": [funnel_geometry("alto"), funnel_geometry("bajo"), cloud_geometry()],
+        "tornado": [funnel_geometry("alto"), funnel_geometry("bajo"), cloud_geometry(), glow_geometry(), dust_band_geometry(), empty_geometry()],
         "escombro": [debris_geometry()],
         "aura": [aura_geometry()],
     }

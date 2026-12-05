@@ -23,14 +23,16 @@ Las usa tools/gen_particles.py. Variables que pone el script (MolangVariableMap.
     granizo: size (1 normal, ~1.8 granizo grande)
   Impacto del rayo (v3):
     marca: size (medio ancho), life (segundos) · vapor: count, wx, wz
-    terrones: count, radius, power, mix (1 = también pasto y astillas), ox, oy, oz
+    terrones: count, radius, power, mix (1 = todo el atlas: astillas, pasto, tablas, ladrillo...), ox, oy, oz
   Toque del tornado (v3), todas con ox, oy, oz (emisor cerca del jugador, efecto donde tocó):
     onda_polvo: count, power (velocidad), rise (cuánto sube), size, life
     grietas: count, radius, size, life · columna_polvo: count, size · destello_polvo: size
 
 Las partículas pegadas al tornado (tornado_polvo, tornado_polvo_inicio, tornado_escombros,
-tornado_hilos) no reciben variables: están medidas para un tornado de escala ~1.1 y giran en contra
-de las manecillas del reloj vistas desde arriba (como el modelo y las fuerzas del servidor).
+tornado_hilos y, en la v3, remolino_suelo, nube_polvo, relampago_nube, jirones_tornado) reciben del
+controlador de animación variable.escala (tamaño del tornado; están medidas para ~1.1) y
+variable.detalle (0 Baja). Giran en contra de las manecillas del reloj vistas desde arriba (como el
+modelo y las fuerzas del servidor).
 """
 from __future__ import annotations
 
@@ -324,11 +326,18 @@ def dust_colors(alpha: float) -> dict:
     )
 
 
+# Tamaño del tornado relativo al que se usó para medir las partículas (~1.1); lo pone el
+# pre_effect_script del controlador (variable.escala = q.property('desastres:escala')).
+ESC = "(variable.escala > 0 ? variable.escala / 1.1 : 1)"
+# Detalle del modelo (0 Baja): algunas capas solo salen de Normal para arriba.
+DETAILED = "(variable.detalle > 0 ? 1 : 0)"
+
+
 def tornado_effects() -> list[tuple[str, dict]]:
     r4 = "variable.particle_random_4"
     r3 = "variable.particle_random_3"
     age = "variable.particle_age"
-    debris_h = f"math.max(0.2, {age} * (2.5 + {r4} * 6) - {age} * {age} * (0.7 + variable.particle_random_2 * 0.6))"
+    debris_h = f"{ESC} * math.max(0.2, {age} * (2.5 + {r4} * 6) - {age} * {age} * (0.7 + variable.particle_random_2 * 0.6))"
     wisp_h = f"({age} * (5 + {r4} * 4))"
     return [
         effect(
@@ -343,13 +352,13 @@ def tornado_effects() -> list[tuple[str, dict]]:
                 "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.2, 3.4)"},
                 "minecraft:particle_motion_parametric": {
                     "relative_position": orbit(
-                        f"3.4 + {r3} * 2.6 + {age} * 1.3",
-                        f"{age} * (0.5 + {r4} * 1.4)",
+                        f"(3.4 + {r3} * 2.6 + {age} * 1.3) * {ESC}",
+                        f"{age} * (0.5 + {r4} * 1.4) * {ESC}",
                         spin_ccw(170, 90),
                     ),
                     "rotation": f"variable.particle_random_2 * 360 + {age} * 25",
                 },
-                **facing([f"1.1 + {AGE} * 1.9"] * 2, uv(64, 64)),
+                **facing([f"(1.1 + {AGE} * 1.9) * {ESC}"] * 2, uv(64, 64)),
                 **dust_colors(0.62),
                 **LIGHT,
             },
@@ -366,13 +375,13 @@ def tornado_effects() -> list[tuple[str, dict]]:
                 "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.0, 3.0)"},
                 "minecraft:particle_motion_parametric": {
                     "relative_position": orbit(
-                        f"math.max(1.5, 4.5 + {r3} * 5 - {age} * 2.2)",
-                        f"{age} * (0.8 + {r4} * 2.2)",
+                        f"math.max(1.5, 4.5 + {r3} * 5 - {age} * 2.2) * {ESC}",
+                        f"{age} * (0.8 + {r4} * 2.2) * {ESC}",
                         spin_ccw(110, 70),
                     ),
                     "rotation": f"variable.particle_random_2 * 360 + {age} * 20",
                 },
-                **facing([f"1.0 + {AGE} * 2.2"] * 2, uv(64, 64)),
+                **facing([f"(1.0 + {AGE} * 2.2) * {ESC}"] * 2, uv(64, 64)),
                 **dust_colors(0.5),
                 **LIGHT,
             },
@@ -383,21 +392,21 @@ def tornado_effects() -> list[tuple[str, dict]]:
             "particles_alpha",
             {
                 **LOCAL,
-                "minecraft:emitter_rate_steady": {"spawn_rate": 16, "max_particles": 70},
+                "minecraft:emitter_rate_steady": {"spawn_rate": 26, "max_particles": 120},
                 **LOOP,
                 "minecraft:emitter_shape_point": {},
                 "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.5, 4.5)"},
                 "minecraft:particle_motion_parametric": {
                     "relative_position": orbit(
-                        f"2.6 + {r3} * 2.4 + {age} * (0.5 + {r4} * 0.9)",
+                        f"(2.6 + {r3} * 2.4 + {age} * (0.5 + {r4} * 0.9)) * {ESC}",
                         debris_h,
                         spin_ccw(230, 140),
                     ),
                     "rotation": f"variable.particle_random_1 * 360 + {age} * (300 + variable.particle_random_2 * 400)",
                 },
                 **facing(
-                    ["0.1 + variable.particle_random_1 * 0.16"] * 2,
-                    atlas(32, 8, 8, "math.floor(variable.particle_random_2 * 4) * 8"),
+                    [f"(0.12 + variable.particle_random_1 * 0.24) * {ESC}"] * 2,
+                    atlas(64, 8, 8, "math.floor(variable.particle_random_2 * 8) * 8"),
                 ),
                 **LIGHT,
             },
@@ -415,13 +424,112 @@ def tornado_effects() -> list[tuple[str, dict]]:
                 "minecraft:particle_motion_parametric": {
                     # Suben pegados a la pared del embudo (radio 3.2 abajo a 12 arriba, como el modelo).
                     "relative_position": orbit(
-                        f"(3.2 + 8.8 * math.pow(math.min({wisp_h}, 52) / 52, 1.6)) * 1.04",
-                        wisp_h,
+                        f"(3.2 + 8.8 * math.pow(math.min({wisp_h}, 52) / 52, 1.6)) * 1.04 * {ESC}",
+                        f"{wisp_h} * {ESC}",
                         spin_ccw(140, 60),
                     ),
                 },
-                **facing(["0.55", "2.0"], uv(32, 64), "lookat_y"),
+                **facing([f"0.55 * {ESC}", f"2.0 * {ESC}"], uv(32, 64), "lookat_y"),
                 **tint("0.74", "0.75", "0.77", f"0.32 * {fade(0.2, 0.3)}"),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Polvo que entra en espiral por el suelo hacia la base.
+            "remolino_suelo",
+            "polvo",
+            "particles_blend",
+            {
+                **LOCAL,
+                "minecraft:emitter_rate_steady": {"spawn_rate": f"18 * {DETAILED}", "max_particles": 80},
+                **LOOP,
+                "minecraft:emitter_shape_point": {},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.6, 2.4)"},
+                "minecraft:particle_motion_parametric": {
+                    "relative_position": orbit(
+                        f"math.max(2.5, 15 + {r3} * 3 - {age} * 6) * {ESC}",
+                        f"0.25 + {age} * 0.35",
+                        spin_ccw(140, 80),
+                    ),
+                    "rotation": f"variable.particle_random_2 * 360 + {age} * 40",
+                },
+                **facing([f"(0.8 + {AGE} * 1.2) * {ESC}"] * 2, uv(64, 64)),
+                **dust_colors(0.45),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Nube de polvo y escombro que gira y sube alrededor de la base.
+            "nube_polvo",
+            "polvo",
+            "particles_blend",
+            {
+                **LOCAL,
+                "minecraft:emitter_rate_steady": {"spawn_rate": 22, "max_particles": 120},
+                **LOOP,
+                "minecraft:emitter_shape_point": {},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.5, 3.8)"},
+                "minecraft:particle_motion_parametric": {
+                    "relative_position": orbit(
+                        f"(4.2 + {r3} * 3.5 + {age} * 1.4) * {ESC}",
+                        f"{age} * (1.2 + {r4} * 2.6) * {ESC}",
+                        spin_ccw(120, 60),
+                    ),
+                    "rotation": f"variable.particle_random_2 * 360 + {age} * 15",
+                },
+                **facing([f"(2.2 + {AGE} * 3.6) * {ESC}"] * 2, uv(64, 64)),
+                **dust_colors(0.55),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Relámpagos dentro de la nube del tornado: destellos cortos que parpadean.
+            "relampago_nube",
+            "polvo",
+            "particles_add",
+            {
+                **LOCAL,
+                "minecraft:emitter_rate_steady": {"spawn_rate": f"1.4 * {DETAILED}", "max_particles": 6},
+                **LOOP,
+                "minecraft:emitter_shape_point": {},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.1, 0.28)"},
+                "minecraft:particle_motion_parametric": {
+                    "relative_position": [
+                        f"(variable.particle_random_1 * 2 - 1) * 10 * {ESC}",
+                        f"(46 + variable.particle_random_2 * 7) * {ESC}",
+                        f"({r3} * 2 - 1) * 10 * {ESC}",
+                    ],
+                },
+                **facing([f"(6 + {r4} * 8) * {ESC}"] * 2, uv(64, 64)),
+                **tint(
+                    "0.72",
+                    "0.82",
+                    "1.0",
+                    "math.mod(math.floor(variable.particle_age * 40), 2) == 0 ? 0.9 : 0.35",
+                ),
+            },
+        ),
+        effect(
+            # Jirones que giran rápido alrededor de la nube pared.
+            "jirones_tornado",
+            "polvo",
+            "particles_blend",
+            {
+                **LOCAL,
+                "minecraft:emitter_rate_steady": {"spawn_rate": f"9 * {DETAILED}", "max_particles": 60},
+                **LOOP,
+                "minecraft:emitter_shape_point": {},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.5, 4)"},
+                "minecraft:particle_motion_parametric": {
+                    "relative_position": orbit(
+                        f"(14 + {r3} * 7) * {ESC}",
+                        f"(43 + {r4} * 6 + {age} * 0.8) * {ESC}",
+                        spin_ccw(75, 45),
+                    ),
+                    "rotation": f"variable.particle_random_2 * 360",
+                },
+                **facing([f"(5 + variable.particle_random_1 * 4) * {ESC}", f"(2 + variable.particle_random_2 * 1.5) * {ESC}"], uv(64, 64)),
+                **tint("0.33", "0.35", "0.38", f"0.7 * {fade(0.15, 0.3)}"),
                 **LIGHT,
             },
         ),
@@ -442,7 +550,7 @@ def tornado_effects() -> list[tuple[str, dict]]:
                 "minecraft:particle_motion_collision": {"collision_radius": 0.05, "coefficient_of_restitution": 0.25, "collision_drag": 4},
                 **facing(
                     [f"(0.06 + variable.particle_random_1 * 0.07) * {shrink_at_end(0.2)}"] * 2,
-                    atlas(32, 8, 8, "math.clamp(math.floor(variable.k), 0, 3) * 8"),
+                    atlas(64, 8, 8, "math.clamp(math.floor(variable.k), 0, 3) * 8"),
                 ),
                 **LIGHT,
             },
@@ -653,10 +761,10 @@ def strike_ground_effects() -> list[tuple[str, dict]]:
                     [f"(0.07 + variable.particle_random_1 * 0.09) * {shrink_at_end(0.2)}"] * 2,
                     # Tierra y piedra; con `mix` también astillas y pasto (todo el atlas).
                     atlas(
-                        32,
+                        64,
                         8,
                         8,
-                        "(variable.mix > 0 ? math.floor(variable.particle_random_2 * 4) : 1 + math.floor(variable.particle_random_2 * 2)) * 8",
+                        "(variable.mix > 0 ? math.floor(variable.particle_random_2 * 8) : 1 + math.floor(variable.particle_random_2 * 2)) * 8",
                     ),
                 ),
                 **LIGHT,

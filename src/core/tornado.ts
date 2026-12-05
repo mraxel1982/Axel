@@ -14,9 +14,9 @@ export interface VecXZ {
 
 // ----------------------------------------------------------------------------- vida
 
-/** El embudo tarda 1.5 s en llegar al suelo y 2.5 s en subir de regreso. */
+/** El embudo tarda 1.5 s en llegar al suelo; al final se hace cuerda y se recoge en 4.5 s. */
 export const DESCEND_TICKS = 30;
-export const LIFT_TICKS = 50;
+export const LIFT_TICKS = 90;
 
 export type TornadoStage = "bajando" | "activo" | "subiendo" | "fin";
 
@@ -586,6 +586,42 @@ const BOOM_FAR = 160;
 export function impactVolume(distance: number): number {
   if (distance >= BOOM_FAR) return 0;
   return BOOM_MAX * Math.min(1, (BOOM_FAR - distance) / (BOOM_FAR - BOOM_FULL));
+}
+
+// ----------------------------------------------------------------------------- temblores y rayos cercanos
+
+/** Cada cuántos ticks se renueva el temblor continuo cerca de un tornado. */
+export const TREMOR_INTERVAL = 20;
+const TREMOR_MAX = 0.6;
+const TREMOR_NEAR = 15;
+const TREMOR_FAR = 60;
+
+/** Temblor continuo del suelo cerca de un tornado activo: 0.6 hasta 15 bloques, nada desde 60. */
+export function tremorIntensity(distance: number, underground = false): number {
+  if (distance >= TREMOR_FAR) return 0;
+  const near = Math.min(1, 1 - (distance - TREMOR_NEAR) / (TREMOR_FAR - TREMOR_NEAR));
+  return TREMOR_MAX * near * (underground ? UNDERGROUND_SHAKE : 1);
+}
+
+const NEAR_ROAR_FULL = 10;
+const NEAR_ROAR_FAR = 70;
+
+/** Qué tanto envuelve el rugido cercano (cama estéreo): 1 hasta 10 bloques, nada desde 70. */
+export function nearRoar(distance: number): number {
+  if (distance >= NEAR_ROAR_FAR) return 0;
+  return Math.min(1, (NEAR_ROAR_FAR - distance) / (NEAR_ROAR_FAR - NEAR_ROAR_FULL));
+}
+
+/** Alrededor de cada tornado caen rayos cada 4-10 s... */
+export function nearbyStrikeTicks(rng: Rng): number {
+  return int(rng, 80, 200);
+}
+
+/** ...a 12-40 bloques de su base. */
+export function nearbyStrikePoint(base: VecXZ, rng: Rng): VecXZ {
+  const a = range(rng, 0, Math.PI * 2);
+  const r = range(rng, 12, 40);
+  return { x: base.x + Math.cos(a) * r, z: base.z + Math.sin(a) * r };
 }
 
 /** Cada jugador oye el rugido de cada tornado cada 5 s. */

@@ -26,7 +26,8 @@
           ],
           "particle_effects": [
             {
-              "effect": "polvo_inicio"
+              "effect": "polvo_inicio",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
             }
           ],
           "transitions": [
@@ -45,13 +46,32 @@
           ],
           "particle_effects": [
             {
-              "effect": "polvo"
+              "effect": "polvo",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
             },
             {
-              "effect": "escombros"
+              "effect": "escombros",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
             },
             {
-              "effect": "hilos"
+              "effect": "hilos",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
+            },
+            {
+              "effect": "remolino",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
+            },
+            {
+              "effect": "nube_polvo",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
+            },
+            {
+              "effect": "relampago",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
+            },
+            {
+              "effect": "jirones",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
             }
           ],
           "transitions": [
@@ -63,11 +83,13 @@
         },
         "subiendo": {
           "animations": [
-            "subir"
+            "cuerda",
+            "cuerda_onda"
           ],
           "particle_effects": [
             {
-              "effect": "polvo_inicio"
+              "effect": "polvo_inicio",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
             }
           ]
         }

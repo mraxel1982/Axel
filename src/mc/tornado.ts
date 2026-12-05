@@ -35,8 +35,14 @@ import {
   stageCode,
   stepMotion,
   TOUCHDOWN_BURST,
+  TREMOR_INTERVAL,
   impactVolume,
+  LIFT_TICKS,
+  nearRoar,
+  nearbyStrikePoint,
+  nearbyStrikeTicks,
   touchdownShake,
+  tremorIntensity,
   tornadoStage,
   windForce,
   type TornadoMotion,
@@ -50,7 +56,9 @@ import { launchDebris, shatterAt } from "./debris.ts";
 import { shake, soundAnchor } from "./feedback.ts";
 import { guard, isUnloadedError, log, logError } from "./log.ts";
 import { getSettings } from "./persist.ts";
+import { findRod } from "./lightningRods.ts";
 import { distance, isVulnerable, overworld, shelterOf, topBlockY } from "./players.ts";
+import { performStrike } from "./strike.ts";
 
 /**
  * Tornados: bajan de las nubes, serpentean alrededor de un jugador "ancla", jalan y levantan mobs y
@@ -64,6 +72,10 @@ const DEBRIS_PER_TICK = 1;
 const TOUCHDOWN_SHAKE_SECONDS = 1.2;
 /** Hasta aquí se ve el impacto del toque (bloques). */
 const IMPACT_VIEW = 140;
+/** Cada temblor continuo dura un poco más que el intervalo, para que no se corte. */
+const TREMOR_SECONDS = 1.1;
+/** Cada cuántos ticks se recalcula qué tan cerca está el tornado de cada jugador (rugido que envuelve). */
+const NEAR_EVERY = 5;
 /** El crujido de lo que arranca suena como mucho cada medio segundo por tornado. */
 const RIP_SOUND_EVERY = 10;
 /** Hasta cuántos bloques hacia abajo se busca el suelo (árboles gigantes). */
@@ -84,9 +96,18 @@ interface Tornado {
   /** Jugador → tick del siguiente rugido. */
   readonly nextRoar: Map<string, number>;
   lastRipSound: number;
+  /** Tick del siguiente rayo que cae cerca. */
+  nextStrike: number;
 }
 
 const tornadoes = new Map<string, Tornado>();
+/** Jugador → qué tanto lo envuelve el rugido del tornado más cercano (0..1). */
+const nearLevels = new Map<string, number>();
+
+/** Para el sonido de ambiente: 1 con un tornado encima, 0 sin ninguno a menos de 70 bloques. */
+export function tornadoNearLevel(playerId: string): number {
+  return nearLevels.get(playerId) ?? 0;
+}
 /** Tornados de una oleada que todavía no bajan (tareas programadas). */
 const pending = new Set<number>();
 
@@ -173,6 +194,7 @@ export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: Sp
     stage: "bajando",
     nextRoar: new Map(),
     lastRipSound: 0,
+    nextStrike: system.currentTick + nearbyStrikeTicks(mathRng),
   };
   tornadoes.set(t.id, t);
   log(`tornado en ${Math.round(at.x)} ${ground} ${Math.round(at.z)} (escala ${scale.toFixed(2)})`);
@@ -273,7 +295,10 @@ export function removeAllTornadoes(): void {
 
 /** Correr cada tick. */
 export function tickTornadoes(): void {
-  if (tornadoes.size === 0) return;
+  if (tornadoes.size === 0) {
+    nearLevels.clear();
+    return;
+  }
   const now = system.currentTick;
   const settings = getSettings();
   const players = overworld().getPlayers();
@@ -286,6 +311,51 @@ export function tickTornadoes(): void {
       drop(t);
     }
   }
+  if (now % NEAR_EVERY === 0) updateNear(players);
+  if (now % TREMOR_INTERVAL === 0) tremors(players, now);
+}
+
+function baseOf(t: Tornado): Vector3 {
+  return { x: t.motion.x, y: t.baseY, z: t.motion.z };
+}
+
+/** Qué tanto "está" el tornado: crece al bajar, completo en el suelo y se apaga mientras se hace cuerda. */
+function presence(t: Tornado): number {
+  if (t.stage === "bajando") return Math.min(1, t.age / DESCEND_TICKS);
+  if (t.stage === "activo") return 1;
+  return Math.max(0, 1 - (t.age - DESCEND_TICKS - t.activeTicks) / LIFT_TICKS);
+}
+
+function updateNear(players: readonly Player[]): void {
+  nearLevels.clear();
+  for (const p of players) {
+    let level = 0;
+    for (const t of tornadoes.values()) level = Math.max(level, nearRoar(distance(p.location, baseOf(t))) * presence(t));
+    if (level > 0) nearLevels.set(p.id, level);
+  }
+}
+
+/** Cerca de un tornado en el suelo, el suelo tiembla sin parar (se renueva cada segundo; bajo tierra, a la mitad). */
+function tremors(players: readonly Player[], now: number): void {
+  for (const p of players) {
+    if (isFilming(p.id)) continue;
+    let d = Infinity;
+    for (const t of tornadoes.values()) if (t.stage === "activo") d = Math.min(d, distance(p.location, baseOf(t)));
+    if (d === Infinity) continue;
+    const level = tremorIntensity(d, shelterOf(p, now).shelter.underground);
+    if (level > 0) shake(p, level, TREMOR_SECONDS);
+  }
+}
+
+/** La tormenta que alimenta al tornado descarga a su alrededor: un rayo a 12-40 bloques (o al pararrayos). */
+function nearbyStrike(t: Tornado, base: Vector3, settings: Settings): void {
+  const pt = nearbyStrikePoint(base, mathRng);
+  const y = topBlockY(t.dim, pt.x, pt.z);
+  if (y === undefined) return;
+  const ground = { x: Math.floor(pt.x), y, z: Math.floor(pt.z) };
+  const rod = findRod(t.dim, ground);
+  if (rod) performStrike(t.dim, { x: rod.x + 0.5, y: rod.y + 1, z: rod.z + 0.5 }, { terrain: false, absorbed: true, quality: settings.calidad });
+  else performStrike(t.dim, { x: ground.x + 0.5, y: ground.y + 1, z: ground.z + 0.5 }, { terrain: settings.danoTerreno, quality: settings.calidad });
 }
 
 function anchorOf(t: Tornado, players: readonly Player[]): Player | undefined {
@@ -328,6 +398,10 @@ function tickOne(t: Tornado, now: number, settings: Settings, players: readonly 
   if (stage === "activo") {
     destroy(t, base, now, settings, players, samplesPerTick(settings.calidad), DEBRIS_PER_TICK);
     if (now % PUSH_INTERVAL === 0) push(t, base, now, players);
+    if (now >= t.nextStrike) {
+      t.nextStrike = now + nearbyStrikeTicks(mathRng);
+      nearbyStrike(t, base, settings);
+    }
   }
   if (stage !== "subiendo") roar(t, base, now, players);
 }

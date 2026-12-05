@@ -18,143 +18,332 @@
             0
           ]
         },
+        "b0": {
+          "rotation": [
+            0,
+            "-q.life_time * 336 - v.semilla * 5",
+            0
+          ]
+        },
         "g1": {
           "rotation": [
             0,
-            "-q.life_time * 387 - v.semilla * 8",
+            "-q.life_time * 398 - v.semilla * 8",
             0
           ]
         },
         "gi1": {
           "rotation": [
             0,
-            "q.life_time * 232 + 20",
+            "q.life_time * 239 + 20",
+            0
+          ]
+        },
+        "b1": {
+          "rotation": [
+            0,
+            "-q.life_time * 318 - v.semilla * 6",
             0
           ]
         },
         "g2": {
           "rotation": [
             0,
-            "-q.life_time * 354 - v.semilla * 9",
+            "-q.life_time * 376 - v.semilla * 9",
             0
           ]
         },
         "gi2": {
           "rotation": [
             0,
-            "q.life_time * 212 + 40",
+            "q.life_time * 226 + 40",
+            0
+          ]
+        },
+        "b2": {
+          "rotation": [
+            0,
+            "-q.life_time * 301 - v.semilla * 7",
             0
           ]
         },
         "g3": {
           "rotation": [
             0,
-            "-q.life_time * 321 - v.semilla * 10",
+            "-q.life_time * 354 - v.semilla * 10",
             0
           ]
         },
         "gi3": {
           "rotation": [
             0,
-            "q.life_time * 193 + 60",
+            "q.life_time * 212 + 60",
+            0
+          ]
+        },
+        "b3": {
+          "rotation": [
+            0,
+            "-q.life_time * 283 - v.semilla * 8",
             0
           ]
         },
         "g4": {
           "rotation": [
             0,
-            "-q.life_time * 288 - v.semilla * 11",
+            "-q.life_time * 332 - v.semilla * 11",
             0
           ]
         },
         "gi4": {
           "rotation": [
             0,
-            "q.life_time * 173 + 80",
+            "q.life_time * 199 + 80",
+            0
+          ]
+        },
+        "b4": {
+          "rotation": [
+            0,
+            "-q.life_time * 266 - v.semilla * 9",
             0
           ]
         },
         "g5": {
           "rotation": [
             0,
-            "-q.life_time * 255 - v.semilla * 12",
+            "-q.life_time * 310 - v.semilla * 12",
             0
           ]
         },
         "gi5": {
           "rotation": [
             0,
-            "q.life_time * 153 + 100",
+            "q.life_time * 186 + 100",
+            0
+          ]
+        },
+        "b5": {
+          "rotation": [
+            0,
+            "-q.life_time * 248 - v.semilla * 10",
             0
           ]
         },
         "g6": {
           "rotation": [
             0,
-            "-q.life_time * 222 - v.semilla * 13",
+            "-q.life_time * 288 - v.semilla * 13",
             0
           ]
         },
         "gi6": {
           "rotation": [
             0,
-            "q.life_time * 133 + 120",
+            "q.life_time * 173 + 120",
+            0
+          ]
+        },
+        "b6": {
+          "rotation": [
+            0,
+            "-q.life_time * 230 - v.semilla * 11",
             0
           ]
         },
         "g7": {
           "rotation": [
             0,
-            "-q.life_time * 189 - v.semilla * 14",
+            "-q.life_time * 266 - v.semilla * 14",
             0
           ]
         },
         "gi7": {
           "rotation": [
             0,
-            "q.life_time * 113 + 140",
+            "q.life_time * 160 + 140",
+            0
+          ]
+        },
+        "b7": {
+          "rotation": [
+            0,
+            "-q.life_time * 213 - v.semilla * 12",
             0
           ]
         },
         "g8": {
           "rotation": [
             0,
-            "-q.life_time * 156 - v.semilla * 15",
+            "-q.life_time * 244 - v.semilla * 15",
             0
           ]
         },
         "gi8": {
           "rotation": [
             0,
-            "q.life_time * 94 + 160",
+            "q.life_time * 146 + 160",
+            0
+          ]
+        },
+        "b8": {
+          "rotation": [
+            0,
+            "-q.life_time * 195 - v.semilla * 13",
             0
           ]
         },
         "g9": {
           "rotation": [
             0,
-            "-q.life_time * 123 - v.semilla * 16",
+            "-q.life_time * 222 - v.semilla * 16",
             0
           ]
         },
         "gi9": {
           "rotation": [
             0,
-            "q.life_time * 74 + 180",
+            "q.life_time * 133 + 180",
+            0
+          ]
+        },
+        "b9": {
+          "rotation": [
+            0,
+            "-q.life_time * 178 - v.semilla * 14",
             0
           ]
         },
         "g10": {
           "rotation": [
             0,
-            "-q.life_time * 90 - v.semilla * 17",
+            "-q.life_time * 200 - v.semilla * 17",
             0
           ]
         },
         "gi10": {
           "rotation": [
             0,
-            "q.life_time * 54 + 200",
+            "q.life_time * 120 + 200",
+            0
+          ]
+        },
+        "b10": {
+          "rotation": [
+            0,
+            "-q.life_time * 160 - v.semilla * 15",
+            0
+          ]
+        },
+        "g11": {
+          "rotation": [
+            0,
+            "-q.life_time * 178 - v.semilla * 18",
+            0
+          ]
+        },
+        "gi11": {
+          "rotation": [
+            0,
+            "q.life_time * 107 + 220",
+            0
+          ]
+        },
+        "b11": {
+          "rotation": [
+            0,
+            "-q.life_time * 142 - v.semilla * 16",
+            0
+          ]
+        },
+        "g12": {
+          "rotation": [
+            0,
+            "-q.life_time * 156 - v.semilla * 19",
+            0
+          ]
+        },
+        "gi12": {
+          "rotation": [
+            0,
+            "q.life_time * 94 + 240",
+            0
+          ]
+        },
+        "b12": {
+          "rotation": [
+            0,
+            "-q.life_time * 125 - v.semilla * 17",
+            0
+          ]
+        },
+        "g13": {
+          "rotation": [
+            0,
+            "-q.life_time * 134 - v.semilla * 20",
+            0
+          ]
+        },
+        "gi13": {
+          "rotation": [
+            0,
+            "q.life_time * 80 + 260",
+            0
+          ]
+        },
+        "b13": {
+          "rotation": [
+            0,
+            "-q.life_time * 107 - v.semilla * 18",
+            0
+          ]
+        },
+        "g14": {
+          "rotation": [
+            0,
+            "-q.life_time * 112 - v.semilla * 21",
+            0
+          ]
+        },
+        "gi14": {
+          "rotation": [
+            0,
+            "q.life_time * 67 + 280",
+            0
+          ]
+        },
+        "b14": {
+          "rotation": [
+            0,
+            "-q.life_time * 90 - v.semilla * 19",
+            0
+          ]
+        },
+        "g15": {
+          "rotation": [
+            0,
+            "-q.life_time * 90 - v.semilla * 22",
+            0
+          ]
+        },
+        "gi15": {
+          "rotation": [
+            0,
+            "q.life_time * 54 + 300",
+            0
+          ]
+        },
+        "b15": {
+          "rotation": [
+            0,
+            "-q.life_time * 72 - v.semilla * 20",
+            0
+          ]
+        },
+        "polvo_base": {
+          "rotation": [
+            0,
+            "-q.life_time * 160",
             0
           ]
         }
@@ -165,79 +354,493 @@
       "bones": {
         "s0": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 0) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 0) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 0) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 0) * 1.1"
           ]
         },
         "s1": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 20) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 14) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 32) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 22) * 1.1"
           ]
         },
         "s2": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 40) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 28) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 64) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 44) * 1.1"
           ]
         },
         "s3": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 60) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 42) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 96) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 66) * 1.1"
           ]
         },
         "s4": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 80) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 56) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 128) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 88) * 1.1"
           ]
         },
         "s5": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 100) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 70) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 160) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 110) * 1.1"
           ]
         },
         "s6": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 120) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 84) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 192) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 132) * 1.1"
           ]
         },
         "s7": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 140) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 98) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 224) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 154) * 1.1"
           ]
         },
         "s8": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 160) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 112) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 256) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 176) * 1.1"
           ]
         },
         "s9": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 180) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 126) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 288) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 198) * 1.1"
           ]
         },
         "s10": {
           "rotation": [
-            "math.sin(q.life_time * 34 + v.semilla + 200) * 1.5",
+            "math.sin(q.life_time * 34 + v.semilla + 140) * 1.1",
             0,
-            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 320) * 1.5"
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 220) * 1.1"
+          ]
+        },
+        "s11": {
+          "rotation": [
+            "math.sin(q.life_time * 34 + v.semilla + 154) * 1.1",
+            0,
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 242) * 1.1"
+          ]
+        },
+        "s12": {
+          "rotation": [
+            "math.sin(q.life_time * 34 + v.semilla + 168) * 1.1",
+            0,
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 264) * 1.1"
+          ]
+        },
+        "s13": {
+          "rotation": [
+            "math.sin(q.life_time * 34 + v.semilla + 182) * 1.1",
+            0,
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 286) * 1.1"
+          ]
+        },
+        "s14": {
+          "rotation": [
+            "math.sin(q.life_time * 34 + v.semilla + 196) * 1.1",
+            0,
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 308) * 1.1"
+          ]
+        },
+        "s15": {
+          "rotation": [
+            "math.sin(q.life_time * 34 + v.semilla + 210) * 1.1",
+            0,
+            "math.cos(q.life_time * 27 + v.semilla * 1.3 + 330) * 1.1"
+          ]
+        }
+      }
+    },
+    "animation.desastres.tornado.respirar": {
+      "loop": true,
+      "bones": {
+        "g0": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 0)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 0)"
+          ]
+        },
+        "gi0": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 0)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 0)"
+          ]
+        },
+        "b0": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 0)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 0)"
+          ]
+        },
+        "g1": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 22)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 22)"
+          ]
+        },
+        "gi1": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 22)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 22)"
+          ]
+        },
+        "b1": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 22)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 22)"
+          ]
+        },
+        "g2": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 44)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 44)"
+          ]
+        },
+        "gi2": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 44)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 44)"
+          ]
+        },
+        "b2": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 44)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 44)"
+          ]
+        },
+        "g3": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 66)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 66)"
+          ]
+        },
+        "gi3": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 66)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 66)"
+          ]
+        },
+        "b3": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 66)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 66)"
+          ]
+        },
+        "g4": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 88)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 88)"
+          ]
+        },
+        "gi4": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 88)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 88)"
+          ]
+        },
+        "b4": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 88)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 88)"
+          ]
+        },
+        "g5": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 110)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 110)"
+          ]
+        },
+        "gi5": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 110)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 110)"
+          ]
+        },
+        "b5": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 110)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 110)"
+          ]
+        },
+        "g6": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 132)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 132)"
+          ]
+        },
+        "gi6": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 132)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 132)"
+          ]
+        },
+        "b6": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 132)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 132)"
+          ]
+        },
+        "g7": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 154)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 154)"
+          ]
+        },
+        "gi7": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 154)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 154)"
+          ]
+        },
+        "b7": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 154)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 154)"
+          ]
+        },
+        "g8": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 176)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 176)"
+          ]
+        },
+        "gi8": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 176)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 176)"
+          ]
+        },
+        "b8": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 176)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 176)"
+          ]
+        },
+        "g9": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 198)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 198)"
+          ]
+        },
+        "gi9": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 198)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 198)"
+          ]
+        },
+        "b9": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 198)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 198)"
+          ]
+        },
+        "g10": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 220)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 220)"
+          ]
+        },
+        "gi10": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 220)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 220)"
+          ]
+        },
+        "b10": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 220)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 220)"
+          ]
+        },
+        "g11": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 242)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 242)"
+          ]
+        },
+        "gi11": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 242)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 242)"
+          ]
+        },
+        "b11": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 242)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 242)"
+          ]
+        },
+        "g12": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 264)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 264)"
+          ]
+        },
+        "gi12": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 264)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 264)"
+          ]
+        },
+        "b12": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 264)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 264)"
+          ]
+        },
+        "g13": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 286)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 286)"
+          ]
+        },
+        "gi13": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 286)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 286)"
+          ]
+        },
+        "b13": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 286)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 286)"
+          ]
+        },
+        "g14": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 308)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 308)"
+          ]
+        },
+        "gi14": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 308)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 308)"
+          ]
+        },
+        "b14": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 308)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 308)"
+          ]
+        },
+        "g15": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 330)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 330)"
+          ]
+        },
+        "gi15": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 330)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 330)"
+          ]
+        },
+        "b15": {
+          "scale": [
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 330)",
+            1,
+            "1 + 0.045 * math.sin(q.life_time * 70 + v.semilla * 3 + 330)"
+          ]
+        }
+      }
+    },
+    "animation.desastres.tornado.vortices": {
+      "loop": true,
+      "bones": {
+        "vortices": {
+          "rotation": [
+            0,
+            "-q.life_time * 55",
+            0
+          ],
+          "scale": [
+            "((q.property('desastres:detalle') == 2 && math.mod(v.semilla, 3) == 0 && q.property('desastres:fase') == 1) ? 1 : 0)",
+            "((q.property('desastres:detalle') == 2 && math.mod(v.semilla, 3) == 0 && q.property('desastres:fase') == 1) ? 1 : 0)",
+            "((q.property('desastres:detalle') == 2 && math.mod(v.semilla, 3) == 0 && q.property('desastres:fase') == 1) ? 1 : 0)"
+          ]
+        },
+        "v0": {
+          "rotation": [
+            "math.sin(q.life_time * 60 + 0) * 6",
+            "-q.life_time * 480",
+            0
+          ]
+        },
+        "v1": {
+          "rotation": [
+            "math.sin(q.life_time * 60 + 120) * 6",
+            "-q.life_time * 520",
+            0
+          ]
+        },
+        "v2": {
+          "rotation": [
+            "math.sin(q.life_time * 60 + 240) * 6",
+            "-q.life_time * 450",
+            0
           ]
         }
       }
@@ -269,6 +872,13 @@
             0.55,
             0.02,
             0.55
+          ]
+        },
+        "polvo_base": {
+          "scale": [
+            0.02,
+            0.02,
+            0.02
           ]
         }
       }
@@ -317,6 +927,25 @@
               0.95,
               0.95,
               0.95
+            ],
+            "1.5": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "polvo_base": {
+          "scale": {
+            "0.0": [
+              0.02,
+              0.02,
+              0.02
+            ],
+            "1.1": [
+              0.02,
+              0.02,
+              0.02
             ],
             "1.5": [
               1.0,
@@ -477,8 +1106,8 @@
         }
       }
     },
-    "animation.desastres.tornado.subir": {
-      "animation_length": 2.5,
+    "animation.desastres.tornado.cuerda": {
+      "animation_length": 4.5,
       "loop": "hold_on_last_frame",
       "bones": {
         "embudo": {
@@ -488,20 +1117,25 @@
               1.0,
               1.0
             ],
-            "0.8": [
-              0.86,
-              0.66,
-              0.86
+            "1.2": [
+              0.55,
+              1.0,
+              0.55
             ],
-            "1.6": [
-              0.62,
-              0.26,
-              0.62
+            "3.0": [
+              0.12,
+              1.0,
+              0.12
             ],
-            "2.5": [
-              0.4,
+            "3.7": [
+              0.11,
+              0.55,
+              0.11
+            ],
+            "4.5": [
+              0.1,
               0.02,
-              0.4
+              0.1
             ]
           }
         },
@@ -512,12 +1146,149 @@
               1.0,
               1.0
             ],
-            "2.5": [
+            "4.5": [
               0.7,
               0.7,
               0.7
             ]
           }
+        },
+        "polvo_base": {
+          "scale": {
+            "0.0": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "2.0": [
+              0.6,
+              0.6,
+              0.6
+            ],
+            "3.0": [
+              0.02,
+              0.02,
+              0.02
+            ]
+          }
+        }
+      }
+    },
+    "animation.desastres.tornado.cuerda_onda": {
+      "animation_length": 4.5,
+      "loop": "hold_on_last_frame",
+      "bones": {
+        "s0": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 0)"
+          ]
+        },
+        "s1": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 12)"
+          ]
+        },
+        "s2": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 24)"
+          ]
+        },
+        "s3": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 36)"
+          ]
+        },
+        "s4": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 48)"
+          ]
+        },
+        "s5": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 60)"
+          ]
+        },
+        "s6": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 72)"
+          ]
+        },
+        "s7": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 84)"
+          ]
+        },
+        "s8": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 96)"
+          ]
+        },
+        "s9": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 108)"
+          ]
+        },
+        "s10": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 120)"
+          ]
+        },
+        "s11": {
+          "rotation": [
+            "-2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "-1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 132)"
+          ]
+        },
+        "s12": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 144)"
+          ]
+        },
+        "s13": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 156)"
+          ]
+        },
+        "s14": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 168)"
+          ]
+        },
+        "s15": {
+          "rotation": [
+            "2.0 * math.clamp(q.anim_time / 2.0, 0, 1)",
+            0,
+            "1.2 * math.clamp(q.anim_time / 2.0, 0, 1) * math.sin(q.anim_time * 90 + 180)"
+          ]
         }
       }
     }

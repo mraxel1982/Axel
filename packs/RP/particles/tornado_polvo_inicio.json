@@ -26,16 +26,16 @@
       },
       "minecraft:particle_motion_parametric": {
         "relative_position": [
-          "(math.max(1.5, 4.5 + variable.particle_random_3 * 5 - variable.particle_age * 2.2)) * math.cos((variable.particle_random_1 * 360 - variable.particle_age * (110 + variable.particle_random_2 * 70)))",
-          "variable.particle_age * (0.8 + variable.particle_random_4 * 2.2)",
-          "(math.max(1.5, 4.5 + variable.particle_random_3 * 5 - variable.particle_age * 2.2)) * math.sin((variable.particle_random_1 * 360 - variable.particle_age * (110 + variable.particle_random_2 * 70)))"
+          "(math.max(1.5, 4.5 + variable.particle_random_3 * 5 - variable.particle_age * 2.2) * (variable.escala > 0 ? variable.escala / 1.1 : 1)) * math.cos((variable.particle_random_1 * 360 - variable.particle_age * (110 + variable.particle_random_2 * 70)))",
+          "variable.particle_age * (0.8 + variable.particle_random_4 * 2.2) * (variable.escala > 0 ? variable.escala / 1.1 : 1)",
+          "(math.max(1.5, 4.5 + variable.particle_random_3 * 5 - variable.particle_age * 2.2) * (variable.escala > 0 ? variable.escala / 1.1 : 1)) * math.sin((variable.particle_random_1 * 360 - variable.particle_age * (110 + variable.particle_random_2 * 70)))"
         ],
         "rotation": "variable.particle_random_2 * 360 + variable.particle_age * 20"
       },
       "minecraft:particle_appearance_billboard": {
         "size": [
-          "1.0 + (variable.particle_age / variable.particle_lifetime) * 2.2",
-          "1.0 + (variable.particle_age / variable.particle_lifetime) * 2.2"
+          "(1.0 + (variable.particle_age / variable.particle_lifetime) * 2.2) * (variable.escala > 0 ? variable.escala / 1.1 : 1)",
+          "(1.0 + (variable.particle_age / variable.particle_lifetime) * 2.2) * (variable.escala > 0 ? variable.escala / 1.1 : 1)"
         ],
         "facing_camera_mode": "lookat_xyz",
         "uv": {

@@ -373,9 +373,9 @@ def main() -> int:
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · alejandose")
             s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: fin")
             s.wait_for(r"\[Desastres\] tormenta terminada: extrema \(fin\)", 5)
-            time.sleep(5)  # los tornados suben (2.5 s) y se quitan
+            time.sleep(7)  # los tornados se recogen en cuerda (4.5 s) y se quitan
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta · tornados 0")
-            print("  ok  al terminar, los tornados suben y desaparecen")
+            print("  ok  al terminar, los tornados se recogen en cuerda y desaparecen")
             s.expect("scriptevent prueba:salir", r"\[Prueba\] jugadores simulados fuera")
         except AssertionError as e:
             failures.append(f"sesión 3: {e}")

@@ -72,7 +72,12 @@ def pose(bone: str, t: float, seed: float, descend: float | None) -> tuple[tuple
         e = e.replace("math.sin(", "_sin(").replace("math.cos(", "_cos(")
         return float(eval(e, {"_sin": lambda d: math.sin(math.radians(d)), "_cos": lambda d: math.cos(math.radians(d))}))
 
-    for name in ("animation.desastres.tornado.girar", "animation.desastres.tornado.balanceo", "animation.desastres.tornado.nube_giro"):
+    for name in (
+        "animation.desastres.tornado.girar",
+        "animation.desastres.tornado.balanceo",
+        "animation.desastres.tornado.nube_giro",
+        "animation.desastres.tornado.vortices",
+    ):
         b = anim[name]["bones"].get(bone)
         if b and "rotation" in b:
             rot = [rot[i] + ev(b["rotation"][i]) for i in range(3)]
@@ -126,8 +131,11 @@ def render(detail: str, t: float, descend: float | None) -> Image.Image:
     geos = {g["description"]["identifier"]: g for g in json.loads((RP / "models/entity/tornado.geo.json").read_text())["minecraft:geometry"]}
     funnel = geos["geometry.desastres.tornado_embudo" + ("" if detail == "alto" else "_bajo")]
     cloud = geos["geometry.desastres.tornado_nube"]
-    tex_f = Image.open(RP / "textures/entity/desastres/tornado_embudo.png").convert("RGBA")
-    tex_c = Image.open(RP / "textures/entity/desastres/tornado_nube.png").convert("RGBA")
+    tex = lambda name: Image.open(RP / f"textures/entity/desastres/{name}.png").convert("RGBA")  # noqa: E731
+    # (geometría, textura, aditiva): la funda brillante solo con el modelo completo, como en el juego.
+    layers = [(funnel, tex("tornado_embudo"), False), (cloud, tex("tornado_nube"), False), (geos["geometry.desastres.tornado_polvo"], tex("tornado_polvo_base"), False)]
+    if detail == "alto":
+        layers.append((geos["geometry.desastres.tornado_brillo"], tex("tornado_brillo"), True))
     cam = np.array([0.0, 10.0, -62.0])
     target = np.array([0.0, 26.0, 0.0])
     fwd = (target - cam) / np.linalg.norm(target - cam)
@@ -142,13 +150,13 @@ def render(detail: str, t: float, descend: float | None) -> Image.Image:
         return (SIZE / 2 + (d @ right) / z * focal, SIZE / 2 - (d @ up) / z * focal, z)
 
     quads = []
-    for geo, tex in ((funnel, tex_f), (cloud, tex_c)):
+    for geo, image, additive in layers:
         mats = world_mats(geo, t, 123, descend)
         for pts, uvf in faces(geo, mats):
             pr = [project(p) for p in pts]
             if min(p[2] for p in pr) <= 0.5:
                 continue
-            quads.append((sum(p[2] for p in pr) / 4, pr, uvf, tex))
+            quads.append((sum(p[2] for p in pr) / 4, pr, uvf, image, additive))
     canvas = Image.new("RGBA", (SIZE, SIZE))
     sky = np.linspace(0, 1, SIZE)[:, None]
     bg = np.zeros((SIZE, SIZE, 4))
@@ -159,7 +167,7 @@ def render(detail: str, t: float, descend: float | None) -> Image.Image:
     horizon = int(project(np.array([0.0, 0.0, 400.0]))[1])
     bg[horizon:, :, :3] = [62, 74, 48]
     canvas = Image.fromarray(bg.astype(np.uint8), "RGBA")
-    for _, pr, uvf, tex in sorted(quads, key=lambda q: -q[0]):
+    for _, pr, uvf, tex, additive in sorted(quads, key=lambda q: -q[0]):
         u, v = uvf["uv"]
         uw, vh = uvf["uv_size"]
         crop = tex.crop((int(u), int(v), int(u + uw), int(v + vh)))
@@ -183,6 +191,15 @@ def render(detail: str, t: float, descend: float | None) -> Image.Image:
         ImageDraw.Draw(mask).polygon(dst, fill=255)
         a = np.array(warped)
         a[..., 3] = (a[..., 3].astype(np.float32) * (np.array(mask) / 255.0)).astype(np.uint8)
+        if additive:
+            # Suma la luz (sin luz del mundo, como "ignore_lighting").
+            base = np.array(canvas).astype(np.float32)
+            add = a[..., :3].astype(np.float32) * (a[..., 3:4].astype(np.float32) / 255.0)
+            ys, xs = slice(max(0, y0), min(SIZE, y0 + a.shape[0])), slice(max(0, x0), min(SIZE, x0 + a.shape[1]))
+            sub = add[ys.start - y0 : ys.stop - y0, xs.start - x0 : xs.stop - x0]
+            base[ys, xs, :3] = np.clip(base[ys, xs, :3] + sub, 0, 255)
+            canvas = Image.fromarray(base.astype(np.uint8), "RGBA")
+            continue
         a[..., :3] = (a[..., :3] * 0.85).astype(np.uint8)  # luz de tormenta
         layer = Image.new("RGBA", canvas.size)
         layer.paste(Image.fromarray(a, "RGBA"), (x0, y0))

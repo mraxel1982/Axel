@@ -4,16 +4,22 @@
     "description": {
       "identifier": "desastres:tornado",
       "materials": {
-        "default": "entity_alphablend"
+        "default": "entity_alphablend",
+        "brillo": "entity_beam_additive"
       },
       "textures": {
         "embudo": "textures/entity/desastres/tornado_embudo",
-        "nube": "textures/entity/desastres/tornado_nube"
+        "nube": "textures/entity/desastres/tornado_nube",
+        "brillo": "textures/entity/desastres/tornado_brillo",
+        "polvo": "textures/entity/desastres/tornado_polvo_base"
       },
       "geometry": {
         "embudo": "geometry.desastres.tornado_embudo",
         "embudo_bajo": "geometry.desastres.tornado_embudo_bajo",
-        "nube": "geometry.desastres.tornado_nube"
+        "nube": "geometry.desastres.tornado_nube",
+        "brillo": "geometry.desastres.tornado_brillo",
+        "polvo": "geometry.desastres.tornado_polvo",
+        "vacio": "geometry.desastres.vacio"
       },
       "scripts": {
         "pre_animation": [
@@ -23,6 +29,8 @@
         "animate": [
           "girar",
           "balanceo",
+          "respirar",
+          "vortices",
           "nube_giro",
           "fase"
         ],
@@ -32,22 +40,31 @@
       "animations": {
         "girar": "animation.desastres.tornado.girar",
         "balanceo": "animation.desastres.tornado.balanceo",
+        "respirar": "animation.desastres.tornado.respirar",
+        "vortices": "animation.desastres.tornado.vortices",
         "nube_giro": "animation.desastres.tornado.nube_giro",
         "oculto": "animation.desastres.tornado.oculto",
         "bajar": "animation.desastres.tornado.bajar",
         "toque": "animation.desastres.tornado.toque",
-        "subir": "animation.desastres.tornado.subir",
+        "cuerda": "animation.desastres.tornado.cuerda",
+        "cuerda_onda": "animation.desastres.tornado.cuerda_onda",
         "fase": "controller.animation.desastres.tornado.fase"
       },
       "particle_effects": {
         "polvo": "desastres:tornado_polvo",
         "polvo_inicio": "desastres:tornado_polvo_inicio",
         "escombros": "desastres:tornado_escombros",
-        "hilos": "desastres:tornado_hilos"
+        "hilos": "desastres:tornado_hilos",
+        "remolino": "desastres:remolino_suelo",
+        "nube_polvo": "desastres:nube_polvo",
+        "relampago": "desastres:relampago_nube",
+        "jirones": "desastres:jirones_tornado"
       },
       "render_controllers": [
         "controller.render.desastres.tornado_embudo",
-        "controller.render.desastres.tornado_nube"
+        "controller.render.desastres.tornado_nube",
+        "controller.render.desastres.tornado_polvo",
+        "controller.render.desastres.tornado_brillo"
       ]
     }
   }

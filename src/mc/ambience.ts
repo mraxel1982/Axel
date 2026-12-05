@@ -206,10 +206,10 @@ const LOOP_IDS: Readonly<Record<LoopSound, string>> = {
  * Sonidos en bucle de cada jugador (lluvia afuera o en el techo, llovizna, granizo, follaje, aullido
  * del viento): cada archivo entra y sale con fundido y se repite encimado. Llamar cada 5 ticks.
  */
-export function ambientLoops(player: Player, now: number, info: PhaseInfo, wind: Wind, hail: number, fury = 0): void {
+export function ambientLoops(player: Player, now: number, info: PhaseInfo, wind: Wind, hail: number, fury = 0, tornadoNear = 0): void {
   const s = stateOf(player.id);
   const shelter = shelterOf(player, now).shelter;
-  const volumes = loopVolumes({ rain: info.rain, wind: wind.speed, hail, leaves: s.leaves, shelter, fury });
+  const volumes = loopVolumes({ rain: info.rain, wind: wind.speed, hail, leaves: s.leaves, shelter, fury, tornadoNear });
   for (const name of Object.keys(volumes) as LoopSound[]) {
     const volume = volumes[name];
     if (volume < 0.02) {

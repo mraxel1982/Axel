@@ -42,6 +42,58 @@
         "Texture.nube"
       ]
     },
+    "controller.render.desastres.tornado_polvo": {
+      "geometry": "Geometry.polvo",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.polvo"
+      ],
+      "uv_anim": {
+        "offset": [
+          "q.life_time * 0.3",
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "controller.render.desastres.tornado_brillo": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.vacio",
+            "Geometry.brillo",
+            "Geometry.brillo"
+          ]
+        }
+      },
+      "geometry": "Array.geos[q.property('desastres:detalle')]",
+      "materials": [
+        {
+          "*": "Material.brillo"
+        }
+      ],
+      "textures": [
+        "Texture.brillo"
+      ],
+      "uv_anim": {
+        "offset": [
+          "q.life_time * 0.05",
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0
+        ]
+      },
+      "ignore_lighting": true
+    },
     "controller.render.desastres.escombro": {
       "arrays": {
         "textures": {

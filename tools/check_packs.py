@@ -383,7 +383,8 @@ for p in sorted((BP / "entities").glob("*.json")) if (BP / "entities").exists() 
 
 # --------------------------------------------------------------------------- entidades (RP)
 
-ENTITY_MATERIALS = {"entity_alphablend", "entity_alphatest", "entity_emissive_alpha"}
+# entity_beam_additive: aditivo y emisivo (documentado en wiki.bedrock.dev/documentation/materials).
+ENTITY_MATERIALS = {"entity_alphablend", "entity_alphatest", "entity_emissive_alpha", "entity_beam_additive"}
 
 animations: dict[str, dict] = {}
 for p in sorted((RP / "animations").glob("*.json")) if (RP / "animations").exists() else []:

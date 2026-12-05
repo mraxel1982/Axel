@@ -7,6 +7,7 @@ import {
   DESCEND_TICKS,
   LAND_CHANCE,
   LEASH,
+  LIFT_TICKS,
   MAX_TORNADOES,
   PLAYER_LIFT_CAP,
   PUSH_INTERVAL,
@@ -47,14 +48,20 @@ import {
   TOUCHDOWN_BURST,
   UNDERGROUND_SHAKE,
   impactVolume,
+  nearRoar,
+  nearbyStrikePoint,
+  nearbyStrikeTicks,
+  tremorIntensity,
   tornadoStage,
   waveSpawnPoints,
   windForce,
 } from "../src/core/tornado.ts";
 
 test("a tornado descends for 1.5 s, stays active, then ropes out for 4.5 s", () => {
-  // La subida larga (4.5 s) llega en la tarea 10; aquí solo la bajada rápida.
   assert.equal(DESCEND_TICKS, 30);
+  assert.equal(LIFT_TICKS, 90);
+  assert.equal(tornadoStage(719, 600), "subiendo");
+  assert.equal(tornadoStage(720, 600), "fin");
   assert.equal(tornadoStage(0, 600), "bajando");
   assert.equal(tornadoStage(29, 600), "bajando");
   assert.equal(tornadoStage(30, 600), "activo");
@@ -446,3 +453,41 @@ test("the base follows the ground smoothly", () => {
 test("each player hears the roar every 5 s", () => {
   assert.equal(ROAR_INTERVAL, 100);
 });
+
+test("the ground trembles near a tornado", () => {
+  assert.equal(tremorIntensity(0), 0.6);
+  assert.equal(tremorIntensity(15), 0.6);
+  assert.ok(Math.abs(tremorIntensity(37.5) - 0.3) < 1e-9, `mid ${tremorIntensity(37.5)}`);
+  assert.equal(tremorIntensity(60), 0);
+  assert.equal(tremorIntensity(200), 0);
+  for (let d = 0; d < 70; d += 1) assert.ok(tremorIntensity(d + 1) <= tremorIntensity(d), `rises at ${d}`);
+  // Bajo tierra, a la mitad.
+  for (const d of [0, 20, 45]) assert.ok(Math.abs(tremorIntensity(d, true) - tremorIntensity(d) * 0.5) < 1e-12);
+});
+
+test("the near roar grows as it approaches", () => {
+  assert.equal(nearRoar(0), 1);
+  assert.equal(nearRoar(10), 1);
+  assert.ok(Math.abs(nearRoar(40) - 0.5) < 1e-9, `mid ${nearRoar(40)}`);
+  assert.equal(nearRoar(70), 0);
+  assert.equal(nearRoar(300), 0);
+  for (let d = 0; d < 80; d += 1) assert.ok(nearRoar(d + 1) <= nearRoar(d), `rises at ${d}`);
+});
+
+test("nearby strikes every 4–10 s, 12–40 blocks away", () => {
+  const rng = createRng(12);
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < 400; i++) {
+    const t = nearbyStrikeTicks(rng);
+    assert.ok(Number.isInteger(t) && t >= 80 && t <= 200, `ticks ${t}`);
+    min = Math.min(min, t);
+    max = Math.max(max, t);
+    const base = { x: 30, z: -12 };
+    const p = nearbyStrikePoint(base, rng);
+    const d = Math.hypot(p.x - base.x, p.z - base.z);
+    assert.ok(d >= 12 - 1e-9 && d <= 40 + 1e-9, `distance ${d}`);
+  }
+  assert.ok(max - min > 80, `spread ${min}..${max}`);
+});
+

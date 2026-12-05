@@ -9,7 +9,11 @@ from PIL import Image, ImageDraw
 
 # Distribución del embudo (la usa también gen_entities.py para los UV).
 FUNNEL_W, FUNNEL_H = 256, 512
-FUNNEL_BANDS, FUNNEL_BAND_H = 11, 46
+FUNNEL_BANDS, FUNNEL_BAND_H = 16, 32
+# Funda brillante (aditiva) del embudo: mismas bandas, más angosta.
+GLOW_W = 128
+# Banda de polvo de la base (se repite en horizontal).
+DUST_BAND_W, DUST_BAND_H = 256, 64
 CLOUD_TEX = 256
 CLOUD_TILE = 64
 DEBRIS_KINDS = 12
@@ -97,17 +101,49 @@ def tornado_funnel() -> Image.Image:
         streak[y] = np.roll(streak[y], int(0.45 * y))
         blob[y] = np.roll(blob[y], int(0.2 * y))
     t = np.linspace(0, 1, h)[:, None, None]
-    top, mid, bot = hex_rgb("#50535a"), hex_rgb("#5f5d5a"), hex_rgb("#6a5e50")
+    # v3: más claros (gris y café claro) para que se vea en la oscuridad de la tormenta.
+    top, mid, bot = hex_rgb("#6c7078"), hex_rgb("#7a766f"), hex_rgb("#8c7c68")
     base = np.where(t < 0.5, top + (mid - top) * (t / 0.5), mid + (bot - mid) * ((t - 0.5) / 0.5))
     shade = (0.7 + 0.42 * streak + 0.14 * (blob - 0.5))[..., None]
     rgb = base * shade
     alpha = np.clip((streak - 0.26) * 1.9 + 0.32 * blob, 0, 1) * (0.72 + 0.26 * t[..., 0])
+    alpha *= band_fade(h)[:, None]
+    return rgba(np.dstack([rgb, alpha * 255]))
+
+
+def band_fade(h: int) -> np.ndarray:
+    """Cada banda del embudo se desvanece arriba y abajo (los anillos se enciman sin marcar líneas)."""
     fade = np.zeros(h)
     for j in range(FUNNEL_BANDS):
         rows = np.arange(j * FUNNEL_BAND_H, (j + 1) * FUNNEL_BAND_H)
         local = (rows - j * FUNNEL_BAND_H) / FUNNEL_BAND_H
         fade[rows] = smoothstep(0, 0.16, local) * smoothstep(0, 0.16, 1 - local)
-    alpha *= fade[:, None]
+    return fade
+
+
+def tornado_glow() -> Image.Image:
+    """Funda aditiva: rayas verticales tenues gris claro; de noche le da silueta al embudo."""
+    w, h = GLOW_W, FUNNEL_H
+    rng = np.random.default_rng(305)
+    streak = 0.6 * lattice(w, h, 8, 64, rng, wrap_x=True) + 0.4 * lattice(w, h, 3, 24, rng, wrap_x=True)
+    for y in range(h):
+        streak[y] = np.roll(streak[y], int(0.3 * y))
+    k = np.clip((streak - 0.3) * 1.6, 0, 1) * band_fade(h)[:, None]
+    rgb = np.dstack([38 * k, 41 * k, 47 * k])
+    return rgba(np.dstack([rgb, k * 255]))
+
+
+def tornado_dust_band() -> Image.Image:
+    """Banda de polvo y escombro que gira en la base (se repite en horizontal)."""
+    w, h = DUST_BAND_W, DUST_BAND_H
+    rng = np.random.default_rng(306)
+    n = 0.6 * lattice(w, h, 16, 8, rng, wrap_x=True) + 0.4 * lattice(w, h, 6, 4, rng, wrap_x=True)
+    for y in range(h):
+        n[y] = np.roll(n[y], int(0.6 * y))
+    t = np.linspace(0, 1, h)[:, None]
+    alpha = np.clip((n - 0.25) * 1.8, 0, 1) * smoothstep(0, 0.45, t) * smoothstep(1, 0.85, t) * 0.85
+    base = hex_rgb("#8a7a66")
+    rgb = base * (0.75 + 0.35 * n)[..., None]
     return rgba(np.dstack([rgb, alpha * 255]))
 
 
@@ -358,16 +394,24 @@ def splash() -> Image.Image:
     return white(a)
 
 
+CHUNK_KINDS = 8
+
+
 def chunks() -> Image.Image:
-    """32×8: 4 pedacitos de escombro con color propio (madera, tierra, piedra, hojas)."""
-    colors = ["#7b5531", "#4e3524", "#7d7d80", "#3f7a2a"]
+    """64×8: 8 pedacitos de escombro con color propio: madera, tierra, piedra, hojas (los 4 de la v2)
+    y tabla, ladrillo, vidrio y lana."""
+    colors = ["#7b5531", "#4e3524", "#7d7d80", "#3f7a2a", "#b08a55", "#8e4434", "#a9d3e0", "#d8d4cc"]
     shapes = [
         ["........", "........", "########", "########", "........", "........", "........", "........"],
         ["........", "..###...", ".#####..", ".######.", "..####..", "...#....", "........", "........"],
         ["........", "...##...", "..####..", ".#####..", ".####...", "..##....", "........", "........"],
         ["........", "...#....", "..###...", ".#####..", "..###...", "...#....", "........", "........"],
+        ["........", ".######.", ".######.", "........", "........", "........", "........", "........"],
+        ["........", ".####...", ".####...", ".####...", "........", "........", "........", "........"],
+        ["........", "....#...", "...##...", "..###...", ".##.....", "........", "........", "........"],
+        ["........", "..####..", ".######.", ".######.", "..####..", "........", "........", "........"],
     ]
-    out = np.zeros((8, 32, 4))
+    out = np.zeros((8, 8 * CHUNK_KINDS, 4))
     for i, rows in enumerate(shapes):
         c = hex_rgb(colors[i])
         for y, row in enumerate(rows):
@@ -433,6 +477,8 @@ def all_textures() -> dict[str, Image.Image]:
     tex: dict[str, Image.Image] = {
         "textures/entity/desastres/tornado_embudo": tornado_funnel(),
         "textures/entity/desastres/tornado_nube": tornado_cloud(),
+        "textures/entity/desastres/tornado_brillo": tornado_glow(),
+        "textures/entity/desastres/tornado_polvo_base": tornado_dust_band(),
         "textures/entity/desastres/aura": aura(),
         "textures/particle/desastres/nube_bola": cloud_puffs(),
         "textures/particle/desastres/nube_base": cloud_sheet(),

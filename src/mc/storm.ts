@@ -48,7 +48,7 @@ import { getSettings, loadStormState, saveStormState } from "./persist.ts";
 import { isVulnerable, overworld, shelterOf, topBlockY } from "./players.ts";
 import { clearSkies, skyTick } from "./sky.ts";
 import { performStrike } from "./strike.ts";
-import { activeTornadoes, liftAll, startWave, tornadoCount } from "./tornado.ts";
+import { activeTornadoes, liftAll, startWave, tornadoCount, tornadoNearLevel } from "./tornado.ts";
 
 type EndReason = "fin" | "detenida";
 
@@ -354,7 +354,7 @@ class StormController {
           creakAround(p, now, gusty);
           puddlesAround(p, now, weather, settings.calidad);
         }
-        if (now % 5 === 0) ambientLoops(p, now, weather, this.wind, hail, fury);
+        if (now % 5 === 0) ambientLoops(p, now, weather, this.wind, hail, fury, tornadoNearLevel(p.id));
         if (now % 100 === 0 || gustStarts) windGust(p, now, gustStarts ? gusty : this.wind);
         this.cloudTimer(p, info, now);
         this.spiderTimer(p, info, now);
