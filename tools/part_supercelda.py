@@ -15,6 +15,11 @@ Las usa tools/gen_particles.py. Variables que pone el script (MolangVariableMap.
   escombro_choque: count, k (color de los pedacitos: 0 madera, 1 tierra, 2 piedra, 3 hojas)
   lider: dx, dy, dz, len, alpha, life (igual que rayo_nucleo)
 
+  Huracán (v3):
+    lluvia_furia: count, radius, wx, wz (viento ya multiplicado por lo inclinado)
+    rafaga_lluvia: spread, count, size (medio alto), alpha, life, wx, wz (unitaria), ws (bloques/s)
+    rocio: count, spread, alpha, wx, wz (unitaria), ws (bloques/s)
+
 Las partículas pegadas al tornado (tornado_polvo, tornado_polvo_inicio, tornado_escombros,
 tornado_hilos) no reciben variables: están medidas para un tornado de escala ~1.1 y giran en contra
 de las manecillas del reloj vistas desde arriba (como el modelo y las fuerzas del servidor).
@@ -487,5 +492,94 @@ def leader_effect() -> tuple[str, dict]:
     )
 
 
+# ----------------------------------------------------------------------------- huracán (v3)
+
+SHEET_FRAMES = 4
+
+
+def hurricane_effects() -> list[tuple[str, dict]]:
+    return [
+        effect(
+            # Gotas de huracán: más largas, más rápidas y muy inclinadas; encima de la lluvia normal.
+            "lluvia_furia",
+            "rain",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 1)"),
+                "minecraft:emitter_shape_box": {
+                    "half_dimensions": ["math.max(variable.radius, 4)", 0.5, "math.max(variable.radius, 4)"],
+                    "direction": ["variable.wx", -1, "variable.wz"],
+                },
+                "minecraft:particle_initial_speed": "math.random(27, 34)",
+                "minecraft:particle_lifetime_expression": {"max_lifetime": 1.2},
+                "minecraft:particle_motion_dynamic": {},
+                "minecraft:particle_motion_collision": {
+                    "collision_radius": 0.05,
+                    "expire_on_contact": True,
+                    "events": [{"event": "salpica", "min_speed": 2}],
+                },
+                **along_velocity(["0.5 + 0.15 * variable.particle_random_1", 0.014], uv(32, 4), 0.01),
+                **tint("0.76", "0.81", "0.9", "0.5"),
+                **LIGHT,
+            },
+            events={"salpica": {"particle_effect": {"effect": "desastres:salpicadura", "type": "particle"}}},
+        ),
+        effect(
+            # Cortinas de lluvia que cruzan con el viento: las "olas" del huracán. Las rayitas caen en bucle.
+            "rafaga_lluvia",
+            "lamina",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 1)"),
+                "minecraft:emitter_shape_box": {"half_dimensions": [SPREAD, 1, SPREAD], "direction": DRIFT},
+                "minecraft:particle_initial_speed": "variable.ws * math.random(0.85, 1.15)",
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 2) * math.random(0.85, 1.15)"},
+                "minecraft:particle_motion_dynamic": {},
+                # Se deshace al chocar con un cerro o una pared (no atraviesa las casas).
+                "minecraft:particle_motion_collision": {"collision_radius": 0.4, "expire_on_contact": True},
+                "minecraft:particle_appearance_billboard": {
+                    "size": [
+                        "math.max(variable.size, 4) * (0.7 + 0.3 * variable.particle_random_1)",
+                        "math.max(variable.size, 4) * (1 + 0.25 * variable.particle_random_2)",
+                    ],
+                    "facing_camera_mode": "lookat_y",
+                    "uv": {
+                        "texture_width": 128,
+                        "texture_height": 128 * SHEET_FRAMES,
+                        "flipbook": {
+                            "base_UV": [0, 0],
+                            "size_UV": [128, 128],
+                            "step_UV": [0, 128],
+                            "frames_per_second": 14,
+                            "max_frame": SHEET_FRAMES,
+                            "loop": True,
+                        },
+                    },
+                },
+                **tint("0.8", "0.83", "0.9", f"variable.alpha * {fade(0.18, 0.3)}"),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Rocío: neblina baja que corre pegada al suelo con el viento.
+            "rocio",
+            "polvo",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 1)"),
+                "minecraft:emitter_shape_box": {"half_dimensions": [SPREAD, 0.35, SPREAD], "direction": DRIFT},
+                "minecraft:particle_initial_speed": "variable.ws * math.random(0.75, 1.25)",
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-40, 40)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.6, 2.6)"},
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, 0.25, 0], "linear_drag_coefficient": 0.2},
+                "minecraft:particle_motion_collision": {"collision_radius": 0.2, "expire_on_contact": True},
+                **facing([f"(1.1 + 0.9 * variable.particle_random_1) * (1 + {AGE} * 0.6)"] * 2, uv(64, 64)),
+                **tint("0.86", "0.88", "0.92", f"variable.alpha * {fade(0.2, 0.4)}"),
+                **LIGHT,
+            },
+        ),
+    ]
+
+
 def all_effects() -> list[tuple[str, dict]]:
-    return [*sky_effects(), *weather_effects(), *tornado_effects(), leader_effect()]
+    return [*sky_effects(), *weather_effects(), *tornado_effects(), *hurricane_effects(), leader_effect()]

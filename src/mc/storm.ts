@@ -1,4 +1,5 @@
 import { system, WeatherType, world, type Player } from "@minecraft/server";
+import { furyLevel, gustLevel, gustPush, nextGust, type Gust } from "../core/gusts.ts";
 import { eventTag, formatDuration, phaseLabel, progressBar } from "../core/hud.ts";
 import { PROFILES, type Intensity, type IntensityProfile } from "../core/intensity.ts";
 import {
@@ -20,7 +21,18 @@ import type { Settings } from "../core/settings.ts";
 import { CALM_TICKS, calmInfo, dueWave, hailStrength, planStorm } from "../core/stormPlan.ts";
 import { wavesBefore, type StormSource, type StormState } from "../core/stormState.ts";
 import { pickTallest, randomPointInRing, shouldStrikePlayer, type ColumnSample } from "../core/targeting.ts";
-import { ambientLoops, cloudFlash, debrisAround, leavesAround, rainAround, updateWind, windGust, type Wind } from "./ambience.ts";
+import {
+  ambientLoops,
+  cloudFlash,
+  creakAround,
+  debrisAround,
+  furyAround,
+  leavesAround,
+  rainAround,
+  updateWind,
+  windGust,
+  type Wind,
+} from "./ambience.ts";
 import { ballCount, ballSpawnPoint, ballsTick, clearBalls, spawnBall } from "./ballLightning.ts";
 import { isFilming } from "./cinema.ts";
 import { OVERWORLD_ID, SOUNDS } from "./constants.ts";
@@ -28,7 +40,7 @@ import { getActiveCores } from "./coreRegistry.ts";
 import { applyFog, clearFog, desiredFogLevel } from "./fog.ts";
 import { hailAround } from "./hail.ts";
 import { findRod } from "./lightningRods.ts";
-import { guard, log, logError } from "./log.ts";
+import { guard, isUnloadedError, log, logError } from "./log.ts";
 import { getSettings, loadStormState, saveStormState } from "./persist.ts";
 import { isVulnerable, overworld, shelterOf, topBlockY } from "./players.ts";
 import { clearSkies, skyTick } from "./sky.ts";
@@ -70,6 +82,8 @@ class StormController {
   private readonly lastHit = new Map<string, number>();
   private readonly nextCoreStrike = new Map<string, number>();
   private readonly wind: Wind = { angle: Math.random() * Math.PI * 2, speed: 0 };
+  /** Ráfaga de huracán en curso o la que sigue. */
+  private gust: Gust | undefined;
   private lastStrikeTick = -1000;
   /** Rayos que han caído en esta tormenta (para el comando de estado). */
   private strikes = 0;
@@ -293,6 +307,12 @@ class StormController {
     // Durante la calma la lluvia y el viento casi se detienen.
     const weather = this.calm ? calmInfo(info) : info;
     const hail = this.hailNow(info);
+    if (!this.gust || now >= this.gust.end) this.gust = nextGust(now, mathRng);
+    const gust = this.calm ? 0 : gustLevel(now, this.gust);
+    const fury = this.calm ? 0 : furyLevel(this.profile, info, gust);
+    // Con cada ráfaga el viento sopla más (gotas más inclinadas, más basura y hojas volando).
+    const gusty: Wind = { angle: this.wind.angle, speed: this.wind.speed * (1 + 0.35 * gust) };
+    const gustStarts = !this.calm && now === this.gust.start + 1;
 
     if (now % 20 === 0) {
       updateWind(this.wind, this.profile, weather);
@@ -302,18 +322,23 @@ class StormController {
       this.coreStrikes(info, now);
     }
     if (now % 100 === 0) saveStormState(this.state);
+    if (gust > 0 && now % 10 === 0) this.gustShove(players, now, gust);
 
     for (const p of players) {
       try {
         skyTick(p, now, weather, this.wind, settings.calidad);
-        if (now % 2 === 0) rainAround(p, now, weather, this.wind, settings.calidad);
+        if (now % 2 === 0) {
+          rainAround(p, now, weather, this.wind, settings.calidad);
+          furyAround(p, now, fury, gusty, settings.calidad);
+        }
         hailAround(p, now, hail, this.wind, settings.calidad, settings.granizoLastima);
         if (now % 10 === 0) {
-          debrisAround(p, now, weather, this.wind, settings.calidad);
-          leavesAround(p, now, this.wind, settings.calidad);
+          debrisAround(p, now, weather, gusty, settings.calidad);
+          leavesAround(p, now, gusty, settings.calidad);
+          creakAround(p, now, gusty);
         }
-        if (now % 5 === 0) ambientLoops(p, now, weather, this.wind, hail);
-        if (now % 100 === 0) windGust(p, now, this.wind);
+        if (now % 5 === 0) ambientLoops(p, now, weather, this.wind, hail, fury);
+        if (now % 100 === 0 || gustStarts) windGust(p, now, gustStarts ? gusty : this.wind);
         this.cloudTimer(p, info, now);
         this.strikeTimer(p, info, now);
       } catch (e) {
@@ -321,6 +346,25 @@ class StormController {
       }
     }
     ballsTick(now, settings.calidad);
+  }
+
+  /**
+   * Empujón de la ráfaga (cada 0.5 s mientras dura) a los jugadores expuestos en survival o aventura:
+   * bajo techo, bajo tierra o durante una cinemática no empuja.
+   */
+  private gustShove(players: Player[], now: number, gust: number): void {
+    const push = gustPush(this.wind, gust, this.profile);
+    if (push.x === 0 && push.z === 0) return;
+    for (const p of players) {
+      try {
+        if (!isVulnerable(p) || isFilming(p.id)) continue;
+        const { shelter } = shelterOf(p, now);
+        if (shelter.sheltered || shelter.underground) continue;
+        p.applyKnockback({ x: push.x, z: push.z }, push.y);
+      } catch (e) {
+        if (!isUnloadedError(e)) logError("tormenta:rafaga", e);
+      }
+    }
   }
 
   // --------------------------------------------------------------------------- fases

@@ -249,6 +249,42 @@ def rain_curtain() -> Image.Image:
     return white(np.clip(alpha, 0, 0.85))
 
 
+SHEET = 128
+SHEET_FRAMES = 4
+
+
+def rain_sheet() -> Image.Image:
+    """128×512: lámina de lluvia de huracán (las "olas" que cruzan con el viento), 4 cuadros.
+
+    Miles de rayitas verticales de distinto largo y brillo, agrupadas en manchones (la lluvia viene
+    a golpes), sobre un velo muy tenue. El dibujo se repite de arriba abajo y cada cuadro lo baja un
+    cuarto: en bucle, las rayitas caen. Los bordes se desvanecen en cada cuadro para que no se note.
+    """
+    rng = np.random.default_rng(650)
+    s = SHEET
+    streaks = np.zeros((s, s))
+    for _ in range(650):
+        x = int(rng.integers(0, s))
+        y0 = int(rng.integers(0, s))
+        length = int(rng.integers(10, 56))
+        k = rng.uniform(0.35, 1.0)
+        t = np.arange(length) / max(1, length - 1)
+        ys = (y0 + np.arange(length)) % s
+        # Cada rayita es más clara al centro y se apaga en las puntas.
+        line = k * np.sin(np.pi * t) ** 0.6
+        streaks[ys, x] = np.maximum(streaks[ys, x], line)
+        streaks[ys, (x + 1) % s] = np.maximum(streaks[ys, (x + 1) % s], line * 0.35)
+    clumps = lattice(s, s, 32, 32, rng, wrap_x=True, wrap_y=True)
+    veil = 0.16 * lattice(s, s, 16, 16, rng, wrap_x=True, wrap_y=True)
+    field = streaks * (0.12 + 1.15 * clumps**1.6) + veil
+    xs = np.linspace(-1, 1, s)[None, :]
+    ys = np.linspace(0, 1, s)[:, None]
+    edges = (1 - np.abs(xs) ** 3) * smoothstep(0, 0.2, ys) * smoothstep(1.0, 0.7, ys)
+    frames = [np.roll(field, f * s // SHEET_FRAMES, axis=0) * edges for f in range(SHEET_FRAMES)]
+    shades = [np.roll(0.92 + 0.08 * clumps, f * s // SHEET_FRAMES, axis=0) for f in range(SHEET_FRAMES)]
+    return white(np.clip(np.vstack(frames), 0, 0.9), np.vstack(shades))
+
+
 def hailstones() -> Image.Image:
     out = np.zeros((8, 16, 4))
     for i, r in enumerate((3.4, 2.8)):
@@ -352,6 +388,7 @@ def all_textures() -> dict[str, Image.Image]:
         "textures/particle/desastres/nube_bola": cloud_puffs(),
         "textures/particle/desastres/nube_base": cloud_sheet(),
         "textures/particle/desastres/cortina": rain_curtain(),
+        "textures/particle/desastres/lamina": rain_sheet(),
         "textures/particle/desastres/granizo": hailstones(),
         "textures/particle/desastres/hielo": ice_chip(),
         "textures/particle/desastres/hoja": leaves(),

@@ -47,6 +47,10 @@ export interface IntensityProfile {
   readonly maxBalls: number;
   /** Distancia (bloques) de los rayos alrededor del jugador. */
   readonly strikeRadius: readonly [number, number];
+  /** Lluvia de huracán a toda fuerza y en plena ráfaga, 0..1 (0 = no hay). */
+  readonly furyMax: number;
+  /** Fuerza del empujón de las ráfagas al jugador expuesto (0 = no empujan). */
+  readonly gustPush: number;
 }
 
 export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
@@ -69,6 +73,8 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     multiStrikeChance: 0,
     tornadoWaves: [],
     hail: [],
+    furyMax: 0,
+    gustPush: 0,
   },
   fuerte: {
     id: "fuerte",
@@ -89,6 +95,8 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     multiStrikeChance: 0.05,
     tornadoWaves: [{ window: [0.45, 0.75], count: [1, 2] }],
     hail: [{ window: [0.25, 0.4], seconds: [30, 45] }],
+    furyMax: 0.6,
+    gustPush: 0.35,
   },
   extrema: {
     id: "extrema",
@@ -115,6 +123,8 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
       { window: [0.18, 0.32], seconds: [30, 50] },
       { window: [0.55, 0.7], seconds: [30, 50] },
     ],
+    furyMax: 1,
+    gustPush: 0.5,
   },
 };
 

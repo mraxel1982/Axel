@@ -30,6 +30,17 @@ test("stronger storms strike more often", () => {
   assert.ok(PROFILES.extrema.strikeInterval[1] < PROFILES.fuerte.strikeInterval[1]);
 });
 
+test("profiles carry fury and gust push", () => {
+  assert.deepEqual(
+    [PROFILES.debil.furyMax, PROFILES.fuerte.furyMax, PROFILES.extrema.furyMax],
+    [0, 0.6, 1],
+  );
+  assert.deepEqual(
+    [PROFILES.debil.gustPush, PROFILES.fuerte.gustPush, PROFILES.extrema.gustPush],
+    [0, 0.35, 0.5],
+  );
+});
+
 test("isIntensity accepts only known ids", () => {
   assert.equal(isIntensity("fuerte"), true);
   assert.equal(isIntensity("x"), false);

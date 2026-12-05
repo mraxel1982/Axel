@@ -5,7 +5,7 @@ import { rainMix } from "../core/environment.ts";
 import type { IntensityProfile } from "../core/intensity.ts";
 import { GRASS_COLOR, isGrassPlant, LEAF_SAMPLE_RADIUS, leafColor, leafColumns, leafCount } from "../core/leaves.ts";
 import type { PhaseInfo } from "../core/phases.ts";
-import { mathRng, range } from "../core/random.ts";
+import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
 import { loopPeriodTicks, loopVolumes, type LoopSound } from "../core/soundscape.ts";
 import { drawBolt } from "./boltRender.ts";
@@ -73,11 +73,59 @@ export function debrisAround(player: Player, now: number, info: PhaseInfo, wind:
   player.spawnParticle(PARTICLES.viento, { x: p.x - wx * 8, y: p.y + 2, z: p.z - wz * 8 }, vars({ count, wx, wz }));
 }
 
+/** Gotas de huracán por ráfaga (cada 2 ticks) con la furia al máximo y calidad normal. */
+const FURY_PER_BURST = 26;
+/** Cortinas de huracán por tick con la furia al máximo y calidad normal (una cada ~1.5 s). */
+const SHEETS_PER_TICK = 1 / 30;
+/** Bocanadas de rocío por cada medio segundo con la furia al máximo y calidad normal. */
+const MIST_PER_BURST = 10;
+
+/**
+ * Lluvia de huracán encima de la normal: gotas largas y muy inclinadas, cortinas de lluvia que
+ * cruzan con el viento y rocío pegado al suelo. Las gotas salen arriba del techo (no caen adentro);
+ * las cortinas y el rocío solo a cielo abierto (atravesarían la casa). Llamar cada 2 ticks.
+ */
+export function furyAround(player: Player, now: number, fury: number, wind: Wind, quality: Quality): void {
+  if (fury < 0.02) return;
+  const { shelter } = shelterOf(player, now);
+  if (shelter.underground) return;
+  const q = QUALITY_MULTIPLIER[quality];
+  const slant = 0.9;
+  const { wx, wz } = windVector(wind);
+  const count = Math.round(fury * FURY_PER_BURST * q);
+  if (count > 0) {
+    const at = burstOrigin(player, now, wind, slant);
+    player.spawnParticle(PARTICLES.lluviaFuria, at, vars({ count, radius: 13, wx: wx * slant, wz: wz * slant }));
+  }
+  if (shelter.sheltered) return;
+  const ux = Math.cos(wind.angle);
+  const uz = Math.sin(wind.angle);
+  const feet = player.location;
+  if (mathRng.next() < fury * q * 2 * SHEETS_PER_TICK) {
+    // Nace contra el viento, a un lado o al otro, y pasa por encima del jugador.
+    const back = range(mathRng, 22, 30);
+    const side = range(mathRng, -18, 18);
+    const at = { x: feet.x - ux * back - uz * side, y: feet.y + range(mathRng, 4, 7), z: feet.z - uz * back + ux * side };
+    const sheet = { count: 1, spread: 2, size: range(mathRng, 7, 10), alpha: 0.3 + 0.25 * fury, life: 4, wx: ux, wz: uz, ws: 14 };
+    player.spawnParticle(PARTICLES.rafagaLluvia, at, vars(sheet));
+  }
+  if (now % 10 === 0) {
+    const mist = Math.round(fury * MIST_PER_BURST * q);
+    if (mist > 0) {
+      const at = { x: feet.x - ux * 6, y: feet.y + 0.5, z: feet.z - uz * 6 };
+      const ws = 4 + 6 * Math.min(1, wind.speed);
+      player.spawnParticle(PARTICLES.rocio, at, vars({ count: mist, spread: 14, alpha: 0.18 + 0.14 * fury, wx: ux, wz: uz, ws }));
+    }
+  }
+}
+
 interface PlayerAmbience {
   /** Qué tanto hay árboles alrededor (0..1, suavizado). */
   leaves: number;
   /** Próximo tick en que se repite cada bucle de sonido. */
   next: Partial<Record<LoopSound, number>>;
+  /** Próximo crujido de la casa (0 = no está bajo techo con viento fuerte). */
+  nextCreak: number;
 }
 
 const ambience = new Map<string, PlayerAmbience>();
@@ -85,7 +133,7 @@ const ambience = new Map<string, PlayerAmbience>();
 function stateOf(id: string): PlayerAmbience {
   let s = ambience.get(id);
   if (!s) {
-    s = { leaves: 0, next: {} };
+    s = { leaves: 0, next: {}, nextCreak: 0 };
     ambience.set(id, s);
   }
   return s;
@@ -154,9 +202,10 @@ const LOOP_IDS: Readonly<Record<LoopSound, string>> = {
  * Sonidos en bucle de cada jugador (lluvia afuera o en el techo, llovizna, granizo, follaje, aullido
  * del viento): cada archivo entra y sale con fundido y se repite encimado. Llamar cada 5 ticks.
  */
-export function ambientLoops(player: Player, now: number, info: PhaseInfo, wind: Wind, hail: number): void {
+export function ambientLoops(player: Player, now: number, info: PhaseInfo, wind: Wind, hail: number, fury = 0): void {
   const s = stateOf(player.id);
-  const volumes = loopVolumes({ rain: info.rain, wind: wind.speed, hail, leaves: s.leaves, shelter: shelterOf(player, now).shelter });
+  const shelter = shelterOf(player, now).shelter;
+  const volumes = loopVolumes({ rain: info.rain, wind: wind.speed, hail, leaves: s.leaves, shelter, fury });
   for (const name of Object.keys(volumes) as LoopSound[]) {
     const volume = volumes[name];
     if (volume < 0.02) {
@@ -167,6 +216,32 @@ export function ambientLoops(player: Player, now: number, info: PhaseInfo, wind:
     player.playSound(LOOP_IDS[name], { volume, pitch: range(mathRng, 0.97, 1.03) });
     s.next[name] = now + loopPeriodTicks(name);
   }
+}
+
+/** Viento a partir del cual cruje la casa. */
+const CREAK_WIND = 0.8;
+
+/**
+ * Bajo techo con viento fuerte la casa cruje: cada 6-15 s, desde algún lado a 4 bloques del
+ * jugador (sonido 3D). Llamar cada 10 ticks.
+ */
+export function creakAround(player: Player, now: number, wind: Wind): void {
+  const s = stateOf(player.id);
+  const { shelter } = shelterOf(player, now);
+  if (wind.speed < CREAK_WIND || !shelter.sheltered || shelter.underground) {
+    s.nextCreak = 0;
+    return;
+  }
+  if (s.nextCreak === 0) {
+    s.nextCreak = now + int(mathRng, 60, 200);
+    return;
+  }
+  if (now < s.nextCreak) return;
+  s.nextCreak = now + int(mathRng, 120, 300);
+  const head = player.getHeadLocation();
+  const a = range(mathRng, 0, Math.PI * 2);
+  const location = { x: head.x + Math.cos(a) * 4, y: head.y + range(mathRng, 0.5, 2), z: head.z + Math.sin(a) * 4 };
+  player.playSound(SOUNDS.crujido, { location, volume: range(mathRng, 0.6, 1) * Math.min(1, wind.speed), pitch: range(mathRng, 0.8, 1.1) });
 }
 
 /** Ráfaga de viento (sonido). Llamar cada ~5 s. */

@@ -36,6 +36,9 @@ export const PARTICLES = {
   tornadoEstallido: "desastres:tornado_estallido",
   escombroChoque: "desastres:escombro_choque",
   lider: "desastres:lider",
+  lluviaFuria: "desastres:lluvia_furia",
+  rafagaLluvia: "desastres:rafaga_lluvia",
+  rocio: "desastres:rocio",
 } as const;
 
 /** Niebla por nivel de oscuridad (índice = nivel - 1). */
