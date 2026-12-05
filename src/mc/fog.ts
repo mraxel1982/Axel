@@ -1,11 +1,14 @@
 import type { Player } from "@minecraft/server";
 import type { FogLevel } from "../core/phases.ts";
-import { FOG_IDS, FOG_STACK_ID, FOG_TORNADO } from "./constants.ts";
+import { dustFogLevel, fogChoice, type DustLevel, type FogPick } from "../core/visuals.ts";
+import { FOG_DUST, FOG_IDS, FOG_STACK_ID, FOG_TORNADO } from "./constants.ts";
 
 export { desiredFogLevel } from "../core/environment.ts";
 
-/** Niebla que ya tiene cada jugador (para no repetir comandos): nivel 0-6 o "tornado". */
-const applied = new Map<string, FogLevel | "tornado">();
+/** Niebla que ya tiene cada jugador (para no repetir comandos); "" = ninguna. */
+const applied = new Map<string, string>();
+/** Polvo que ya tiene cada jugador (para que el nivel no parpadee en el límite). */
+const dustOf = new Map<string, DustLevel>();
 
 function tryCommand(player: Player, command: string): void {
   try {
@@ -15,25 +18,35 @@ function tryCommand(player: Player, command: string): void {
   }
 }
 
+function fogId(pick: FogPick | undefined): string {
+  if (!pick) return "";
+  if (pick.kind === "tornado") return FOG_TORNADO;
+  if (pick.kind === "tormenta") return FOG_IDS[pick.level - 1]!;
+  return FOG_DUST[(pick.level - 1) * 3 + (pick.dust - 1)]!;
+}
+
 /**
- * Pone la niebla del nivel de oscuridad o, durante la calma antes de los tornados, la verdosa.
- * Solo manda comandos si cambió algo.
+ * Pone la niebla que le toca: polvo si hay un tornado cerca (`near`, de tornadoNearLevel), la verdosa
+ * durante la calma antes de los tornados, o la del nivel de oscuridad. Solo manda comandos si cambió algo.
  */
-export function applyFog(player: Player, level: FogLevel, tornado = false): void {
-  const want = tornado && level > 0 ? "tornado" : level;
+export function applyFog(player: Player, level: FogLevel, calm = false, near = 0, underground = false): void {
+  const dust = dustFogLevel(near, underground, dustOf.get(player.id) ?? 0);
+  dustOf.set(player.id, dust);
+  const want = fogId(fogChoice(level, calm, dust));
   if (applied.get(player.id) === want) return;
   tryCommand(player, `fog @s remove ${FOG_STACK_ID}`);
-  if (want === "tornado") player.runCommand(`fog @s push ${FOG_TORNADO} ${FOG_STACK_ID}`);
-  else if (want > 0) player.runCommand(`fog @s push ${FOG_IDS[want - 1]} ${FOG_STACK_ID}`);
+  if (want) player.runCommand(`fog @s push ${want} ${FOG_STACK_ID}`);
   applied.set(player.id, want);
 }
 
 /** Quita nuestra niebla aunque no sepamos si la tenía (p. ej. al entrar al mundo). */
 export function clearFog(player: Player): void {
   tryCommand(player, `fog @s remove ${FOG_STACK_ID}`);
-  applied.set(player.id, 0);
+  applied.set(player.id, "");
+  dustOf.set(player.id, 0);
 }
 
 export function forgetFog(id: string): void {
   applied.delete(id);
+  dustOf.delete(id);
 }

@@ -12,7 +12,8 @@ import { getSettings } from "./persist.ts";
 import { overworld, topBlockY } from "./players.ts";
 import { storm, stormStatus } from "./storm.ts";
 import { performStrike } from "./strike.ts";
-import { spawnTornado } from "./tornado.ts";
+import { previewAfterStorm, previewRainWall } from "./sky.ts";
+import { forcePowerFlashes, spawnTornado } from "./tornado.ts";
 
 /**
  * Comandos de prueba (requieren permisos de operador):
@@ -22,6 +23,7 @@ import { spawnTornado } from "./tornado.ts";
  *   /scriptevent desastres:rayo [x y z]
  *   /scriptevent desastres:centella [x y z]
  *   /scriptevent desastres:natural ahora
+ *   /scriptevent desastres:efecto <transformador|arcoiris|pared>
  */
 
 /** El tornado del comando baja a esta distancia frente al jugador. */
@@ -112,6 +114,22 @@ function handle(id: string, message: string, source: unknown): void {
       const at = place && (parseXYZ(message) ? place.at : ballSpawnPoint(place.dim, place.at));
       if (!place || !at) return reply(source, "centella: no hay dónde (da coordenadas x y z)");
       spawnBall(place.dim, at);
+      return;
+    }
+    case "desastres:efecto": {
+      const player = playerFor(source);
+      if (!player) return reply(source, "efecto: no hay jugador");
+      if (arg === "transformador") {
+        const n = forcePowerFlashes(placeFor(source, "", 16)?.at);
+        reply(source, n > 0 ? `destellos en ${n} tornados` : "destellos frente al jugador");
+      } else if (arg === "arcoiris") {
+        reply(source, previewAfterStorm(player, system.currentTick) ? "arcoíris y rayos de sol" : "arcoíris: solo de día");
+      } else if (arg === "pared") {
+        previewRainWall(player, system.currentTick);
+        reply(source, "pared de lluvia enfrente");
+      } else {
+        reply(source, "efecto: transformador, arcoiris o pared");
+      }
       return;
     }
     case "desastres:natural":

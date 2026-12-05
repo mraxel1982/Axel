@@ -462,6 +462,31 @@ def reverb(x: np.ndarray, seconds: float, rng: np.random.Generator) -> np.ndarra
     return y / (np.max(np.abs(y)) or 1)
 
 
+def transformer(seed: int) -> np.ndarray:
+    """Transformador que revienta (3D, mono): chasquido seco, zumbido eléctrico que tiembla y un golpe grave con eco."""
+    rng = np.random.default_rng(seed)
+    t = t_axis(1.6)
+    n = len(t)
+    crack = filt(rng.standard_normal(n), low=8000, high=1800, order=2) * env_exp(t, 0.001, 0.03)
+    crack /= np.max(np.abs(crack)) or 1
+    # Zumbido de 60 Hz saturado (arco eléctrico), inestable: tiembla y se corta a ratos.
+    f0 = 58 + rng.random() * 6
+    phase = 2 * np.pi * f0 * t
+    hum = np.tanh(3 * (np.sin(phase) + 0.45 * np.sin(2 * phase + 0.4) + 0.3 * np.sin(3 * phase + 1.1)))
+    flutter = np.repeat(0.45 + 0.55 * rng.random(n // 441 + 1), 441)[:n]
+    hum_len = 0.22 + rng.random() * 0.18
+    hum_env = np.clip(t / 0.004, 0, 1) * np.clip((hum_len - t) / 0.05, 0, 1)
+    hum = filt(hum * flutter, high=50, low=5000, order=1) * hum_env
+    gate = np.repeat(rng.random(n // 96 + 1) < 0.5, 96)[:n].astype(float)
+    sizzle = filt(rng.standard_normal(n), high=2500, low=9000, order=2) * gate * hum_env
+    sizzle /= np.max(np.abs(sizzle)) or 1
+    freq = 70 * np.exp(-t * 3) + 32
+    thump = np.sin(2 * np.pi * np.cumsum(freq) / SR) * env_exp(t, 0.004, 0.22)
+    dry = crack * 0.9 + hum * 0.75 + sizzle * 0.35 + thump * 1.1
+    wet = reverb(dry, 0.9, rng)
+    return normalize(fade_out(np.tanh((dry + wet * 0.35) * 1.3), 0.4), 0.9)
+
+
 def siren() -> np.ndarray:
     """Sirena de alerta (estéreo): sube, se sostiene y baja, con timbre de rotor y eco a lo lejos."""
     rng = np.random.default_rng(745)
@@ -600,6 +625,7 @@ DEFINITIONS: dict[str, tuple[str, float, float | None, list[str], bool]] = {
     "desastres.escombro": ("block", 2.0, 32.0, [f"escombro{i}" for i in range(1, 4)], True),
     "desastres.calma": ("weather", 100.0, None, ["calma"], False),
     "desastres.crujido": ("block", 3.0, 28.0, [f"crujido{i}" for i in range(1, 4)], True),
+    "desastres.transformador": ("weather", 100.0, None, [f"transformador{i}" for i in range(1, 4)], True),
 }
 
 
@@ -653,6 +679,7 @@ def main() -> None:
         write_ogg(f"tornado_rugido{i}", tornado_roar(860 + i))
         write_ogg(f"escombro{i}", debris_hit(770 + i))
         write_ogg(f"crujido{i}", creak(880 + i))
+        write_ogg(f"transformador{i}", transformer(910 + i))
     write_ogg("zumbido", charge_hum())
     write_ogg("centella", ball_buzz())
     for i in range(1, 3):

@@ -1,0 +1,22 @@
+{
+  "format_version": "1.16.100",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "desastres:polvo_3_3"
+    },
+    "distance": {
+      "air": {
+        "fog_start": 0.0,
+        "fog_end": 0.328,
+        "fog_color": "#5f564c",
+        "render_distance_type": "render"
+      },
+      "weather": {
+        "fog_start": 0.0,
+        "fog_end": 0.302,
+        "fog_color": "#595148",
+        "render_distance_type": "render"
+      }
+    }
+  }
+}

@@ -443,13 +443,18 @@ def tornado_controller() -> dict:
                     },
                     "activo": {
                         "animations": ["toque"],
-                        "particle_effects": fx("polvo", "escombros", "hilos", "remolino", "nube_polvo", "relampago", "jirones"),
+                        "particle_effects": fx("polvo", "escombros", "hilos", "remolino", "nube_polvo", "relampago", "jirones", "afluencia"),
                         "transitions": [{"subiendo": f"{fase} == 2"}],
                         "blend_transition": 0.2,
                     },
                     "subiendo": {"animations": ["cuerda", "cuerda_onda"], "particle_effects": fx("polvo_inicio")},
                 },
-            }
+            },
+            # Cada escombro deja una estela de polvo mientras exista.
+            "controller.animation.desastres.escombro.estela": {
+                "initial_state": "volando",
+                "states": {"volando": {"particle_effects": [{"effect": "estela"}]}},
+            },
         },
     }
 
@@ -605,6 +610,7 @@ def client_entities() -> dict[str, dict]:
                     "nube_polvo": "desastres:nube_polvo",
                     "relampago": "desastres:relampago_nube",
                     "jirones": "desastres:jirones_tornado",
+                    "afluencia": "desastres:afluencia",
                 },
                 "render_controllers": [
                     "controller.render.desastres.tornado_embudo",
@@ -620,8 +626,9 @@ def client_entities() -> dict[str, dict]:
                 "materials": {"default": "entity_alphatest"},
                 "textures": {f"t{k}": f"textures/entity/desastres/escombro_{k}" for k in range(T.DEBRIS_KINDS)},
                 "geometry": {"default": "geometry.desastres.escombro"},
-                "scripts": {"scale": "q.property('desastres:tam')", "animate": ["girar"]},
-                "animations": {"girar": "animation.desastres.escombro.girar"},
+                "scripts": {"scale": "q.property('desastres:tam')", "animate": ["girar", "estela"]},
+                "animations": {"girar": "animation.desastres.escombro.girar", "estela": "controller.animation.desastres.escombro.estela"},
+                "particle_effects": {"estela": "desastres:estela"},
                 "render_controllers": ["controller.render.desastres.escombro"],
             },
         ),

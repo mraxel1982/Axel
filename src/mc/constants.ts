@@ -49,6 +49,11 @@ export const PARTICLES = {
   charco: "desastres:charco",
   charcoOnda: "desastres:charco_onda",
   vidrioTrozos: "desastres:vidrio_trozos",
+  transformador: "desastres:transformador",
+  transformadorSuelo: "desastres:transformador_suelo",
+  transformadorChispas: "desastres:transformador_chispas",
+  arcoiris: "desastres:arcoiris",
+  rayoSol: "desastres:rayo_sol",
 } as const;
 
 /** Niebla por nivel de oscuridad (índice = nivel - 1). */
@@ -62,6 +67,27 @@ export const FOG_IDS = [
 ] as const;
 /** Niebla verdosa de la calma antes de los tornados. */
 export const FOG_TORNADO = "desastres:tornado";
+/** Polvo cerca de un tornado: índice = (nivel de oscuridad - 1) * 3 + (densidad - 1). */
+export const FOG_DUST = [
+  "desastres:polvo_1_1",
+  "desastres:polvo_1_2",
+  "desastres:polvo_1_3",
+  "desastres:polvo_2_1",
+  "desastres:polvo_2_2",
+  "desastres:polvo_2_3",
+  "desastres:polvo_3_1",
+  "desastres:polvo_3_2",
+  "desastres:polvo_3_3",
+  "desastres:polvo_4_1",
+  "desastres:polvo_4_2",
+  "desastres:polvo_4_3",
+  "desastres:polvo_5_1",
+  "desastres:polvo_5_2",
+  "desastres:polvo_5_3",
+  "desastres:polvo_6_1",
+  "desastres:polvo_6_2",
+  "desastres:polvo_6_3",
+] as const;
 /** Id propio con el que se apila nuestra niebla, para quitar solo la nuestra. */
 export const FOG_STACK_ID = "desastres_tormenta";
 
@@ -88,6 +114,7 @@ export const SOUNDS = {
   vientoHuracan: "desastres.viento.huracan",
   tornadoCerca: "desastres.tornado.cerca",
   crujido: "desastres.crujido",
+  transformador: "desastres.transformador",
 } as const;
 
 export const ENTITIES = {

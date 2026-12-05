@@ -256,6 +256,21 @@
           "name": "sounds/desastres/crujido3"
         }
       ]
+    },
+    "desastres.transformador": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/transformador1"
+        },
+        {
+          "name": "sounds/desastres/transformador2"
+        },
+        {
+          "name": "sounds/desastres/transformador3"
+        }
+      ]
     }
   }
 }

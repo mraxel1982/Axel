@@ -58,7 +58,8 @@
         "remolino": "desastres:remolino_suelo",
         "nube_polvo": "desastres:nube_polvo",
         "relampago": "desastres:relampago_nube",
-        "jirones": "desastres:jirones_tornado"
+        "jirones": "desastres:jirones_tornado",
+        "afluencia": "desastres:afluencia"
       },
       "render_controllers": [
         "controller.render.desastres.tornado_embudo",

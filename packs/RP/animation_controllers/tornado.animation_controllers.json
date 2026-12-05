@@ -72,6 +72,10 @@
             {
               "effect": "jirones",
               "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
+            },
+            {
+              "effect": "afluencia",
+              "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
             }
           ],
           "transitions": [
@@ -90,6 +94,18 @@
             {
               "effect": "polvo_inicio",
               "pre_effect_script": "variable.escala = q.property('desastres:escala'); variable.detalle = q.property('desastres:detalle');"
+            }
+          ]
+        }
+      }
+    },
+    "controller.animation.desastres.escombro.estela": {
+      "initial_state": "volando",
+      "states": {
+        "volando": {
+          "particle_effects": [
+            {
+              "effect": "estela"
             }
           ]
         }

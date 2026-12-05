@@ -438,7 +438,8 @@ class StormController {
       try {
         const inOverworld = p.dimension.id === OVERWORLD_ID;
         const underground = inOverworld && shelterOf(p, now).shelter.underground;
-        applyFog(p, desiredFogLevel(p.dimension.id, info, underground), this.calm !== undefined);
+        const near = inOverworld ? tornadoNearLevel(p.id) : 0;
+        applyFog(p, desiredFogLevel(p.dimension.id, info, underground), this.calm !== undefined, near, underground || !inOverworld);
         if (inOverworld && settings.mostrarBarra && now >= this.hudPausedUntil && !isFilming(p.id)) p.onScreenDisplay.setActionBar(hud);
       } catch (e) {
         logError("niebla", e);

@@ -265,8 +265,8 @@ def main() -> int:
         s = Server(bds, log)
         try:
             s.start()
-            s.wait_for(r"\[Desastres\] cargado v3\.0\.2", 30)
-            print("  ok  scripts cargados (v3.0.2)")
+            s.wait_for(r"\[Desastres\] cargado v3\.1\.0", 30)
+            print("  ok  scripts cargados (v3.1.0)")
             # Área siempre cargada que cubre todo el recorrido de los tornados (correa de 64 bloques).
             s.send("tickingarea add -64 -64 -64 63 0 63 prueba")
             time.sleep(5)
@@ -320,6 +320,7 @@ def main() -> int:
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta")
             # Comandos que el script usa con jugadores: que la sintaxis sea válida.
             for cmd in ("fog @a push desastres:tormenta_2 desastres_tormenta", "fog @a push desastres:tornado desastres_tormenta",
+                        "fog @a push desastres:polvo_3_2 desastres_tormenta",
                         "fog @a remove desastres_tormenta", "camerashake add @a 0.60 0.45 positional"):
                 line = s.wait_for(r"No targets matched|Syntax error|Unknown command|\S", 10, s.send(cmd))
                 if "Syntax error" in line or "Unknown command" in line:
@@ -353,6 +354,12 @@ def main() -> int:
             print("  ok  el jugador en survival pierde vida con los tornados")
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta .* tornados [2-9] .* escombros \d+/[1-9]\d*")
             print("  ok  los tornados arrancan bloques y avientan escombros")
+            # Efectos de la v3.1: que corran sin errores de script (los colores y formas se ven en el juego).
+            s.expect("scriptevent desastres:efecto transformador", r"\[Desastres\] destellos en [1-9]\d* tornados")
+            s.expect("scriptevent desastres:efecto pared", r"\[Desastres\] pared de lluvia enfrente")
+            s.expect("scriptevent desastres:efecto arcoiris", r"\[Desastres\] (arcoíris y rayos de sol|arcoíris: solo de día)")
+            time.sleep(2)
+            print("  ok  destellos de transformador, pared de lluvia y arcoíris")
             # Se apaga con los tornados en el suelo: al volver deben borrarse.
         except AssertionError as e:
             failures.append(f"sesión 2: {e}")

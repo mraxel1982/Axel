@@ -1,4 +1,4 @@
-import { MolangVariableMap, type Player, type Vector3 } from "@minecraft/server";
+import { MolangVariableMap, world, type Player, type Vector3 } from "@minecraft/server";
 import {
   alongWind,
   cloudBaseY,
@@ -22,6 +22,7 @@ import {
 import type { PhaseInfo } from "../core/phases.ts";
 import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
+import { afterStormLight, rainbowPlacement, rainWallPoints, sunAt, sunRayPoint, type SunView } from "../core/visuals.ts";
 import type { Wind } from "./ambience.ts";
 import { PARTICLES } from "./constants.ts";
 import { shelterOf } from "./players.ts";
@@ -40,7 +41,21 @@ interface SkyState {
   scudAcc: number;
   boostUntil: number;
   nextCurtain: number;
+  /** Siguiente tanda de la pared de lluvia, siguiente arcoíris y haces de sol acumulados. */
+  nextWall: number;
+  nextRainbow: number;
+  rayAcc: number;
 }
+
+/** Cada cuánto se agregan cortinas a la pared de lluvia (ticks). */
+const RAIN_WALL_EVERY = 40;
+/** Un arcoíris dura 30 s y sale otro cada 21 s: se enciman al desvanecerse y nunca parpadea. */
+const RAINBOW_EVERY = 420;
+const RAINBOW_LIFE = 30;
+/** Medio alto del arcoíris (bloques; el ancho es el doble). */
+const RAINBOW_HALF_HEIGHT = 36;
+/** Haces de sol por segundo con el cielo ya despejándose (calidad Normal). */
+const SUN_RAYS_PER_SECOND = 0.7;
 
 /** El techo es más oscuro que las nubes de abajo; los jirones, todavía más. */
 const DECK_SHADE = 0.7;
@@ -59,7 +74,7 @@ function skyColor(gray: number, tint: number): { r: number; g: number; b: number
 }
 
 function newSky(now: number): SkyState {
-  return { acc: 0, deckAcc: 0, scudAcc: 0, boostUntil: now + JOIN_BOOST_TICKS, nextCurtain: now + 20 };
+  return { acc: 0, deckAcc: 0, scudAcc: 0, boostUntil: now + JOIN_BOOST_TICKS, nextCurtain: now + 20, nextWall: now + 10, nextRainbow: now, rayAcc: 0 };
 }
 
 const skies = new Map<string, SkyState>();
@@ -139,6 +154,12 @@ export function skyTick(player: Player, now: number, info: PhaseInfo, wind: Wind
     s.nextCurtain = now + CURTAIN_INTERVAL_TICKS;
     spawnCurtains(player, now, info, wind, q);
   }
+  if (now >= s.nextWall) {
+    s.nextWall = now + RAIN_WALL_EVERY;
+    spawnRainWall(player, now, info, wind, q);
+  }
+  const light = afterStormLight(info);
+  if (light > 0) afterStormSky(player, now, s, light, q);
 }
 
 function spawnCluster(player: Player, now: number, info: PhaseInfo, wind: Wind): void {
@@ -268,6 +289,105 @@ function spawnCurtains(player: Player, now: number, info: PhaseInfo, wind: Wind,
       }),
     );
   }
+}
+
+/** La pared de lluvia: cortinas oscuras bajo el frente que llega (o bajo la tormenta que se va). */
+function spawnRainWall(player: Player, now: number, info: PhaseInfo, wind: Wind, q: number): void {
+  const points = rainWallPoints(info, wind.angle, q, mathRng);
+  if (points.length === 0) return;
+  const p = player.location;
+  const ground = groundOf(player, now);
+  const base = cloudBaseY(ground, player.dimension.heightRange.max);
+  const half = (base - ground) / 2;
+  for (const off of points) {
+    const split = splitForEmitter(off.x, off.z);
+    trySpawn(
+      player,
+      PARTICLES.cortina,
+      { x: p.x + split.ex, y: ground + half, z: p.z + split.ez },
+      vars({
+        ox: split.ox,
+        oy: 0,
+        oz: split.oz,
+        spread: 10,
+        count: int(mathRng, 2, 3),
+        size: half,
+        shade: cloudShade(Math.max(info.darkness, 0.75)),
+        alpha: range(mathRng, 0.45, 0.6),
+        life: range(mathRng, 7, 10),
+        wx: Math.cos(wind.angle),
+        wz: Math.sin(wind.angle),
+        ws: cloudDriftSpeed(wind.speed) * 0.8,
+      }),
+    );
+  }
+}
+
+/** Ya que se va la tormenta (de día): el arcoíris del lado contrario al sol y haces de sol entre las nubes. */
+function afterStormSky(player: Player, now: number, s: SkyState, light: number, q: number): void {
+  const sun = sunAt(world.getTimeOfDay());
+  if (!sun) return;
+  if (now >= s.nextRainbow) {
+    s.nextRainbow = now + RAINBOW_EVERY;
+    spawnRainbow(player, sun, light);
+  }
+  s.rayAcc += (SUN_RAYS_PER_SECOND * light * q) / 20;
+  if (s.rayAcc < 1) return;
+  s.rayAcc = Math.min(s.rayAcc - 1, 1);
+  spawnSunRay(player, now, sun, light);
+}
+
+function spawnRainbow(player: Player, sun: SunView, light: number): void {
+  const eye = player.getHeadLocation();
+  const place = rainbowPlacement(sun);
+  const split = splitForEmitter(place.dx, place.dz);
+  trySpawn(
+    player,
+    PARTICLES.arcoiris,
+    { x: eye.x + split.ex, y: eye.y + place.dy + RAINBOW_HALF_HEIGHT, z: eye.z + split.ez },
+    vars({ ox: split.ox, oy: 0, oz: split.oz, size: RAINBOW_HALF_HEIGHT, alpha: 0.3 + 0.2 * light, life: RAINBOW_LIFE }),
+  );
+}
+
+function spawnSunRay(player: Player, now: number, sun: SunView, light: number): void {
+  const p = player.location;
+  const off = sunRayPoint(sun, mathRng);
+  const ground = groundOf(player, now);
+  const half = (cloudBaseY(ground, player.dimension.heightRange.max) - ground) / 2;
+  const split = splitForEmitter(off.x, off.z);
+  trySpawn(
+    player,
+    PARTICLES.rayoSol,
+    { x: p.x + split.ex, y: ground + half, z: p.z + split.ez },
+    vars({
+      ox: split.ox,
+      oy: 0,
+      oz: split.oz,
+      size: half,
+      width: range(mathRng, 2.5, 5),
+      alpha: 0.14 + 0.12 * light,
+      life: range(mathRng, 6, 10),
+      tilt: range(mathRng, -8, 8),
+    }),
+  );
+}
+
+/** Comando de prueba: el arcoíris y unos haces de sol ya. false si es de noche. */
+export function previewAfterStorm(player: Player, now: number): boolean {
+  const sun = sunAt(world.getTimeOfDay());
+  if (!sun) return false;
+  spawnRainbow(player, sun, 1);
+  for (let i = 0; i < 6; i++) spawnSunRay(player, now, sun, 1);
+  return true;
+}
+
+/** Comando de prueba: la pared de lluvia enfrente del jugador, como si llegara la tormenta. */
+export function previewRainWall(player: Player, now: number): void {
+  const view = player.getViewDirection();
+  // El viento sopla desde donde mira el jugador hacia él: la pared queda enfrente.
+  const wind = { angle: Math.atan2(-view.z, -view.x), speed: 0.6 };
+  const front: PhaseInfo = { phase: "nubes", phaseProgress: 0.3, totalProgress: 0.1, strength: 0, darkness: 0.4, cover: 0.25, rain: 0, wind: 0.5 };
+  for (let i = 0; i < 3; i++) spawnRainWall(player, now, front, wind, 1);
 }
 
 /** Brillo de relámpago dentro de las nubes en `center` (solo lo ve `player`). */

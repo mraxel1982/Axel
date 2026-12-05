@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Genera las nieblas de la tormenta: 6 niveles según la oscuridad y una verdosa para el aviso de tornado.
+"""Genera las nieblas de la tormenta: 6 niveles según la oscuridad, una verdosa para el aviso de tornado
+y la de polvo cerca de un tornado (3 densidades para cada nivel de oscuridad: polvo_<nivel>_<densidad>).
 
 Las distancias son fracciones de la distancia de renderizado. "weather" es la niebla que se usa
 mientras llueve (más cerrada).
@@ -26,6 +27,40 @@ FOGS: dict[str, tuple[tuple[float, float, str], tuple[float, float, str]]] = {
 }
 
 
+# Polvo café, del brillo de la niebla de nivel 1; en niveles más oscuros se oscurece igual que ella.
+DUST = (0.5, 0.42, 0.33)
+# Por densidad: cuánto se acerca el inicio y el fin de la niebla, y cuánto café se mezcla.
+DUST_LEVELS = {1: (0.5, 0.8, 0.35), 2: (0.25, 0.6, 0.55), 3: (0.0, 0.42, 0.72)}
+
+
+def to_rgb(h: str) -> tuple[float, float, float]:
+    h = h.lstrip("#")
+    return tuple(int(h[i : i + 2], 16) / 255 for i in (0, 2, 4))  # type: ignore[return-value]
+
+
+def to_hex(c: tuple[float, float, float]) -> str:
+    return "#" + "".join(f"{round(max(0.0, min(1.0, v)) * 255):02x}" for v in c)
+
+
+def dusty(part: tuple[float, float, str], density: int) -> tuple[float, float, str]:
+    start, end, color = part
+    k_start, k_end, mix = DUST_LEVELS[density]
+    rgb = to_rgb(color)
+    ref = sum(to_rgb(FOGS["tormenta_1"][0][2])) / 3
+    shade = (sum(rgb) / 3) / ref
+    dust = tuple(v * shade for v in DUST)
+    return (round(start * k_start, 3), round(end * k_end, 3), to_hex(tuple(a * (1 - mix) + b * mix for a, b in zip(rgb, dust))))
+
+
+def all_fogs() -> dict[str, tuple[tuple[float, float, str], tuple[float, float, str]]]:
+    fogs = dict(FOGS)
+    for level in range(1, 7):
+        air, weather = FOGS[f"tormenta_{level}"]
+        for density in DUST_LEVELS:
+            fogs[f"polvo_{level}_{density}"] = (dusty(air, density), dusty(weather, density))
+    return fogs
+
+
 def fog(ident: str, air: tuple[float, float, str], weather: tuple[float, float, str]) -> dict:
     def part(start: float, end: float, color: str) -> dict:
         return {"fog_start": start, "fog_end": end, "fog_color": color, "render_distance_type": "render"}
@@ -41,12 +76,13 @@ def fog(ident: str, air: tuple[float, float, str], weather: tuple[float, float, 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    fogs = all_fogs()
     for old in OUT.glob("*.json"):
-        if old.stem not in FOGS:
+        if old.stem not in fogs:
             old.unlink()
-    for ident, (air, weather) in FOGS.items():
+    for ident, (air, weather) in fogs.items():
         (OUT / f"{ident}.json").write_text(json.dumps(fog(ident, air, weather), indent=2, ensure_ascii=False) + "\n")
-    print(f"{len(FOGS)} nieblas")
+    print(f"{len(fogs)} nieblas")
 
 
 if __name__ == "__main__":

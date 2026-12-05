@@ -55,6 +55,16 @@ import {
   type VecXZ,
   type WaveDrop,
 } from "../core/tornado.ts";
+import {
+  POWER_FLASH_VIEW,
+  hurryPowerFlash,
+  isBuildingBlock,
+  nextPowerFlash,
+  powerFlashBurst,
+  powerFlashColor,
+  powerFlashPoint,
+  powerFlashVolume,
+} from "../core/visuals.ts";
 import { isFilming, playShot, viewerOf } from "./cinema.ts";
 import { ENTITIES, ENTITY_PROPS, IGNORED_ENTITIES, OVERWORLD_ID, PARTICLES, SOUNDS } from "./constants.ts";
 import { launchDebris, shatterAt } from "./debris.ts";
@@ -107,6 +117,10 @@ interface Tornado {
   readonly chase: number;
   /** Jugadores que ya aventó en esta pasada (se olvida cuando salen de su alcance). */
   readonly flung: Set<string>;
+  /** Tick de la siguiente ráfaga de destellos de transformador... */
+  nextFlash: number;
+  /** ...y los ticks de los destellos que faltan de la ráfaga en curso. */
+  flashAt: number[];
 }
 
 const tornadoes = new Map<string, Tornado>();
@@ -213,6 +227,8 @@ export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: Sp
     nextRoar: new Map(),
     lastRipSound: 0,
     nextStrike: system.currentTick + nearbyStrikeTicks(mathRng),
+    nextFlash: nextPowerFlash(system.currentTick + DESCEND_TICKS, mathRng),
+    flashAt: [],
     chase: opts.chase ?? 0,
     flung: new Set(),
   };
@@ -423,6 +439,14 @@ function tickOne(t: Tornado, now: number, settings: Settings, players: readonly 
       t.nextStrike = now + nearbyStrikeTicks(mathRng);
       nearbyStrike(t, base, settings);
     }
+    if (now >= t.nextFlash) {
+      t.nextFlash = nextPowerFlash(now, mathRng);
+      t.flashAt = powerFlashBurst(mathRng).map((dt) => now + dt);
+    }
+    while (t.flashAt.length > 0 && t.flashAt[0]! <= now) {
+      t.flashAt.shift();
+      powerFlash(t, base, settings, players);
+    }
   }
   if (stage !== "subiendo") roar(t, base, now, players);
 }
@@ -519,6 +543,48 @@ function touchdown(t: Tornado, base: Vector3, now: number, settings: Settings, p
     if (strength > 0) shake(p, strength, TOUCHDOWN_SHAKE_SECONDS);
   }
   destroy(t, base, now, settings, players, samplesPerTick(settings.calidad) * TOUCHDOWN_BURST, TOUCHDOWN_BURST);
+}
+
+/**
+ * Un "transformador" que revienta junto a la base: resplandor azul-verde que parpadea, la luz en el
+ * suelo, chispas (de cerca) y el chasquido eléctrico. Se ve y se oye hasta 160 bloques.
+ */
+function powerFlash(t: Tornado, base: Vector3, settings: Settings, players: readonly Player[]): void {
+  powerFlashAround(base, t.scale, settings, players);
+}
+
+function powerFlashAround(base: Vector3, scale: number, settings: Settings, players: readonly Player[]): void {
+  const at = powerFlashPoint(base, scale, mathRng);
+  const { r, g, b } = powerFlashColor(mathRng);
+  const floor = { x: at.x, y: base.y + 0.15, z: at.z };
+  const sparks = Math.round(18 * QUALITY_MULTIPLIER[settings.calidad]);
+  for (const p of players) {
+    const d = distance(p.location, at);
+    if (d > POWER_FLASH_VIEW) continue;
+    spawnFor(p, PARTICLES.transformador, at, { size: 6 + 5 * scale, r, g, b });
+    spawnFor(p, PARTICLES.transformadorSuelo, floor, { size: 9 + 7 * scale, r, g, b });
+    if (d <= MAX_EMITTER_DISTANCE + 20) spawnFor(p, PARTICLES.transformadorChispas, at, { count: sparks, r, g, b });
+    p.playSound(SOUNDS.transformador, { location: soundAnchor(p, at), volume: powerFlashVolume(d), pitch: range(mathRng, 0.85, 1.15) });
+  }
+}
+
+/**
+ * Comando de prueba: una ráfaga de destellos ya en cada tornado en el suelo; si no hay ninguno, una
+ * ráfaga en `fallback`. Devuelve en cuántos tornados.
+ */
+export function forcePowerFlashes(fallback: Vector3 | undefined): number {
+  let n = 0;
+  for (const t of tornadoes.values()) {
+    if (t.stage !== "activo") continue;
+    t.nextFlash = system.currentTick;
+    n++;
+  }
+  if (n === 0 && fallback) {
+    for (const dt of powerFlashBurst(mathRng)) {
+      system.runTimeout(guard("tornado:destello", () => powerFlashAround(fallback, 1, getSettings(), overworld().getPlayers())), Math.max(1, dt));
+    }
+  }
+  return n;
 }
 
 function roar(t: Tornado, base: Vector3, now: number, players: readonly Player[]): void {
@@ -622,6 +688,7 @@ function destroy(
       if (above && classifyBlock(above.typeId) === "planta") above.setType("minecraft:air");
       block.setType("minecraft:air");
       ripped = true;
+      if (isBuildingBlock(cat)) t.nextFlash = hurryPowerFlash(t.nextFlash, now, mathRng);
       const rel = { x: center.x - base.x, y: center.y - base.y, z: center.z - base.z };
       if (debrisLeft > 0 && launchDebris(t.dim, center, { typeId, cat, permutation }, launchVelocity(rel, t.scale, mathRng), settings.calidad)) {
         debrisLeft--;

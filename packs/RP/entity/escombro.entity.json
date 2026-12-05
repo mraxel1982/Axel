@@ -26,11 +26,16 @@
       "scripts": {
         "scale": "q.property('desastres:tam')",
         "animate": [
-          "girar"
+          "girar",
+          "estela"
         ]
       },
       "animations": {
-        "girar": "animation.desastres.escombro.girar"
+        "girar": "animation.desastres.escombro.girar",
+        "estela": "controller.animation.desastres.escombro.estela"
+      },
+      "particle_effects": {
+        "estela": "desastres:estela"
       },
       "render_controllers": [
         "controller.render.desastres.escombro"

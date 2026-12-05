@@ -6,14 +6,14 @@ parpadean, rayos araña bajo las nubes, truenos con retraso según la distancia,
 bajan de las nubes uno tras otro, temblores, escombros volando, **tomas de cine** en creativo y un
 bloque 3D para controlarla: el **Núcleo de Tormenta**.
 
-Versión 3.0.2. Es el primer desastre de la serie; los demás vendrán después.
+Versión 3.1.0. Es el primer desastre de la serie; los demás vendrán después.
 
 **Aviso:** en survival es **mortal**. Los tornados persiguen, levantan y avientan; el granizo y los rayos
 lastiman de verdad. Bajo tierra es el único lugar seguro.
 
 ## Instalar
 
-1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.0.2.mcaddon` (en celular: "Abrir con Minecraft").
+1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.1.0.mcaddon` (en celular: "Abrir con Minecraft").
    Se importan dos paquetes: **Comportamiento** y **Recursos**.
 2. En tu mundo: *Editar mundo → Paquetes de comportamiento* → activa
    **Desastres Naturales - Tormenta Eléctrica (Comportamiento)**. El de recursos se activa solo.
@@ -46,7 +46,8 @@ al azar (la Débil es la más común). Siempre empiezan con las nubes, así que 
 ### Cómo es una tormenta
 
 1. **Se nubla (~1 min y medio):** llegan nubes grises poco a poco desde el lado del viento y un techo de
-   nubes oscuras tapa el cielo. Al final se ven los primeros relámpagos y rayos araña.
+   nubes oscuras tapa el cielo. A lo lejos, bajo el frente de nubes, se ve venir una **pared de lluvia**
+   oscura antes de que empiece a llover. Al final se ven los primeros relámpagos y rayos araña.
 2. **Llovizna (~1 min):** empieza a chispear y el viento sube: hojas y pasto volando por todos lados.
 3. **Tormenta (2, 3 o 4 min según la fuerza):** aguacero con nubes negras, neblina, truenos y rayos
    alrededor de cada jugador, y además:
@@ -58,7 +59,9 @@ al azar (la Débil es la más común). Siempre empiezan con las nubes, así que 
    - **Granizo** en la Fuerte; **granizo grande** en la Extrema, que rebota fuerte, se queda un rato en
      el suelo y puede romper vidrios (con *Daño al terreno*).
    - **Brotes de tornados** en la Fuerte y la Extrema (abajo).
-4. **Se aleja (~1 min):** la lluvia baja, los rayos se van y el cielo se despeja.
+4. **Se aleja (~1 min):** la lluvia baja, los rayos se van y el cielo se despeja. La pared de lluvia se
+   aleja del otro lado y, si es de día, sale un **arcoíris** (del lado contrario al sol, con un segundo
+   arco tenue) y **haces de sol** que bajan entre las nubes.
 
 Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay granizo o tornados
 (se puede quitar en los ajustes).
@@ -83,6 +86,11 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
   camino lejos de los demás y, si dos se acercan, se esquivan.
 - Los de Máxima tienen embudo de 16 tramos, banda de polvo en la base, escombros de 8 tipos, nube con
   relámpagos adentro y, a veces, mini vórtices.
+- **Destellos de transformador:** cada 5 a 12 segundos revientan destellos azul-verde en la base, con
+  chispas y un chasquido eléctrico que se oye lejos. Si el tornado arranca una casa, revientan antes.
+- **Polvo que corre por el suelo** hacia la base desde unos 30 bloques, girando cada vez más rápido.
+- **Neblina de polvo:** entre más cerca estás de un tornado, más café y cerrada se pone la neblina.
+- Los escombros que salen volando dejan una **estela de polvo**.
 - **Al terminar** el embudo adelgaza hasta ser una cuerda, se retuerce y se recoge hacia la nube.
 - **Nunca tocan** cofres, barriles, hornos y demás bloques que guardan cosas, ni puertas, camas,
   obsidiana, bedrock, portales o bloques de comando. Con *Lo que destruyen los tornados* puedes
@@ -154,6 +162,9 @@ Necesitan trucos activados (o permisos de operador):
 /scriptevent desastres:rayo                 (frente a ti; o con coordenadas: x y z)
 /scriptevent desastres:centella             (frente a ti; o con coordenadas: x y z)
 /scriptevent desastres:natural ahora        (la tormenta natural llega en menos de 10 s)
+/scriptevent desastres:efecto transformador (destellos en los tornados, o frente a ti si no hay)
+/scriptevent desastres:efecto arcoiris      (el arcoíris y los haces de sol ya; solo de día)
+/scriptevent desastres:efecto pared         (la pared de lluvia enfrente de ti)
 ```
 
 ## Problemas comunes

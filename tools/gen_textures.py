@@ -225,7 +225,50 @@ def particle_textures() -> dict[str, Image.Image]:
         piece[..., 3] = np.where(m & (rng.random((8, 8)) > 0.15), 255, 0)
         deb[:, i * 8 : (i + 1) * 8] = piece
     tex["debris"] = rgba(deb)
+    tex["arcoiris"] = rainbow()
+    tex["rayo_sol"] = sun_ray()
     return tex
+
+
+def rainbow() -> Image.Image:
+    """Arcoíris (256x128): el centro del arco queda abajo a la mitad. Rojo afuera, violeta adentro, un
+    segundo arco tenue con los colores al revés y el cielo un poco más claro adentro del arco."""
+    w, h = 256, 128
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    d = np.hypot(xx - (w - 1) / 2, (h - 1) - yy) / (h - 1)  # 0 en el centro, 1 a la altura de la imagen
+    spectrum = np.array(
+        [[255, 40, 30], [255, 140, 10], [255, 228, 40], [70, 220, 70], [40, 130, 255], [80, 60, 210], [150, 60, 220]],
+        dtype=np.float64,
+    )
+
+    def bow(radius: float, width: float, reverse: bool) -> tuple[np.ndarray, np.ndarray]:
+        u = (radius - d) / width  # 0 = borde de afuera, 1 = borde de adentro
+        k = (1 - u if reverse else u) * (len(spectrum) - 1)
+        i0 = np.clip(np.floor(k).astype(int), 0, len(spectrum) - 1)
+        i1 = np.clip(i0 + 1, 0, len(spectrum) - 1)
+        f = np.clip(k - np.floor(k), 0, 1)[..., None]
+        color = spectrum[i0] * (1 - f) + spectrum[i1] * f
+        alpha = np.clip(np.sin(np.pi * np.clip(u, 0, 1)), 0, 1) ** 0.7 * ((u > 0) & (u < 1))
+        return color, alpha
+
+    c1, a1 = bow(0.74, 0.085, False)
+    c2, a2 = bow(0.93, 0.11, True)
+    a2 *= 0.32
+    inside = np.clip((0.66 - d) / 0.66, 0, 1) ** 0.5 * 0.07 * (d < 0.66)
+    alpha = np.clip(a1 + a2 + inside, 0, 1)
+    color = (c1 * a1[..., None] + c2 * a2[..., None] + 255 * inside[..., None]) / np.maximum(alpha, 1e-6)[..., None]
+    # Los extremos se desvanecen al llegar al horizonte.
+    alpha *= np.clip(((h - 1) - yy) / (0.22 * h), 0, 1) ** 1.5
+    return rgba(np.dstack([color, alpha * 255]))
+
+
+def sun_ray() -> Image.Image:
+    """Haz de sol (32x256): angosto y brillante arriba, se abre y se desvanece hacia abajo, bordes suaves."""
+    xs = np.linspace(-1, 1, 32)[None, :]
+    v = np.linspace(0, 1, 256)[:, None]
+    across = np.exp(-(xs**2) / (0.05 + 0.3 * v))
+    down = np.clip(v / 0.06, 0, 1) * (1 - v) ** 0.9
+    return white_alpha(across * down)
 
 
 # ----------------------------------------------------------------------------- iconos

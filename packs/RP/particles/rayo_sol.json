@@ -1,0 +1,60 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "desastres:rayo_sol",
+      "basic_render_parameters": {
+        "material": "particles_add",
+        "texture": "textures/particle/desastres/rayo_sol"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": "1"
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.05
+      },
+      "minecraft:emitter_shape_point": {
+        "offset": [
+          "variable.ox",
+          "variable.oy",
+          "variable.oz"
+        ]
+      },
+      "minecraft:particle_initial_spin": {
+        "rotation": "variable.tilt"
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.max(variable.life, 3)"
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "math.max(variable.width, 1)",
+          "math.max(variable.size, 8)"
+        ],
+        "facing_camera_mode": "lookat_y",
+        "uv": {
+          "texture_width": 32,
+          "texture_height": 256,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            32,
+            256
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": [
+          "1.0",
+          "0.93",
+          "0.72",
+          "variable.alpha * math.clamp((variable.particle_age / variable.particle_lifetime) / 0.35, 0, 1) * math.clamp((1 - (variable.particle_age / variable.particle_lifetime)) / 0.35, 0, 1)"
+        ]
+      }
+    }
+  }
+}
