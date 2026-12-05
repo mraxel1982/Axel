@@ -6,7 +6,7 @@ import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
 import { STRIKE_DAMAGE, STRIKE_RADIUS } from "../core/targeting.ts";
 import { drawFlickeringBolt, drawLeader } from "./boltRender.ts";
 import { IGNORED_ENTITIES, OUR_FAMILY, PARTICLES, SOUNDS } from "./constants.ts";
-import { restrikeFlashAll, strikeFeedbackAll } from "./feedback.ts";
+import { strikeFeedbackAll } from "./feedback.ts";
 import { guard, logError } from "./log.ts";
 import { topBlockY } from "./players.ts";
 
@@ -150,12 +150,11 @@ function groundMarks(dim: Dimension, ground: Vector3, big: boolean, quality: Qua
 function returnStroke(dim: Dimension, ground: Vector3, start: Vector3, segments: readonly BoltSegment[], opts: StrikeOptions): void {
   const big = opts.big ?? false;
   if (!impactFlash(dim, ground, big)) return;
-  // Cada re-descarga trae su destello: en el suelo, en la nube y en la pantalla de quien está cerca.
+  // Cada re-descarga trae su destello en el suelo y en la nube (la pantalla no: se quedaría blanca).
   const restrike = (): void => {
     step("re-descarga", () => {
       impactFlash(dim, ground, big);
       dim.spawnParticle(PARTICLES.nubeBrillo, start, vars({ ox: 0, oy: 0, oz: 0, size: big ? 24 : 14 }));
-      restrikeFlashAll(dim, ground, big);
     });
   };
   step("dibujo", () => drawFlickeringBolt(dim, segments, big ? "gigante" : "suelo", opts.quality, restrike));

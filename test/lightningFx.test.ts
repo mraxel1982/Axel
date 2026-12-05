@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateBolt } from "../src/core/bolt.ts";
 import { PROFILES } from "../src/core/intensity.ts";
-import { restrikeDelays, revealTicks, skyFlash, spiderDelay, spiderEndpoints } from "../src/core/lightningFx.ts";
+import { SCREEN_FLASH_COOLDOWN, restrikeDelays, revealTicks, screenFlashDue, skyFlash, spiderDelay, spiderEndpoints } from "../src/core/lightningFx.ts";
 import type { PhaseInfo } from "../src/core/phases.ts";
 import { createRng } from "../src/core/random.ts";
 
@@ -48,15 +48,22 @@ test("spider endpoints are level, centered and as long as asked", () => {
   assert.ok(Math.abs((a.x + b.x) / 2 - c.x) < 1e-9 && Math.abs((a.z + b.z) / 2 - c.z) < 1e-9);
 });
 
-test("sky flash is white close, blue-gray far, none past 150", () => {
-  const close = skyFlash(10)!;
+test("the screen flashes white only for a strike within 10 blocks, and briefly", () => {
+  // La pantalla entera se pinta de un color sólido: un rayo lejano no debe taparla.
+  const close = skyFlash(4)!;
   assert.deepEqual([close.r, close.g, close.b], [1, 1, 1]);
-  assert.ok(close.hold > 0);
-  const far = skyFlash(100)!;
-  assert.ok(far.r < 1 && far.b > far.r, JSON.stringify(far));
-  assert.ok(skyFlash(60)!.r > skyFlash(140)!.r);
-  assert.ok(skyFlash(150) !== undefined);
-  assert.equal(skyFlash(151), undefined);
+  assert.ok(close.hold > 0 && close.hold <= 0.08, `hold ${close.hold}`);
+  assert.ok(skyFlash(10) !== undefined);
+  assert.equal(skyFlash(10.5), undefined);
+  assert.equal(skyFlash(32), undefined);
+  assert.equal(skyFlash(100), undefined);
+});
+
+test("the screen flashes at most once every 5 s", () => {
+  assert.equal(SCREEN_FLASH_COOLDOWN, 100);
+  assert.equal(screenFlashDue(undefined, 50), true, "first flash");
+  assert.equal(screenFlashDue(1000, 1099), false);
+  assert.equal(screenFlashDue(1000, 1100), true);
 });
 
 function info(phase: PhaseInfo["phase"], phaseProgress: number, strength: number): PhaseInfo {

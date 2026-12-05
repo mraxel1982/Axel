@@ -1,5 +1,5 @@
 import { system, type Dimension, type Player, type Vector3 } from "@minecraft/server";
-import { skyFlash } from "../core/lightningFx.ts";
+import { screenFlashDue, skyFlash } from "../core/lightningFx.ts";
 import { mathRng, range } from "../core/random.ts";
 import { strikeFeedback, thunderDelayTicks, thunderVolume } from "../core/targeting.ts";
 import { SOUNDS } from "./constants.ts";
@@ -11,8 +11,8 @@ const MAX_HEAR_DISTANCE = 220;
 /** El sonido se coloca cerca del jugador, en la dirección del rayo (así se oye de qué lado viene). */
 const SOUND_ANCHOR_DISTANCE = 10;
 
-/** Hasta aquí las re-descargas también vuelven a iluminar la pantalla. */
-const RESTRIKE_FLASH_DISTANCE = 32;
+/** Jugador → tick de su último destello de pantalla. */
+const lastFlash = new Map<string, number>();
 /** Retraso (ticks) y giro (grados) de las dos colas del trueno que rueda por el cielo. */
 const ROLL_TAILS: readonly { readonly delay: number; readonly sign: number; readonly volume: number }[] = [
   { delay: 12, sign: 1, volume: 0.55 },
@@ -20,16 +20,19 @@ const ROLL_TAILS: readonly { readonly delay: number; readonly sign: number; read
 ];
 
 /**
- * Destello en el cielo de un rayo a `d` bloques: blanco cerca, gris azulado tenue lejos, nada a
- * más de 150. `boost` alarga el destello (rayo gigante).
+ * Destello blanco en la pantalla por un rayo a `d` bloques: solo muy cerca y uno cada 5 s como mucho
+ * (la pantalla entera se pinta de blanco). `boost` lo alarga un poco (rayo gigante).
  */
 export function skyFlashFor(player: Player, d: number, boost = 1): void {
   const f = skyFlash(d);
   if (!f) return;
+  const now = system.currentTick;
+  if (!screenFlashDue(lastFlash.get(player.id), now)) return;
+  lastFlash.set(player.id, now);
   try {
     player.camera.fade({
       fadeColor: { red: f.r, green: f.g, blue: f.b },
-      fadeTime: { fadeInTime: 0.02, holdTime: f.hold * boost, fadeOutTime: (f.hold > 0 ? 0.45 : 0.22) * boost },
+      fadeTime: { fadeInTime: 0.02, holdTime: f.hold * boost, fadeOutTime: 0.25 * boost },
     });
   } catch {
     // Sin destello si la cámara no está disponible.
@@ -111,12 +114,3 @@ export function strikeFeedbackAll(dim: Dimension, impact: Vector3, big: boolean)
   }
 }
 
-/** Cada re-descarga vuelve a iluminar la pantalla de quien está cerca (a cielo abierto o bajo techo). */
-export function restrikeFlashAll(dim: Dimension, impact: Vector3, big: boolean): void {
-  const now = system.currentTick;
-  for (const player of dim.getPlayers()) {
-    const d = distance(player.location, impact) * (big ? 0.5 : 1);
-    if (d > RESTRIKE_FLASH_DISTANCE || shelterOf(player, now).shelter.underground) continue;
-    skyFlashFor(player, d, 0.7);
-  }
-}

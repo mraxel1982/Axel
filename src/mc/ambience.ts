@@ -11,9 +11,9 @@ import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
 import { loopPeriodTicks, loopVolumes, type LoopSound } from "../core/soundscape.ts";
 import { drawBolt } from "./boltRender.ts";
 import { PARTICLES, SOUNDS } from "./constants.ts";
-import { playThunder, skyFlashFor } from "./feedback.ts";
+import { playThunder } from "./feedback.ts";
 import { guard } from "./log.ts";
-import { distance, shelterOf, topBlockY } from "./players.ts";
+import { shelterOf, topBlockY } from "./players.ts";
 import { cloudGlow } from "./sky.ts";
 
 /** Viento: cambia de dirección poco a poco durante la tormenta. */
@@ -378,7 +378,6 @@ export function spiderBolt(player: Player, now: number, quality: Quality): void 
     system.runTimeout(
       guard("rayo:araña", () => {
         if (!player.isValid) return;
-        skyFlashFor(player, distance(player.location, center));
         drawBolt(player, main, "nube", quality, 0.8, { near: player.location, life: 0.22 });
       }),
       duration + 2,

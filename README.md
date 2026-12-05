@@ -6,14 +6,14 @@ parpadean, rayos araña bajo las nubes, truenos con retraso según la distancia,
 bajan de las nubes uno tras otro, temblores, escombros volando, **tomas de cine** en creativo y un
 bloque 3D para controlarla: el **Núcleo de Tormenta**.
 
-Versión 3.0.0. Es el primer desastre de la serie; los demás vendrán después.
+Versión 3.0.1. Es el primer desastre de la serie; los demás vendrán después.
 
 **Aviso:** en survival es **mortal**. Los tornados persiguen, levantan y avientan; el granizo y los rayos
 lastiman de verdad. Bajo tierra es el único lugar seguro.
 
 ## Instalar
 
-1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.0.0.mcaddon` (en celular: "Abrir con Minecraft").
+1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.0.1.mcaddon` (en celular: "Abrir con Minecraft").
    Se importan dos paquetes: **Comportamiento** y **Recursos**.
 2. En tu mundo: *Editar mundo → Paquetes de comportamiento* → activa
    **Desastres Naturales - Tormenta Eléctrica (Comportamiento)**. El de recursos se activa solo.

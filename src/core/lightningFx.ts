@@ -53,17 +53,23 @@ export interface SkyFlash {
   readonly hold: number;
 }
 
-/** Hasta aquí el destello es blanco. */
-const WHITE_FLASH_DISTANCE = 32;
-/** Más allá ya no ilumina el cielo del jugador. */
-export const SKY_FLASH_DISTANCE = 150;
+/**
+ * El destello pinta TODA la pantalla de un color sólido (no hay transparencia), así que solo un rayo
+ * a 10 bloques o menos la pone blanca un instante; los demás solo encienden la nube y el suelo.
+ */
+const SCREEN_FLASH_DISTANCE = 10;
+/** Un destello de pantalla cada 5 s como mucho (en la Extrema caen rayos casi seguido). */
+export const SCREEN_FLASH_COOLDOWN = 100;
 
 export function skyFlash(distance: number): SkyFlash | undefined {
   const d = Math.max(0, distance);
-  if (d > SKY_FLASH_DISTANCE) return undefined;
-  if (d <= WHITE_FLASH_DISTANCE) return { r: 1, g: 1, b: 1, hold: 0.04 + 0.08 * (1 - d / WHITE_FLASH_DISTANCE) };
-  const k = 1 - (d - WHITE_FLASH_DISTANCE) / (SKY_FLASH_DISTANCE - WHITE_FLASH_DISTANCE);
-  return { r: 0.3 + 0.32 * k, g: 0.33 + 0.33 * k, b: 0.44 + 0.34 * k, hold: 0 };
+  if (d > SCREEN_FLASH_DISTANCE) return undefined;
+  return { r: 1, g: 1, b: 1, hold: 0.03 + 0.05 * (1 - d / SCREEN_FLASH_DISTANCE) };
+}
+
+/** ¿Ya pasó bastante desde el último destello de pantalla de este jugador? */
+export function screenFlashDue(last: number | undefined, now: number): boolean {
+  return last === undefined || now - last >= SCREEN_FLASH_COOLDOWN;
 }
 
 /** Extremos de un rayo araña: horizontal, centrado en `center`, del largo pedido. */
