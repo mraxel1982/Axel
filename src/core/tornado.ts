@@ -568,6 +568,11 @@ const RESISTANCE: Readonly<Record<BlockCategory, number>> = {
 
 const NATURAL: ReadonlySet<BlockCategory> = new Set(["hojas", "planta", "tronco", "tierra", "arena", "nieve"]);
 
+/** Árboles, pasto, tierra, arena y nieve: lo que se rompe con «Solo naturaleza». */
+export function isNatural(cat: BlockCategory): boolean {
+  return NATURAL.has(cat);
+}
+
 /**
  * Probabilidad de arrancar un bloque de la categoría dada cuando el muestreo lo toca.
  * `radial` = distancia al eje / radio del núcleo (0 en el centro, 1 en el borde).
