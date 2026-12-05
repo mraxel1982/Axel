@@ -1,8 +1,9 @@
-import { MolangVariableMap, type Player, type Vector3 } from "@minecraft/server";
-import { generateBolt } from "../core/bolt.ts";
-import { windSpeed } from "../core/clouds.ts";
+import { MolangVariableMap, system, type Player, type Vector3 } from "@minecraft/server";
+import { generateBolt, type BoltSegment } from "../core/bolt.ts";
+import { cloudBaseY, windSpeed } from "../core/clouds.ts";
 import { rainMix } from "../core/environment.ts";
 import type { IntensityProfile } from "../core/intensity.ts";
+import { revealTicks, spiderEndpoints } from "../core/lightningFx.ts";
 import { GRASS_COLOR, isGrassPlant, LEAF_SAMPLE_RADIUS, leafColor, leafColumns, leafCount } from "../core/leaves.ts";
 import type { PhaseInfo } from "../core/phases.ts";
 import { int, mathRng, range } from "../core/random.ts";
@@ -10,8 +11,9 @@ import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
 import { loopPeriodTicks, loopVolumes, type LoopSound } from "../core/soundscape.ts";
 import { drawBolt } from "./boltRender.ts";
 import { PARTICLES, SOUNDS } from "./constants.ts";
-import { playThunder } from "./feedback.ts";
-import { shelterOf } from "./players.ts";
+import { playThunder, skyFlashFor } from "./feedback.ts";
+import { guard } from "./log.ts";
+import { distance, shelterOf, topBlockY } from "./players.ts";
 import { cloudGlow } from "./sky.ts";
 
 /** Viento: cambia de dirección poco a poco durante la tormenta. */
@@ -281,4 +283,71 @@ export function cloudFlash(player: Player, now: number, quality: Quality, distan
     cloudGlow(player, center, range(mathRng, 14, 26));
   }
   playThunder(player, center, { close: false, muffled: underground, boost: 0.8 });
+}
+
+/** Segmentos de un rayo araña según la calidad. */
+const SPIDER_SEGMENTS: Readonly<Record<Quality, number>> = { baja: 48, normal: 110, alta: 150, maxima: 200 };
+
+/**
+ * Rayo araña: un rayo horizontal larguísimo (60-140 bloques) que se va dibujando por partes bajo
+ * las nubes en ~0.5-0.8 s, con brillo en la nube, destello y su trueno (solo él lo ve).
+ */
+export function spiderBolt(player: Player, now: number, quality: Quality): void {
+  const underground = shelterOf(player, now).shelter.underground;
+  const head = player.getHeadLocation();
+  const dim = player.dimension;
+  const ground = topBlockY(dim, head.x, head.z) ?? Math.floor(head.y);
+  const off = range(mathRng, 0, 36);
+  const oa = range(mathRng, 0, Math.PI * 2);
+  const center = {
+    x: head.x + Math.cos(oa) * off,
+    y: Math.min(dim.heightRange.max - 2, Math.max(head.y + 25, cloudBaseY(ground, dim.heightRange.max) - range(mathRng, 2, 8))),
+    z: head.z + Math.sin(oa) * off,
+  };
+  if (!underground) {
+    const [a, level] = spiderEndpoints(center, range(mathRng, 0, Math.PI * 2), range(mathRng, 60, 140));
+    // Un poco ladeado: no todos van perfectamente parejos.
+    const b = { ...level, y: level.y + range(mathRng, -6, 3) };
+    const segments = generateBolt(a, b, mathRng, {
+      generations: quality === "baja" ? 5 : 6,
+      displacement: 0.14,
+      branchChance: 0.55,
+      branchLength: 0.32,
+      maxSegments: SPIDER_SEGMENTS[quality],
+    });
+    const duration = int(mathRng, 10, 16);
+    const ticks = revealTicks(segments, duration);
+    const byTick = new Map<number, BoltSegment[]>();
+    segments.forEach((seg, i) => {
+      const t = ticks[i] ?? 0;
+      const list = byTick.get(t);
+      if (list) list.push(seg);
+      else byTick.set(t, [seg]);
+    });
+    for (const [t, segs] of byTick) {
+      // Todo lo dibujado sigue encendido hasta que el rayo termina de crecer, y se apaga junto.
+      const draw = (): void => {
+        if (player.isValid) drawBolt(player, segs, "nube", quality, 1, { near: player.location, life: (duration - t) / 20 + 0.3 });
+      };
+      if (t === 0) draw();
+      else system.runTimeout(guard("rayo:araña", draw), t);
+    }
+    for (const f of [0, 0.5, 1]) {
+      const at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f + 4, z: a.z + (b.z - a.z) * f };
+      const glow = (): void => {
+        if (player.isValid) cloudGlow(player, at, range(mathRng, 16, 26));
+      };
+      system.runTimeout(guard("rayo:araña", glow), Math.max(1, Math.round(duration * f)));
+    }
+    const main = segments.filter((seg) => !seg.branch);
+    system.runTimeout(
+      guard("rayo:araña", () => {
+        if (!player.isValid) return;
+        skyFlashFor(player, distance(player.location, center));
+        drawBolt(player, main, "nube", quality, 0.8, { near: player.location, life: 0.22 });
+      }),
+      duration + 2,
+    );
+  }
+  playThunder(player, center, { close: false, muffled: underground, boost: 0.9 });
 }

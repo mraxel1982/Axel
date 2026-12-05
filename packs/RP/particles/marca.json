@@ -1,0 +1,61 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "desastres:marca",
+      "basic_render_parameters": {
+        "material": "particles_blend",
+        "texture": "textures/particle/desastres/polvo"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": "1"
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.05
+      },
+      "minecraft:emitter_shape_point": {
+        "offset": [
+          0,
+          0.03,
+          0
+        ]
+      },
+      "minecraft:particle_initial_spin": {
+        "rotation": "math.random(0, 360)"
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.max(variable.life, 3)"
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "math.max(variable.size, 0.8) * (0.9 + 0.25 * variable.particle_random_1)",
+          "math.max(variable.size, 0.8) * (0.9 + 0.25 * variable.particle_random_1)"
+        ],
+        "facing_camera_mode": "emitter_transform_xz",
+        "uv": {
+          "texture_width": 64,
+          "texture_height": 64,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            64,
+            64
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": [
+          "math.lerp(1.0, 0.07, math.clamp(variable.particle_age / 0.9, 0, 1))",
+          "math.lerp(0.42, 0.06, math.clamp(variable.particle_age / 0.9, 0, 1))",
+          "math.lerp(0.1, 0.05, math.clamp(variable.particle_age / 0.9, 0, 1))",
+          "0.95 * math.clamp((variable.particle_age / variable.particle_lifetime) / 0.01, 0, 1) * math.clamp((1 - (variable.particle_age / variable.particle_lifetime)) / 0.3, 0, 1)"
+        ]
+      },
+      "minecraft:particle_appearance_lighting": {}
+    }
+  }
+}

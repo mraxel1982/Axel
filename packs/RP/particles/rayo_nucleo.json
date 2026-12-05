@@ -16,6 +16,11 @@
         "active_time": 0.05
       },
       "minecraft:emitter_shape_point": {
+        "offset": [
+          "variable.ox",
+          "variable.oy",
+          "variable.oz"
+        ],
         "direction": [
           "variable.dx",
           "variable.dy",

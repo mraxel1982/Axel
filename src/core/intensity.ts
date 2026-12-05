@@ -51,6 +51,10 @@ export interface IntensityProfile {
   readonly furyMax: number;
   /** Fuerza del empujón de las ráfagas al jugador expuesto (0 = no empujan). */
   readonly gustPush: number;
+  /** Ticks entre rayos araña (horizontales bajo las nubes) con la tormenta a toda fuerza. */
+  readonly spiderInterval: readonly [number, number];
+  /** Probabilidad de que un rayo a tierra sea gigante. */
+  readonly giantChance: number;
 }
 
 export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
@@ -63,7 +67,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     stormTicks: 2400,
     leavingTicks: 1200,
     strikeInterval: [60, 120],
-    directHitChance: 0.04,
+    directHitChance: 0.06,
     cloudFlashInterval: [40, 100],
     ballPerMinute: 0.15,
     maxBalls: 1,
@@ -75,6 +79,8 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     hail: [],
     furyMax: 0,
     gustPush: 0,
+    spiderInterval: [500, 900],
+    giantChance: 0,
   },
   fuerte: {
     id: "fuerte",
@@ -85,7 +91,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     stormTicks: 3600,
     leavingTicks: 1200,
     strikeInterval: [30, 70],
-    directHitChance: 0.07,
+    directHitChance: 0.13,
     cloudFlashInterval: [25, 70],
     ballPerMinute: 0.35,
     maxBalls: 2,
@@ -97,6 +103,8 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     hail: [{ window: [0.25, 0.4], seconds: [30, 45] }],
     furyMax: 0.6,
     gustPush: 0.35,
+    spiderInterval: [160, 400],
+    giantChance: 0.03,
   },
   extrema: {
     id: "extrema",
@@ -106,12 +114,12 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     drizzleTicks: 1200,
     stormTicks: 4800,
     leavingTicks: 1200,
-    strikeInterval: [12, 36],
-    directHitChance: 0.11,
+    strikeInterval: [10, 30],
+    directHitChance: 0.22,
     cloudFlashInterval: [12, 40],
     ballPerMinute: 0.7,
     maxBalls: 3,
-    strikeRadius: [6, 40],
+    strikeRadius: [4, 36],
     windScale: 1.25,
     maxDarkness: 1,
     multiStrikeChance: 0.12,
@@ -125,6 +133,8 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     ],
     furyMax: 1,
     gustPush: 0.5,
+    spiderInterval: [80, 240],
+    giantChance: 0.06,
   },
 };
 

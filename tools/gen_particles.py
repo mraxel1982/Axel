@@ -3,6 +3,7 @@
 
 Variables que pone el script (MolangVariableMap.setFloat("variable.x", ...)):
   dx, dy, dz   dirección unitaria del segmento (rayos)
+  ox, oy, oz   desplazamiento del segmento respecto al emisor (rayos lejanos; 0 si no vienen)
   len          media longitud del segmento (bloques)
   width        grosor relativo (1 = canal principal)
   alpha        opacidad inicial
@@ -96,7 +97,11 @@ def segment(core: bool) -> dict:
     """Un segmento de rayo orientado en la dirección (dx, dy, dz)."""
     comps = {
         **once(),
-        "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+        # ox, oy, oz: desplazamiento para dibujar lejos desde un emisor cercano (0 si no vienen).
+        "minecraft:emitter_shape_point": {
+            "offset": ["variable.ox", "variable.oy", "variable.oz"],
+            "direction": ["variable.dx", "variable.dy", "variable.dz"],
+        },
         "minecraft:particle_initial_speed": 0.01,
         "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 0.05)"},
         "minecraft:particle_motion_dynamic": {},

@@ -6,6 +6,10 @@ export interface ColumnSample {
   readonly z: number;
 }
 
+/** Daño de un rayo (además prende fuego) a quien esté a cielo abierto dentro de STRIKE_RADIUS. */
+export const STRIKE_DAMAGE = 7;
+export const STRIKE_RADIUS = 3;
+
 /** Velocidad del sonido: 343 m/s = 17.15 bloques por tick. */
 export const SOUND_BLOCKS_PER_TICK = 17.15;
 

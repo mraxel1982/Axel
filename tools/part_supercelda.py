@@ -19,6 +19,8 @@ Las usa tools/gen_particles.py. Variables que pone el script (MolangVariableMap.
     lluvia_furia: count, radius, wx, wz (viento ya multiplicado por lo inclinado)
     rafaga_lluvia: spread, count, size (medio alto), alpha, life, wx, wz (unitaria), ws (bloques/s)
     rocio: count, spread, alpha, wx, wz (unitaria), ws (bloques/s)
+  Impacto del rayo (v3):
+    marca: size (medio ancho), life (segundos) · terrones: count, radius, power · vapor: count, wx, wz
 
 Las partículas pegadas al tornado (tornado_polvo, tornado_polvo_inicio, tornado_escombros,
 tornado_hilos) no reciben variables: están medidas para un tornado de escala ~1.1 y giran en contra
@@ -492,6 +494,85 @@ def leader_effect() -> tuple[str, dict]:
     )
 
 
+# ----------------------------------------------------------------------------- impacto del rayo (v3)
+
+
+def strike_ground_effects() -> list[tuple[str, dict]]:
+    age = "variable.particle_age"
+    cool = f"math.clamp({age} / 0.9, 0, 1)"
+    return [
+        effect(
+            # Marca quemada: brilla naranja al caer el rayo, se enfría a negro y se borra en unos segundos.
+            "marca",
+            "polvo",
+            "particles_blend",
+            {
+                **once(),
+                "minecraft:emitter_shape_point": {"offset": [0, 0.03, 0]},
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 3)"},
+                **facing(
+                    ["math.max(variable.size, 0.8) * (0.9 + 0.25 * variable.particle_random_1)"] * 2,
+                    uv(64, 64),
+                    "emitter_transform_xz",
+                ),
+                **tint(
+                    f"math.lerp(1.0, 0.07, {cool})",
+                    f"math.lerp(0.42, 0.06, {cool})",
+                    f"math.lerp(0.1, 0.05, {cool})",
+                    f"0.95 * {fade(0.01, 0.3)}",
+                ),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Terrones de tierra y piedra que saltan del impacto.
+            "terrones",
+            "escombros",
+            "particles_alpha",
+            {
+                **once("math.max(variable.count, 6)"),
+                "minecraft:emitter_shape_disc": {
+                    "radius": "math.max(variable.radius, 0.4)",
+                    "plane_normal": [0, 1, 0],
+                    "direction": ["math.random(-1, 1)", "math.random(1.2, 2.4)", "math.random(-1, 1)"],
+                },
+                "minecraft:particle_initial_speed": "math.random(4, 8) * math.max(variable.power, 0.5)",
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-720, 720)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.2, 2.2)"},
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -20, 0], "linear_drag_coefficient": 0.3},
+                "minecraft:particle_motion_collision": {"collision_radius": 0.06, "coefficient_of_restitution": 0.3, "collision_drag": 5},
+                **facing(
+                    [f"(0.07 + variable.particle_random_1 * 0.09) * {shrink_at_end(0.2)}"] * 2,
+                    atlas(32, 8, 8, "(1 + math.floor(variable.particle_random_2 * 2)) * 8"),
+                ),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Vapor: el suelo mojado hierve donde cayó el rayo.
+            "vapor",
+            "polvo",
+            "particles_blend",
+            {
+                "minecraft:emitter_rate_steady": {"spawn_rate": "math.max(variable.count, 4)", "max_particles": 60},
+                "minecraft:emitter_lifetime_once": {"active_time": 1.4},
+                "minecraft:emitter_shape_disc": {"radius": 0.9, "plane_normal": [0, 1, 0], "direction": [0, 1, 0]},
+                "minecraft:particle_initial_speed": "math.random(0.8, 1.8)",
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-30, 30)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.8, 3.0)"},
+                "minecraft:particle_motion_dynamic": {
+                    "linear_acceleration": ["variable.wx * 0.8", 0.7, "variable.wz * 0.8"],
+                    "linear_drag_coefficient": 0.6,
+                },
+                **facing([f"0.3 + {AGE} * 1.1"] * 2, uv(64, 64)),
+                **tint("0.9", "0.92", "0.95", f"0.5 * {fade(0.08, 0.5)}"),
+                **LIGHT,
+            },
+        ),
+    ]
+
+
 # ----------------------------------------------------------------------------- huracán (v3)
 
 SHEET_FRAMES = 4
@@ -582,4 +663,11 @@ def hurricane_effects() -> list[tuple[str, dict]]:
 
 
 def all_effects() -> list[tuple[str, dict]]:
-    return [*sky_effects(), *weather_effects(), *tornado_effects(), *hurricane_effects(), leader_effect()]
+    return [
+        *sky_effects(),
+        *weather_effects(),
+        *tornado_effects(),
+        *strike_ground_effects(),
+        *hurricane_effects(),
+        leader_effect(),
+    ]

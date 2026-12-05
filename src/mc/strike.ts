@@ -3,9 +3,10 @@ import { generateBolt, type BoltSegment } from "../core/bolt.ts";
 import { LEADER_FRAMES, leaderFrames } from "../core/leader.ts";
 import { mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Quality } from "../core/settings.ts";
+import { STRIKE_DAMAGE, STRIKE_RADIUS } from "../core/targeting.ts";
 import { drawFlickeringBolt, drawLeader } from "./boltRender.ts";
 import { IGNORED_ENTITIES, OUR_FAMILY, PARTICLES, SOUNDS } from "./constants.ts";
-import { strikeFeedbackAll } from "./feedback.ts";
+import { restrikeFlashAll, strikeFeedbackAll } from "./feedback.ts";
 import { guard, logError } from "./log.ts";
 import { topBlockY } from "./players.ts";
 
@@ -19,7 +20,7 @@ function step(name: string, fn: () => void): void {
 import { electrifyWater, isNaturalSurface, isWater, scorchGround } from "./terrain.ts";
 
 export interface StrikeOptions {
-  /** Rayo enorme (el del Núcleo al colocarlo). */
+  /** Rayo enorme (el del Núcleo al colocarlo, o un rayo gigante de la tormenta). */
   big?: boolean;
   /** Daño al terreno: rayo vanilla (fuego, solo en superficies naturales) y marcas en el suelo. */
   terrain: boolean;
@@ -63,7 +64,14 @@ export function impactEffects(dim: Dimension, ground: Vector3, big: boolean, qua
   dim.playSound(SOUNDS.chispa, ground, { volume: big ? 1.5 : 1, pitch: range(mathRng, 0.8, 1.15) });
 }
 
-/** Daño de rayo sin el rayo vanilla. Quien tiene techo encima no lo recibe (p. ej. dentro de una casa). */
+/** Segundos que arde quien recibe el rayo. */
+const STRIKE_FIRE_SECONDS = 4;
+
+/**
+ * Daño del rayo (STRIKE_DAMAGE y fuego) a quien esté cerca y a cielo abierto: quien tiene techo
+ * encima no lo recibe (p. ej. dentro de una casa). Va antes del rayo vanilla: así el golpe vanilla
+ * (más débil) cae en la invulnerabilidad del jugador y no se suma.
+ */
 function zap(dim: Dimension, ground: Vector3, radius: number, amount: number): void {
   for (const e of dim.getEntities({ location: ground, maxDistance: radius, excludeTypes: IGNORED_ENTITIES, excludeFamilies: [OUR_FAMILY] })) {
     try {
@@ -72,7 +80,7 @@ function zap(dim: Dimension, ground: Vector3, radius: number, amount: number): v
       const roof = topBlockY(dim, head.x, head.z);
       if (roof !== undefined && roof >= Math.floor(head.y)) continue;
       e.applyDamage(amount, { cause: EntityDamageCause.lightning });
-      e.setOnFire(3, true);
+      e.setOnFire(STRIKE_FIRE_SECONDS, true);
     } catch (err) {
       logError("rayo:daño", err);
     }
@@ -124,26 +132,50 @@ export function performStrike(dim: Dimension, ground: Vector3, opts: StrikeOptio
   return true;
 }
 
+/**
+ * Lo que deja el rayo en el suelo: marca quemada que se enfría y se borra en unos segundos,
+ * terrones que saltan y vapor. Sobre el agua solo vapor (más).
+ */
+function groundMarks(dim: Dimension, ground: Vector3, big: boolean, quality: Quality, wet: boolean): void {
+  const mul = QUALITY_MULTIPLIER[quality];
+  const up = { x: ground.x, y: ground.y + 0.1, z: ground.z };
+  const drift = { wx: range(mathRng, -0.5, 0.5), wz: range(mathRng, -0.5, 0.5) };
+  dim.spawnParticle(PARTICLES.vapor, up, vars({ count: Math.round((wet ? 16 : big ? 12 : 7) * Math.min(mul, 1.6)), ...drift }));
+  if (wet) return;
+  dim.spawnParticle(PARTICLES.marca, ground, vars({ size: big ? 2.6 : 1.3, life: big ? 10 : 6 }));
+  dim.spawnParticle(PARTICLES.terrones, up, vars({ count: Math.round((big ? 26 : 12) * mul), radius: big ? 1.2 : 0.5, power: big ? 1.4 : 1 }));
+}
+
 /** La descarga brillante, cuando el líder ya tocó el suelo. */
 function returnStroke(dim: Dimension, ground: Vector3, start: Vector3, segments: readonly BoltSegment[], opts: StrikeOptions): void {
   const big = opts.big ?? false;
   if (!impactFlash(dim, ground, big)) return;
-  step("dibujo", () => drawFlickeringBolt(dim, segments, big ? "gigante" : "suelo", opts.quality));
+  // Cada re-descarga trae su destello: en el suelo, en la nube y en la pantalla de quien está cerca.
+  const restrike = (): void => {
+    step("re-descarga", () => {
+      impactFlash(dim, ground, big);
+      dim.spawnParticle(PARTICLES.nubeBrillo, start, vars({ ox: 0, oy: 0, oz: 0, size: big ? 24 : 14 }));
+      restrikeFlashAll(dim, ground, big);
+    });
+  };
+  step("dibujo", () => drawFlickeringBolt(dim, segments, big ? "gigante" : "suelo", opts.quality, restrike));
   step("nube", () => dim.spawnParticle(PARTICLES.nubeBrillo, start, vars({ ox: 0, oy: 0, oz: 0, size: big ? 30 : 18 })));
   step("impacto", () => impactEffects(dim, ground, big, opts.quality));
 
   const struck = { x: ground.x, y: ground.y - 1, z: ground.z };
   if (!opts.absorbed) {
+    step("daño", () => zap(dim, ground, big ? STRIKE_RADIUS * 2 : STRIKE_RADIUS, STRIKE_DAMAGE));
     // El rayo vanilla (fuego, creepers cargados) solo en la naturaleza: las construcciones no se queman.
     if (opts.terrain && isNaturalSurface(dim, struck)) {
       step("vanilla", () => dim.spawnEntity("minecraft:lightning_bolt", ground));
       step("terreno", () => scorchGround(dim, struck));
-    } else {
-      step("daño", () => zap(dim, ground, 3, 5));
     }
+    let wet = false;
     step("agua", () => {
-      if (isWater(dim, struck) || isWater(dim, ground)) electrifyWater(dim, ground, opts.quality);
+      wet = isWater(dim, struck) || isWater(dim, ground);
+      if (wet) electrifyWater(dim, ground, opts.quality);
     });
+    step("suelo", () => groundMarks(dim, ground, big, opts.quality, wet));
   }
   step("jugadores", () => strikeFeedbackAll(dim, ground, big));
 }

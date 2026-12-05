@@ -1,6 +1,7 @@
 import { system, WeatherType, world, type Player } from "@minecraft/server";
 import { furyLevel, gustLevel, gustPush, nextGust, type Gust } from "../core/gusts.ts";
 import { eventTag, formatDuration, phaseLabel, progressBar } from "../core/hud.ts";
+import { spiderDelay } from "../core/lightningFx.ts";
 import { PROFILES, type Intensity, type IntensityProfile } from "../core/intensity.ts";
 import {
   elapsedForIntensity,
@@ -29,6 +30,7 @@ import {
   furyAround,
   leavesAround,
   rainAround,
+  spiderBolt,
   updateWind,
   windGust,
   type Wind,
@@ -79,6 +81,7 @@ class StormController {
   /** Próximo rayo por jugador; "armed" = ya toca un rayo de verdad (no solo revisar la fase). */
   private readonly nextStrike = new Map<string, { tick: number; armed: boolean }>();
   private readonly nextCloud = new Map<string, number>();
+  private readonly nextSpider = new Map<string, number>();
   private readonly lastHit = new Map<string, number>();
   private readonly nextCoreStrike = new Map<string, number>();
   private readonly wind: Wind = { angle: Math.random() * Math.PI * 2, speed: 0 };
@@ -276,12 +279,14 @@ class StormController {
     clearFog(player);
     this.nextStrike.delete(player.id);
     this.nextCloud.delete(player.id);
+    this.nextSpider.delete(player.id);
     if (this.state) player.onScreenDisplay.setActionBar(`${this.profile.color}Hay una tormenta ${this.profile.label.toLowerCase()} en curso`);
   }
 
   forgetPlayer(id: string): void {
     this.nextStrike.delete(id);
     this.nextCloud.delete(id);
+    this.nextSpider.delete(id);
     this.lastHit.delete(id);
   }
 
@@ -340,6 +345,7 @@ class StormController {
         if (now % 5 === 0) ambientLoops(p, now, weather, this.wind, hail, fury);
         if (now % 100 === 0 || gustStarts) windGust(p, now, gustStarts ? gusty : this.wind);
         this.cloudTimer(p, info, now);
+        this.spiderTimer(p, info, now);
         this.strikeTimer(p, info, now);
       } catch (e) {
         logError("tormenta:jugador", e);
@@ -528,9 +534,12 @@ class StormController {
     const best = pickTallest(samples, mathRng);
     if (!best) return false;
     const rod = findRod(dim, best);
+    // De vez en cuando, un rayo gigante (3 % en la Fuerte, 6 % en la Extrema).
+    const big = !rod && chance(mathRng, this.profile.giantChance);
+    if (big) log(`rayo gigante en ${best.x} ${best.y} ${best.z}`);
     const ok = rod
       ? performStrike(dim, { x: rod.x + 0.5, y: rod.y + 1, z: rod.z + 0.5 }, { terrain: false, absorbed: true, quality: settings.calidad })
-      : performStrike(dim, { x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 }, { terrain: settings.danoTerreno, quality: settings.calidad });
+      : performStrike(dim, { x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 }, { big, terrain: settings.danoTerreno, quality: settings.calidad });
     if (ok) this.strikes++;
     return ok;
   }
@@ -560,6 +569,15 @@ class StormController {
     }
     const [min, max] = this.profile.cloudFlashInterval;
     this.nextCloud.set(player.id, now + Math.round(range(mathRng, min, max) / Math.max(info.strength, 0.35)));
+  }
+
+  /** Rayos araña: al final de las nubes, en la llovizna y en la tormenta (no en la calma tensa). */
+  private spiderTimer(player: Player, info: PhaseInfo, now: number): void {
+    const due = this.nextSpider.get(player.id);
+    if (due !== undefined && now < due) return;
+    const delay = this.calm ? null : spiderDelay(info, this.profile, mathRng);
+    if (due !== undefined && delay !== null) spiderBolt(player, now, getSettings().calidad);
+    this.nextSpider.set(player.id, now + (delay ?? 40));
   }
 
   /** El Núcleo atrae rayos cada cierto tiempo mientras hay tormenta. */
