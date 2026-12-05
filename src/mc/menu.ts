@@ -100,7 +100,7 @@ function openSettings(player: Player): void {
     .dropdown("Calidad de los efectos", QUALITY_LABELS, { defaultValueIndex: QUALITIES.indexOf(s.calidad) })
     .dropdown("Lo que destruyen los tornados", DESTRUCTION_LABELS, { defaultValueIndex: DESTRUCTIONS.indexOf(s.destruccionTornado) })
     .toggle("El granizo lastima (survival, a cielo abierto)", { defaultValue: s.granizoLastima })
-    .toggle("Tomas de cine en creativo (Núcleo y tornados)", { defaultValue: s.tomasDeCine })
+    .toggle("Toma de cine del Núcleo en creativo", { defaultValue: s.tomasDeCine })
     .toggle("Mostrar la barra de la tormenta abajo", { defaultValue: s.mostrarBarra })
     .submitButton("Guardar");
   showWithRetry(

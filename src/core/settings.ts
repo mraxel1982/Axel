@@ -27,7 +27,7 @@ export interface Settings {
   destruccionTornado: Destruction;
   /** El granizo quita un poco de vida a quien está a cielo abierto (survival). */
   granizoLastima: boolean;
-  /** Tomas de cámara de cine en creativo (Núcleo y tornados). */
+  /** Toma de cámara de cine en creativo al colocar el Núcleo. */
   tomasDeCine: boolean;
   /** Barra de la tormenta abajo de la pantalla. */
   mostrarBarra: boolean;

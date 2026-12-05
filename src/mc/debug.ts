@@ -87,7 +87,7 @@ function handle(id: string, message: string, source: unknown): void {
       if (!anchor || !place) return reply(source, "tornado: no hay dónde (da coordenadas x y z)");
       // Un tornado a mano persigue como los de la tormenta que haya (sin tormenta, como en la Extrema).
       const chase = PROFILES[storm.intensity() ?? "extrema"].tornadoChase;
-      const ok = spawnTornado(place.dim, place.at, anchor, { shot: true, chase });
+      const ok = spawnTornado(place.dim, place.at, anchor, { chase });
       reply(source, ok ? `tornado en ${place.at.x.toFixed(1)} ${place.at.z.toFixed(1)}` : `tornado: no se pudo (solo en el mundo normal, en un lugar cargado y máximo ${MAX_TORNADOES})`);
       return;
     }

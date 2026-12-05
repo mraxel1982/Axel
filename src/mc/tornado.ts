@@ -1,5 +1,4 @@
 import { EntityDamageCause, MolangVariableMap, system, world, type Dimension, type Entity, type Player, type Vector3 } from "@minecraft/server";
-import { outbreakShot, tornadoShot, wantsShot, type OutbreakDrop } from "../core/cinema.ts";
 import { MAX_EMITTER_DISTANCE, splitForEmitter } from "../core/clouds.ts";
 import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Settings } from "../core/settings.ts";
@@ -53,7 +52,6 @@ import {
   type TornadoMotion,
   type TornadoStage,
   type VecXZ,
-  type WaveDrop,
 } from "../core/tornado.ts";
 import {
   POWER_FLASH_VIEW,
@@ -65,7 +63,7 @@ import {
   powerFlashPoint,
   powerFlashVolume,
 } from "../core/visuals.ts";
-import { isFilming, playShot, viewerOf } from "./cinema.ts";
+import { isFilming } from "./cinema.ts";
 import { ENTITIES, ENTITY_PROPS, IGNORED_ENTITIES, OVERWORLD_ID, PARTICLES, SOUNDS } from "./constants.ts";
 import { launchDebris, shatterAt } from "./debris.ts";
 import { shake, soundAnchor } from "./feedback.ts";
@@ -182,14 +180,12 @@ function groundAt(dim: Dimension, x: number, z: number): number | undefined {
 // ----------------------------------------------------------------------------- nacer
 
 export interface SpawnOptions {
-  /** Toma de cine de este tornado para los jugadores en creativo (el que se baja a mano; las oleadas llevan la del brote). */
-  readonly shot: boolean;
   /** Qué tanto persigue al jugador (`IntensityProfile.tornadoChase`); 0 si no se da. */
   readonly chase?: number;
 }
 
 /** Baja un tornado en (x, z) alrededor de `anchor`. false si no se pudo (lugar sin cargar, demasiados...). */
-export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: SpawnOptions): boolean {
+export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: SpawnOptions = {}): boolean {
   if (dim.id !== OVERWORLD_ID || tornadoes.size >= MAX_TORNADOES) return false;
   const ground = groundAt(dim, at.x, at.z);
   if (ground === undefined) return false;
@@ -234,17 +230,7 @@ export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: Sp
   };
   tornadoes.set(t.id, t);
   log(`tornado en ${Math.round(at.x)} ${ground} ${Math.round(at.z)} (escala ${scale.toFixed(2)})`);
-  if (opts.shot) startShots(t, settings);
   return true;
-}
-
-/** Toma abierta del embudo bajando, para quien esté en creativo y a la vista. */
-function startShots(t: Tornado, settings: Settings): void {
-  const target = { x: t.motion.x, y: t.baseY, z: t.motion.z };
-  for (const p of t.dim.getPlayers()) {
-    if (!wantsShot(p.getGameMode(), distance(p.location, target), settings.tomasDeCine)) continue;
-    playShot(p, tornadoShot(target, viewerOf(p)));
-  }
 }
 
 function anyOverworldPlayer(): Player | undefined {
@@ -252,39 +238,19 @@ function anyOverworldPlayer(): Player | undefined {
 }
 
 /**
- * Toma del brote para quien esté en creativo y a la vista: un corte a cada tornado que va a tocar el
- * suelo. Solo entran los que de verdad pueden bajar (lugar cargado y lugar libre entre los MAX_TORNADOES).
- */
-function startOutbreakShots(dim: Dimension, plan: readonly WaveDrop[], room: number, settings: Settings, avoid: readonly VecXZ[]): void {
-  if (!settings.tomasDeCine) return;
-  const drops: OutbreakDrop[] = [];
-  for (const { delay, point } of plan.slice(0, Math.max(0, room))) {
-    const y = groundAt(dim, point.x, point.z);
-    if (y !== undefined) drops.push({ touchAt: delay + DESCEND_TICKS, target: { x: point.x, y, z: point.z } });
-  }
-  if (drops.length === 0) return;
-  for (const p of dim.getPlayers()) {
-    const nearest = Math.min(...drops.map((d) => distance(p.location, d.target)));
-    if (!wantsShot(p.getGameMode(), nearest, settings.tomasDeCine)) continue;
-    playShot(p, outbreakShot(drops, viewerOf(p), avoid));
-  }
-}
-
-/**
  * Oleada (brote): los tornados bajan uno tras otro, cada 0.6-1.8 s, del lado de donde viene la
- * tormenta, alrededor de `anchor`. Quien esté en creativo ve la toma del brote con un corte a cada uno.
+ * tormenta, alrededor de `anchor`.
  */
 export function startWave(anchor: Player, count: number, windAngle: number, chase = 0): void {
   const dim = overworld();
   const down = tornadoSpots();
   const plan = planWave(anchor.location, count, windAngle, mathRng, down);
-  const room = MAX_TORNADOES - tornadoes.size - pending.size;
   const anchorId = anchor.id;
   for (const { delay, point } of plan) {
     const land = (): void => {
       const who = world.getEntity(anchorId);
       const a = who?.isValid && who.dimension.id === OVERWORLD_ID ? (who as Player) : anyOverworldPlayer();
-      if (a) spawnTornado(dim, point, a, { shot: false, chase });
+      if (a) spawnTornado(dim, point, a, { chase });
     };
     if (delay <= 0) {
       land();
@@ -299,7 +265,6 @@ export function startWave(anchor: Player, count: number, windAngle: number, chas
     );
     pending.set(run, point);
   }
-  startOutbreakShots(dim, plan, room, getSettings(), down);
 }
 
 // ----------------------------------------------------------------------------- subir y quitar

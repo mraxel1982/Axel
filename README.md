@@ -3,7 +3,7 @@
 Add-on para Minecraft Bedrock que agrega una **supercelda de fin del mundo**: nubes que llegan poco a
 poco y tapan el cielo, lluvia de huracán con ráfagas, **granizo** (grande en la Extrema), rayos en 3D que
 parpadean, rayos araña bajo las nubes, truenos con retraso según la distancia, **brotes de tornados** que
-bajan de las nubes uno tras otro, temblores, escombros volando, **tomas de cine** en creativo y un
+bajan de las nubes uno tras otro, temblores, escombros volando, una **toma de cine** en creativo y un
 bloque 3D para controlarla: el **Núcleo de Tormenta**.
 
 Versión 3.1.0. Es el primer desastre de la serie; los demás vendrán después.
@@ -79,7 +79,7 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
   **"¡TORNADO!"** (o **"¡BROTE DE TORNADOS!"** si vienen 3 o más). Es la señal para meterse bajo tierra.
 - **Bajan de las nubes** en un segundo y medio, uno tras otro (0.6 a 1.8 s entre cada uno), en lugares
   distintos. Al tocar el suelo: onda de polvo, grietas, columna de tierra, un golpe que se oye lejos y
-  temblor para todos los que estén cerca, haya toma de cine o no. Puede haber hasta 12 a la vez.
+  temblor para todos los que estén cerca. Puede haber hasta 12 a la vez.
 - Duran de 35 a 70 segundos en el suelo: rugen, arrancan bloques, los avientan por el aire y atraen
   rayos a su alrededor. **El suelo tiembla un poco** cerca de ellos.
 - **No se enciman:** cada oleada baja lejos de los tornados que ya están abajo, cada uno escoge su
@@ -95,9 +95,6 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
 - **Nunca tocan** cofres, barriles, hornos y demás bloques que guardan cosas, ni puertas, camas,
   obsidiana, bedrock, portales o bloques de comando. Con *Lo que destruyen los tornados* puedes
   limitarlos a la naturaleza o a nada.
-- **Toma de cine del brote** (creativo, a menos de 100 bloques): cortes rápidos a cada tornado justo
-  cuando toca el suelo, con sacudida, y al final una toma aérea. La cámara nunca se mete en cerros ni
-  árboles, ni queda encima o detrás de otro tornado.
 
 ### Dificultad mortal (survival y aventura)
 
@@ -139,7 +136,7 @@ En creativo y espectador nada te empuja ni te lastima. En survival y aventura:
 | Calidad de los efectos | Baja (para celular), Normal, Alta, Máxima (todo al máximo: más partículas, tornados con el modelo más detallado y más escombros) | Máxima |
 | Lo que destruyen los tornados | Todo (también casas), Solo naturaleza (árboles, pasto y tierra), Nada (solo empujan) | Todo |
 | El granizo lastima | Si el granizo quita vida a cielo abierto, en survival | Sí |
-| Tomas de cine | Movimientos de cámara en creativo al colocar el Núcleo y cuando bajan los tornados | Sí |
+| Toma de cine del Núcleo | Movimiento de cámara en creativo al colocar el Núcleo | Sí |
 | Mostrar la barra de la tormenta | La línea de abajo con la fuerza, la fase y el tiempo | Sí |
 
 Los ajustes se guardan en el mundo.
@@ -174,7 +171,7 @@ Necesitan trucos activados (o permisos de operador):
 - **Se ve "lagueado":** baja *Calidad de los efectos* a **Alta**, **Normal** o **Baja** (menos partículas,
   tornados con menos detalle y menos escombros).
 - **Se quedó la neblina** (no debería): `/fog @s remove desastres_tormenta`.
-- **La cámara no regresó después de una toma** (no debería): sal y vuelve a entrar al mundo; se arregla sola.
+- **La cámara no regresó después de la toma del Núcleo** (no debería): sal y vuelve a entrar al mundo; se arregla sola.
 - **Para reportar una falla:** activa *Ajustes → Creador → Registro de contenido (Content Log)*; los
   mensajes del add-on empiezan con `[Desastres]`. Una captura de esos mensajes ayuda mucho.
 

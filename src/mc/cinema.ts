@@ -1,7 +1,6 @@
 import { EasingType, HudVisibility, InputPermissionCategory, system, type Player } from "@minecraft/server";
 import { aboveTerrain, type Shot, type ShotKey, type Viewer } from "../core/cinema.ts";
 import { PROPS } from "./constants.ts";
-import { shake } from "./feedback.ts";
 import { guard, logError } from "./log.ts";
 import { topBlockY } from "./players.ts";
 
@@ -15,26 +14,8 @@ const active = new Map<string, number[]>();
 
 const FREE_CAMERA = "minecraft:free";
 
-/** Toque de un tornado en la toma: temblor y un velo de polvo café que entra de golpe y se disipa. */
-const IMPACT_SHAKE = 0.9;
-const IMPACT_SHAKE_SECONDS = 0.5;
-const IMPACT_DUST = { red: 0.4, green: 0.31, blue: 0.2 };
-
-function impactHit(player: Player): void {
-  shake(player, IMPACT_SHAKE, IMPACT_SHAKE_SECONDS);
-  try {
-    player.camera.fade({ fadeColor: IMPACT_DUST, fadeTime: { fadeInTime: 0.04, holdTime: 0.06, fadeOutTime: 0.45 } });
-  } catch {
-    // Sin velo si la cámara no está disponible.
-  }
-}
-
-/** Mueve la cámara a la llave: de golpe si es un corte (`ease` 0), suavizado si no; el toque no la mueve. */
+/** Mueve la cámara a la llave: de golpe si es un corte (`ease` 0), suavizado si no. */
 function applyKey(player: Player, key: ShotKey): void {
-  if (key.impact) {
-    impactHit(player);
-    return;
-  }
   player.camera.setCamera(
     FREE_CAMERA,
     key.ease > 0
