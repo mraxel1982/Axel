@@ -453,6 +453,7 @@ test("fling only above 18 blocks inside the core", () => {
   assert.equal(shouldFling({ x: 1, y: 18.5, z: 0 }, 1), true);
   assert.equal(shouldFling({ x: 1, y: 17.5, z: 0 }, 1), false, "too low");
   assert.equal(shouldFling({ x: coreRadius(1) + 0.5, y: 25, z: 0 }, 1), false, "outside the core");
+  assert.equal(shouldFling({ x: 1, y: PLAYER_LIFT_CAP + 0.5, z: 0 }, 1), false, "never above the lift cap");
   for (let seed = 0; seed < 50; seed++) {
     const v = flingVelocity({ x: 1, y: 20, z: 1 }, createRng(seed));
     const h = Math.hypot(v.x, v.z);

@@ -312,9 +312,9 @@ export function playerKnockback(f: Vec3, relY: number): { x: number; z: number; 
   return { x: f.x * PUSH_INTERVAL, z: f.z * PUSH_INTERVAL, y: relY < PLAYER_LIFT_CAP ? f.y * PUSH_INTERVAL : 0 };
 }
 
-/** ¿Ya va tan alto dentro del núcleo que el tornado lo avienta? */
+/** ¿Ya va tan alto dentro del núcleo que el tornado lo avienta? Nunca más arriba del tope de subida. */
 export function shouldFling(rel: Vec3, scale: number): boolean {
-  return Math.hypot(rel.x, rel.z) <= coreRadius(scale) && rel.y > FLING_HEIGHT;
+  return Math.hypot(rel.x, rel.z) <= coreRadius(scale) && rel.y > FLING_HEIGHT && rel.y <= PLAYER_LIFT_CAP;
 }
 
 /** El aventón (`applyKnockback`): 2.2-2.8 hacia afuera del eje y 0.5-0.7 hacia arriba. */
