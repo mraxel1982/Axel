@@ -1,5 +1,6 @@
 import { system, world } from "@minecraft/server";
 import { forgetAmbience } from "./ambience.ts";
+import { blackout, tickBlackout } from "./blackout.ts";
 import { forgetCinema, restoreIfMarked } from "./cinema.ts";
 import { CORE_COMPONENT } from "./constants.ts";
 import { onDebrisHitBlock, onDebrisHitEntity, sweepDebris } from "./debris.ts";
@@ -26,9 +27,15 @@ function init(): void {
   // Tornados, escombros y auras que quedaron de antes de cerrar el mundo.
   guard("huérfanos", removeLoadedOrphans)();
   world.afterEvents.entityLoad.subscribe(guard("huérfanos:carga", (ev) => onEntityLoaded(ev.entity)));
+  // Si se cerró el mundo a media apagón: vuelve la hora (a cada jugador se le quita lo demás al entrar).
+  guard("apagón:limpieza", () => blackout.cleanupLeftovers())();
   storm.resume();
   storm.onEnd(guard("fin:natural", onStormEnded));
+  // Al terminar sola una tormenta se va la luz; una tormenta nueva lo detiene.
+  storm.onEnd(guard("fin:apagón", (reason) => (reason === "fin" ? blackout.startAfterStorm() : undefined)));
+  storm.onStart(guard("inicio:apagón", () => blackout.stop("tormenta")));
   system.runInterval(tickStorm, 1);
+  system.runInterval(tickBlackout, 1);
   system.runInterval(guard("tornados", tickTornadoes), 1);
   system.runInterval(guard("escombros", sweepDebris), 20);
   system.runInterval(guard("natural", naturalTick), 200);
@@ -39,6 +46,7 @@ function init(): void {
       // Si una toma de cine quedó a medias (se cerró el mundo), se le devuelve la cámara y el control.
       restoreIfMarked(ev.player);
       if (ev.initialSpawn) storm.syncPlayer(ev.player);
+      blackout.onPlayerSpawn(ev.player, ev.initialSpawn);
     }),
   );
   world.afterEvents.playerLeave.subscribe(
@@ -50,6 +58,7 @@ function init(): void {
       forgetAmbience(ev.playerId);
       forgetHail(ev.playerId);
       forgetCinema(ev.playerId);
+      blackout.forgetPlayer(ev.playerId);
     }),
   );
   registerDebugCommands();

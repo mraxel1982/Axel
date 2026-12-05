@@ -2,15 +2,17 @@ import { world, type Entity } from "@minecraft/server";
 import { ENTITIES } from "./constants.ts";
 import { isTrackedDebris } from "./debris.ts";
 import { log } from "./log.ts";
+import { isTrackedShadow } from "./shadow.ts";
 import { isTrackedAura } from "./stormCore.ts";
 import { isTrackedTornado } from "./tornado.ts";
 
 /**
- * Tornados, escombros y auras que no maneja este script: quedaron de antes de cerrar el mundo (los
- * tornados viven solo en memoria). Se borran al cargar el mundo y cuando carga el chunk donde estaban.
+ * Tornados, escombros, auras y la criatura del Apagón que no maneja este script: quedaron de antes de
+ * cerrar el mundo (los tornados y la criatura viven solo en memoria). Se borran al cargar el mundo y
+ * cuando carga el chunk donde estaban.
  */
 
-const OWN_ENTITIES = [ENTITIES.tornado, ENTITIES.escombro, ENTITIES.aura];
+const OWN_ENTITIES = [ENTITIES.tornado, ENTITIES.escombro, ENTITIES.aura, ENTITIES.apagon];
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 
 let removed = 0;
@@ -28,6 +30,8 @@ function isOrphan(entity: Entity): boolean {
       return !isTrackedDebris(entity.id);
     case ENTITIES.aura:
       return !isTrackedAura(entity.id);
+    case ENTITIES.apagon:
+      return !isTrackedShadow(entity.id);
     default:
       return false;
   }

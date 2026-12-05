@@ -23,7 +23,7 @@ export interface Settings {
   rayosAJugadores: boolean;
   /** Cantidad de partículas. */
   calidad: Quality;
-  /** Todo (casas incluidas), solo naturaleza, o nada. */
+  /** Lo que destruyen los tornados y el Apagón: todo (casas incluidas), solo naturaleza, o nada. */
   destruccionTornado: Destruction;
   /** El granizo quita un poco de vida a quien está a cielo abierto (survival). */
   granizoLastima: boolean;
@@ -31,6 +31,8 @@ export interface Settings {
   tomasDeCine: boolean;
   /** Barra de la tormenta abajo de la pantalla. */
   mostrarBarra: boolean;
+  /** El Apagón al terminar cada tormenta. */
+  apagon: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   granizoLastima: true,
   tomasDeCine: true,
   mostrarBarra: true,
+  apagon: true,
 });
 
 export const QUALITY_MULTIPLIER: Readonly<Record<Quality, number>> = { baja: 0.4, normal: 1, alta: 1.6, maxima: 2.4 };
@@ -78,6 +81,7 @@ export function parseSettings(raw: unknown): Settings {
   if (typeof d["granizoLastima"] === "boolean") result.granizoLastima = d["granizoLastima"];
   if (typeof d["tomasDeCine"] === "boolean") result.tomasDeCine = d["tomasDeCine"];
   if (typeof d["mostrarBarra"] === "boolean") result.mostrarBarra = d["mostrarBarra"];
+  if (typeof d["apagon"] === "boolean") result.apagon = d["apagon"];
   return result;
 }
 

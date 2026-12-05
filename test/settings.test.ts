@@ -13,6 +13,7 @@ test("defaults match the spec", () => {
     granizoLastima: true,
     tomasDeCine: true,
     mostrarBarra: true,
+    apagon: true,
   });
   assert.deepEqual(QUALITY_MULTIPLIER, { baja: 0.4, normal: 1, alta: 1.6, maxima: 2.4 });
 });
@@ -49,6 +50,7 @@ test("v1 settings keep their values and get the new defaults", () => {
     granizoLastima: true,
     tomasDeCine: true,
     mostrarBarra: true,
+    apagon: true,
   });
 });
 
@@ -73,8 +75,15 @@ test("serialize and parse round-trip", () => {
     granizoLastima: false,
     tomasDeCine: false,
     mostrarBarra: false,
+    apagon: false,
   } as const;
   assert.deepEqual(parseSettings(serializeSettings(s)), s);
+});
+
+test("the blackout after the storm is on by default and is read from the saved settings", () => {
+  assert.equal(parseSettings(undefined).apagon, true);
+  assert.equal(parseSettings('{"apagon":false}').apagon, false);
+  assert.equal(parseSettings('{"apagon":"no"}').apagon, true);
 });
 
 test("parseSettings returns a fresh object", () => {

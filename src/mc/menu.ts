@@ -4,6 +4,7 @@ import { eventTag, formatDuration, phaseLabel } from "../core/hud.ts";
 import { PROFILES } from "../core/intensity.ts";
 import { FREQUENCIES } from "../core/scheduler.ts";
 import { DESTRUCTIONS, QUALITIES, type Settings } from "../core/settings.ts";
+import { blackout } from "./blackout.ts";
 import { ICONS } from "./constants.ts";
 import { guard, logError } from "./log.ts";
 import { daysUntilNatural, rescheduleNatural } from "./natural.ts";
@@ -25,6 +26,8 @@ function statusText(): string {
     lines.push(
       `§fEstado: ${p.color}Tormenta ${p.label}§f · ${phaseLabel(info.phase)}${tag ? ` ${tag}§f` : ""} · quedan ${formatDuration(storm.remainingTicks())}`,
     );
+  } else if (blackout.isActive()) {
+    lines.push("§fEstado: §4El Apagón§f · una tormenta nueva o «Detener» lo terminan");
   } else {
     lines.push("§fEstado: §aCielo despejado");
   }
@@ -76,8 +79,14 @@ export function openCoreMenu(player: Player): void {
     });
   }
   add("§0Detener tormenta", ICONS.detener, () => {
-    if (storm.isActive()) storm.stop("detenida");
-    else player.onScreenDisplay.setActionBar("§7No hay ninguna tormenta");
+    if (storm.isActive()) {
+      storm.stop("detenida");
+    } else if (blackout.isActive()) {
+      blackout.stop("menú");
+      player.onScreenDisplay.setActionBar("§7Apagón detenido");
+    } else {
+      player.onScreenDisplay.setActionBar("§7No hay ninguna tormenta");
+    }
   });
   add("§0Ajustes", ICONS.ajustes, () => openSettings(player));
   showWithRetry(
@@ -98,10 +107,11 @@ function openSettings(player: Player): void {
     .toggle("Daño al terreno (fuego, pasto quemado, arena a vidrio)", { defaultValue: s.danoTerreno })
     .toggle("Rayos directos a jugadores a cielo abierto", { defaultValue: s.rayosAJugadores })
     .dropdown("Calidad de los efectos", QUALITY_LABELS, { defaultValueIndex: QUALITIES.indexOf(s.calidad) })
-    .dropdown("Lo que destruyen los tornados", DESTRUCTION_LABELS, { defaultValueIndex: DESTRUCTIONS.indexOf(s.destruccionTornado) })
+    .dropdown("Lo que destruyen los tornados y el Apagón", DESTRUCTION_LABELS, { defaultValueIndex: DESTRUCTIONS.indexOf(s.destruccionTornado) })
     .toggle("El granizo lastima (survival, a cielo abierto)", { defaultValue: s.granizoLastima })
     .toggle("Toma de cine del Núcleo en creativo", { defaultValue: s.tomasDeCine })
     .toggle("Mostrar la barra de la tormenta abajo", { defaultValue: s.mostrarBarra })
+    .toggle("El Apagón al terminar la tormenta", { defaultValue: s.apagon })
     .submitButton("Guardar");
   showWithRetry(
     () => form.show(player),
@@ -119,6 +129,7 @@ function openSettings(player: Player): void {
         granizoLastima: bool(6, s.granizoLastima),
         tomasDeCine: bool(7, s.tomasDeCine),
         mostrarBarra: bool(8, s.mostrarBarra),
+        apagon: bool(9, s.apagon),
       };
       saveSettings(next);
       if (next.frecuencia !== s.frecuencia || (next.naturales && !s.naturales)) rescheduleNatural();

@@ -3,6 +3,7 @@ import { PROFILES } from "../core/intensity.ts";
 import { totalTicks } from "../core/phases.ts";
 import { mathRng } from "../core/random.ts";
 import { DAY_TICKS, isDue, needsReschedule, nextNaturalStormTime, pickNaturalIntensity } from "../core/scheduler.ts";
+import { blackout } from "./blackout.ts";
 import { log } from "./log.ts";
 import { getSettings, loadNextNatural, saveNextNatural } from "./persist.ts";
 import { overworld } from "./players.ts";
@@ -25,7 +26,8 @@ export function naturalTick(): void {
     schedule(now);
     return;
   }
-  if (storm.isActive() || !isDue(now, next)) return;
+  // Nunca encima de otra tormenta ni durante el Apagón (lo detendría): espera a la siguiente revisión.
+  if (storm.isActive() || blackout.isActive() || !isDue(now, next)) return;
   // Sin nadie en el mundo normal no tiene caso: espera a que alguien salga.
   if (overworld().getPlayers().length === 0) return;
   const intensity = pickNaturalIntensity(mathRng);

@@ -1,7 +1,7 @@
 import type { Player } from "@minecraft/server";
 import type { FogLevel } from "../core/phases.ts";
 import { dustFogLevel, fogChoice, type DustLevel, type FogPick } from "../core/visuals.ts";
-import { FOG_DUST, FOG_IDS, FOG_STACK_ID, FOG_TORNADO } from "./constants.ts";
+import { FOG_APAGON_STACK, FOG_DUST, FOG_IDS, FOG_STACK_ID, FOG_TORNADO } from "./constants.ts";
 
 export { desiredFogLevel } from "../core/environment.ts";
 
@@ -9,6 +9,8 @@ export { desiredFogLevel } from "../core/environment.ts";
 const applied = new Map<string, string>();
 /** Polvo que ya tiene cada jugador (para que el nivel no parpadee en el límite). */
 const dustOf = new Map<string, DustLevel>();
+/** Niebla del Apagón que ya tiene cada jugador ("" = ninguna). */
+const blackoutOf = new Map<string, string>();
 
 function tryCommand(player: Player, command: string): void {
   try {
@@ -46,7 +48,26 @@ export function clearFog(player: Player): void {
   dustOf.set(player.id, 0);
 }
 
+/**
+ * Niebla del Apagón (o ninguna, con undefined). Va en su propia pila, encima de la de la tormenta: se
+ * pone y se quita sin tocarla. Solo manda comandos si cambió.
+ */
+export function setBlackoutFog(player: Player, id: string | undefined): void {
+  const want = id ?? "";
+  if (blackoutOf.get(player.id) === want) return;
+  tryCommand(player, `fog @s remove ${FOG_APAGON_STACK}`);
+  if (want) player.runCommand(`fog @s push ${want} ${FOG_APAGON_STACK}`);
+  blackoutOf.set(player.id, want);
+}
+
+/** Quita la niebla del Apagón aunque no sepamos si la tenía (al terminar, o al entrar al mundo). */
+export function clearBlackoutFog(player: Player): void {
+  tryCommand(player, `fog @s remove ${FOG_APAGON_STACK}`);
+  blackoutOf.set(player.id, "");
+}
+
 export function forgetFog(id: string): void {
   applied.delete(id);
   dustOf.delete(id);
+  blackoutOf.delete(id);
 }

@@ -98,9 +98,15 @@ class StormController {
   /** Hay granizo ahora (para avisar cuando empieza). */
   private hailing = false;
   private readonly endListeners: ((reason: EndReason) => void)[] = [];
+  private readonly startListeners: (() => void)[] = [];
 
   onEnd(listener: (reason: EndReason) => void): void {
     this.endListeners.push(listener);
+  }
+
+  /** Antes de que empiece (o cambie de fuerza) una tormenta: así una tormenta nueva detiene el Apagón. */
+  onStart(listener: () => void): void {
+    this.startListeners.push(listener);
   }
 
   isActive(): boolean {
@@ -145,8 +151,15 @@ class StormController {
    */
   start(intensity: Intensity, source: StormSource): boolean {
     const profile = PROFILES[intensity];
+    if (this.state && source === "natural") return false;
+    for (const l of this.startListeners) {
+      try {
+        l();
+      } catch (e) {
+        logError("inicio:aviso", e);
+      }
+    }
     if (this.state) {
-      if (source === "natural") return false;
       const elapsed = elapsedForIntensity(this.state.elapsed, this.profile, profile);
       const plan = planStorm(profile, mathRng);
       this.state = { intensity, elapsed, source, plan, wavesFired: wavesBefore(plan, intensity, elapsed) };

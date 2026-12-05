@@ -2,7 +2,10 @@ import { Player, system, type Dimension, type Vector3 } from "@minecraft/server"
 import { PROFILES, isIntensity } from "../core/intensity.ts";
 import { MAX_TORNADOES } from "../core/tornado.ts";
 import { phaseLabel } from "../core/hud.ts";
+import { rollKind } from "../core/blackout.ts";
+import { mathRng } from "../core/random.ts";
 import { ballSpawnPoint, spawnBall } from "./ballLightning.ts";
+import { blackout } from "./blackout.ts";
 import { debrisCount, launchedCount } from "./debris.ts";
 import { findRod } from "./lightningRods.ts";
 import { guard, log } from "./log.ts";
@@ -24,6 +27,7 @@ import { forcePowerFlashes, spawnTornado } from "./tornado.ts";
  *   /scriptevent desastres:centella [x y z]
  *   /scriptevent desastres:natural ahora
  *   /scriptevent desastres:efecto <transformador|arcoiris|pared>
+ *   /scriptevent desastres:apagon [normal|enojado|parar|estado]
  */
 
 /** El tornado del comando baja a esta distancia frente al jugador. */
@@ -132,6 +136,19 @@ function handle(id: string, message: string, source: unknown): void {
       }
       return;
     }
+    case "desastres:apagon":
+      if (arg === "parar") {
+        if (!blackout.isActive()) return reply(source, "apagón: no hay");
+        blackout.stop("comando");
+        reply(source, "apagón detenido");
+      } else if (arg === "estado") {
+        reply(source, blackout.status());
+      } else if (arg === "" || arg === "normal" || arg === "enojado") {
+        reply(source, blackout.start(arg === "" ? rollKind(mathRng) : arg, "comando"));
+      } else {
+        reply(source, "apagón: normal, enojado, parar o estado");
+      }
+      return;
     case "desastres:natural":
       if (arg === "ahora") {
         forceNaturalNow();
