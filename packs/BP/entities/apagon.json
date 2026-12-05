@@ -1,0 +1,89 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "desastres:apagon",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "desastres:enojado": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "desastres:susto": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        }
+      }
+    },
+    "component_groups": {
+      "desastres:quitar": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "apagon",
+          "desastres",
+          "inanimate"
+        ]
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": "no"
+          }
+        ]
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:timer": {
+        "looping": false,
+        "time": 200,
+        "time_down_event": {
+          "event": "desastres:quitar"
+        }
+      },
+      "minecraft:collision_box": {
+        "width": 0.1,
+        "height": 0.1
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:custom_hit_test": {
+        "hitboxes": [
+          {
+            "pivot": [
+              0,
+              1000,
+              0
+            ],
+            "width": 0.01,
+            "height": 0.01
+          }
+        ]
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1
+      }
+    },
+    "events": {
+      "desastres:quitar": {
+        "add": {
+          "component_groups": [
+            "desastres:quitar"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Genera las nieblas de la tormenta: 6 niveles según la oscuridad, una verdosa para el aviso de tornado
 y la de polvo cerca de un tornado (3 densidades para cada nivel de oscuridad: polvo_<nivel>_<densidad>).
+Además, las del Apagón (negra casi total, negra y roja muy oscura).
 
-Las distancias son fracciones de la distancia de renderizado. "weather" es la niebla que se usa
+Las distancias de la tormenta son fracciones de la distancia de renderizado; las del Apagón van en
+bloques, para que se vea igual de cerrado con cualquier distancia. "weather" es la niebla que se usa
 mientras llueve (más cerrada).
 
 Uso: python3 tools/gen_fogs.py
@@ -31,6 +33,14 @@ FOGS: dict[str, tuple[tuple[float, float, str], tuple[float, float, str]]] = {
 DUST = (0.5, 0.42, 0.33)
 # Por densidad: cuánto se acerca el inicio y el fin de la niebla, y cuánto café se mezcla.
 DUST_LEVELS = {1: (0.5, 0.8, 0.35), 2: (0.25, 0.6, 0.55), 3: (0.0, 0.42, 0.72)}
+
+
+# Apagón: (inicio, fin, color) en bloques; igual en el aire, con lluvia y bajo el agua.
+FIXED_FOGS: dict[str, tuple[float, float, str]] = {
+    "apagon_negro": (2.5, 6.0, "#000000"),
+    "apagon": (5.0, 30.0, "#020203"),
+    "apagon_enojado": (4.0, 34.0, "#160000"),
+}
 
 
 def to_rgb(h: str) -> tuple[float, float, float]:
@@ -74,15 +84,28 @@ def fog(ident: str, air: tuple[float, float, str], weather: tuple[float, float, 
     }
 
 
+def fixed_fog(ident: str, start: float, end: float, color: str) -> dict:
+    part = {"fog_start": start, "fog_end": end, "fog_color": color, "render_distance_type": "fixed"}
+    return {
+        "format_version": "1.16.100",
+        "minecraft:fog_settings": {
+            "description": {"identifier": f"desastres:{ident}"},
+            "distance": {"air": part, "weather": part, "water": part},
+        },
+    }
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     fogs = all_fogs()
     for old in OUT.glob("*.json"):
-        if old.stem not in fogs:
+        if old.stem not in fogs and old.stem not in FIXED_FOGS:
             old.unlink()
     for ident, (air, weather) in fogs.items():
         (OUT / f"{ident}.json").write_text(json.dumps(fog(ident, air, weather), indent=2, ensure_ascii=False) + "\n")
-    print(f"{len(fogs)} nieblas")
+    for ident, (start, end, color) in FIXED_FOGS.items():
+        (OUT / f"{ident}.json").write_text(json.dumps(fixed_fog(ident, start, end, color), indent=2, ensure_ascii=False) + "\n")
+    print(f"{len(fogs) + len(FIXED_FOGS)} nieblas")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,51 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "desastres:apagon",
+      "materials": {
+        "default": "entity_alphablend",
+        "brillo": "entity_beam_additive"
+      },
+      "textures": {
+        "cuerpo": "textures/entity/desastres/apagon_cuerpo",
+        "cara": "textures/entity/desastres/apagon_cara",
+        "brillo_normal": "textures/entity/desastres/apagon_brillo_normal",
+        "brillo_enojado": "textures/entity/desastres/apagon_brillo_enojado"
+      },
+      "geometry": {
+        "default": "geometry.desastres.apagon"
+      },
+      "scripts": {
+        "scale": "q.property('desastres:enojado') ? 1.3 : 1.0",
+        "animate": [
+          "flotar",
+          "retorcer",
+          "temblor",
+          "efectos"
+        ],
+        "should_update_bones_and_effects_offscreen": "1.0",
+        "should_update_effects_offscreen": "1.0"
+      },
+      "animations": {
+        "flotar": "animation.desastres.apagon.flotar",
+        "retorcer": "animation.desastres.apagon.retorcer",
+        "temblor": "animation.desastres.apagon.temblor",
+        "parpadeo": "animation.desastres.apagon.parpadeo",
+        "susto": "animation.desastres.apagon.susto",
+        "efectos": "controller.animation.desastres.apagon.efectos"
+      },
+      "particle_effects": {
+        "cuerpo": "desastres:apagon_cuerpo",
+        "estela": "desastres:apagon_estela",
+        "ojo": "desastres:apagon_ojo",
+        "chispas": "desastres:apagon_chispas"
+      },
+      "render_controllers": [
+        "controller.render.desastres.apagon_cuerpo",
+        "controller.render.desastres.apagon_cara",
+        "controller.render.desastres.apagon_brillo"
+      ]
+    }
+  }
+}

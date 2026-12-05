@@ -54,6 +54,11 @@ export const PARTICLES = {
   transformadorChispas: "desastres:transformador_chispas",
   arcoiris: "desastres:arcoiris",
   rayoSol: "desastres:rayo_sol",
+  // El Apagón (las que van pegadas a la criatura las lanza su entidad cliente)
+  apagonOjos: "desastres:apagon_ojos",
+  apagonRafaga: "desastres:apagon_rafaga",
+  apagonCeniza: "desastres:apagon_ceniza",
+  apagonGrito: "desastres:apagon_grito",
 } as const;
 
 /** Niebla por nivel de oscuridad (índice = nivel - 1). */
@@ -90,6 +95,14 @@ export const FOG_DUST = [
 ] as const;
 /** Id propio con el que se apila nuestra niebla, para quitar solo la nuestra. */
 export const FOG_STACK_ID = "desastres_tormenta";
+/** Nieblas del Apagón (en bloques): casi total en el corte, y la de la persecución de cada versión. */
+export const FOG_APAGON = {
+  negro: "desastres:apagon_negro",
+  normal: "desastres:apagon",
+  enojado: "desastres:apagon_enojado",
+} as const;
+/** Pila propia de la niebla del Apagón: se pone y se quita sin tocar la de la tormenta. */
+export const FOG_APAGON_STACK = "desastres_apagon";
 
 export const SOUNDS = {
   truenoCercano: "desastres.trueno.cercano",
@@ -135,6 +148,7 @@ export const ENTITIES = {
   tornado: "desastres:tornado",
   escombro: "desastres:escombro",
   aura: "desastres:aura",
+  apagon: "desastres:apagon",
 } as const;
 
 /** Propiedades de las entidades (las lee el paquete de recursos). */
@@ -145,6 +159,8 @@ export const ENTITY_PROPS = {
   detalle: "desastres:detalle",
   tipo: "desastres:tipo",
   tam: "desastres:tam",
+  enojado: "desastres:enojado",
+  susto: "desastres:susto",
 } as const;
 
 export const ICONS = {
@@ -163,6 +179,8 @@ export const PROPS = {
   nextNatural: "desastres:siguiente_natural",
   /** En el jugador: hay una toma de cine en curso (para devolverle la cámara si se cierra el mundo). */
   shot: "desastres:toma",
+  /** El Apagón en curso (versión, hora de antes, si corría el ciclo): para dejar todo como estaba si se cierra el mundo. */
+  blackout: "desastres:apagon",
 } as const;
 
 /** Todas las variantes de pararrayos; las que no existan en la versión del juego se ignoran. */
@@ -179,5 +197,5 @@ export const LIGHTNING_RODS = [
 
 /** Entidades que no reciben daño ni cuentan como objetivo (objetos tirados, orbes, etc.). */
 export const IGNORED_ENTITIES = ["minecraft:item", "minecraft:xp_orb", "minecraft:lightning_bolt", "minecraft:arrow"];
-/** Familia de todas nuestras entidades (tornado, escombro, aura): nuestros rayos nunca las lastiman. */
+/** Familia de todas nuestras entidades (tornado, escombro, aura, apagón): nuestros rayos nunca las lastiman. */
 export const OUR_FAMILY = "desastres";

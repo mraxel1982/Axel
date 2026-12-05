@@ -374,10 +374,11 @@ def all_effects() -> list[tuple[str, dict]]:
 
 
 def main() -> None:
-    import part_efectos  # importados aquí: usan los ayudantes de este archivo
+    import part_apagon  # importados aquí: usan los ayudantes de este archivo
+    import part_efectos
     import part_supercelda
 
-    effects = all_effects() + part_supercelda.all_effects() + part_efectos.all_effects()
+    effects = all_effects() + part_supercelda.all_effects() + part_efectos.all_effects() + part_apagon.all_effects()
     names = [name for name, _ in effects]
     if len(names) != len(set(names)):
         raise SystemExit(f"partículas repetidas: {names}")

@@ -134,6 +134,112 @@
         "Texture.default"
       ],
       "ignore_lighting": true
+    },
+    "controller.render.desastres.apagon_cuerpo": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.cuerpo"
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "c0": true
+        },
+        {
+          "c1": true
+        },
+        {
+          "c2": true
+        },
+        {
+          "c3": true
+        },
+        {
+          "c4": true
+        }
+      ],
+      "uv_anim": {
+        "offset": [
+          0.0,
+          "q.life_time * -0.18"
+        ],
+        "scale": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "controller.render.desastres.apagon_cara": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.cara"
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "cara": true
+        }
+      ]
+    },
+    "controller.render.desastres.apagon_brillo": {
+      "arrays": {
+        "textures": {
+          "Array.brillos": [
+            "Texture.brillo_normal",
+            "Texture.brillo_enojado"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.brillo"
+        }
+      ],
+      "textures": [
+        "Array.brillos[q.property('desastres:enojado')]"
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "h0": true
+        },
+        {
+          "h1": true
+        },
+        {
+          "h2": true
+        },
+        {
+          "h3": true
+        },
+        {
+          "h4": true
+        },
+        {
+          "ojos": true
+        },
+        {
+          "boca": "q.property('desastres:susto')"
+        }
+      ],
+      "ignore_lighting": true
     }
   }
 }

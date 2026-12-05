@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera las entidades de la v2: tornado, escombro y aura del Núcleo.
+"""Genera las entidades: tornado, escombro, aura del Núcleo y la criatura del Apagón.
 
 Escribe, en el BP, las entidades de comportamiento y, en el RP, la entidad cliente, las geometrías
 (armadas con planos de grosor cero en anillos), animaciones, controladores y render controllers.
@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+import tex_apagon as AP
 import tex_supercelda as T
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -306,6 +307,179 @@ def aura_geometry() -> dict:
     }
 
 
+# ----------------------------------------------------------------------------- el Apagón
+
+# Columna de humo de unos 5 bloques: (base, alto, ancho) de cada tramo, en unidades de modelo
+# (16 = 1 bloque). Cada tramo son 3 planos cruzados de dos caras; el halo repite los planos un poco
+# más anchos con el contorno que brilla (aditivo), para que la silueta se vea en la niebla negra.
+SHADOW_SEGMENTS = ((0, 20, 12), (14, 22, 22), (30, 22, 32), (46, 20, 32), (60, 22, 26))
+SHADOW_HALO_GROW = 1.15
+
+
+def two_sided(uv: list, uv_size: list) -> dict:
+    face = {"uv": uv, "uv_size": uv_size}
+    return {"north": face, "south": face}
+
+
+def shadow_plane(y: float, h: float, w: float, angle: float, v: int) -> dict:
+    return {
+        "origin": [r3(-w / 2), y, 0],
+        "size": [r3(w), h, 0],
+        "pivot": [0, y, 0],
+        "rotation": [0, r3(angle), 0],
+        "uv": two_sided([0, v], [AP.BODY_UV_W, int(h * 2)]),
+    }
+
+
+def shadow_geometry() -> dict:
+    bones: list[dict] = [
+        {"name": "raiz", "pivot": [0, 0, 0]},
+        {"name": "cuerpo", "parent": "raiz", "pivot": [0, 0, 0]},
+        {"name": "halo", "parent": "raiz", "pivot": [0, 0, 0]},
+    ]
+    for k, (y, h, w) in enumerate(SHADOW_SEGMENTS):
+        span = AP.SIZE - 2 * h
+        body, rim = [], []
+        for i in range(3):
+            angle = i * 60 + k * 20
+            v = (k * 37 + i * 23) % span
+            body.append(shadow_plane(y, h, w, angle, v))
+            rim.append(shadow_plane(y, h, w * SHADOW_HALO_GROW, angle, (v + 11) % span))
+        bones.append({"name": f"c{k}", "parent": "cuerpo", "pivot": [0, y, 0], "cubes": body})
+        bones.append({"name": f"h{k}", "parent": "halo", "pivot": [0, y, 0], "cubes": rim})
+    # La cara mira al norte (-Z), como todo modelo de Bedrock; los ojos y la boca van apenas enfrente.
+    fx, fy, fw, fh = AP.FACE_UV
+    ex, ey, ew, eh = AP.EYES_UV
+    mx, my, mw, mh = AP.MOUTH_UV
+    bones += [
+        {"name": "cabeza", "parent": "raiz", "pivot": [0, 66, -16]},
+        {
+            "name": "cara",
+            "parent": "cabeza",
+            "pivot": [0, 65, -16.5],
+            "cubes": [{"origin": [-12, 50, -16.5], "size": [24, 30, 0], "uv": two_sided([fx, fy], [fw, fh])}],
+        },
+        {
+            "name": "ojos",
+            "parent": "cabeza",
+            "pivot": [0, 70, -16.8],
+            "cubes": [{"origin": [-12, 64, -16.8], "size": [24, 12, 0], "uv": two_sided([ex, ey], [ew, eh])}],
+            # En el centro de cada ojo de la textura (u 16 y 48 de 64, v 16 de 32).
+            "locators": {"ojo_izq": [-6, 70, -17.2], "ojo_der": [6, 70, -17.2]},
+        },
+        {
+            "name": "boca",
+            "parent": "cabeza",
+            "pivot": [0, 57.5, -17],
+            "cubes": [{"origin": [-11, 52, -17], "size": [22, 11, 0], "uv": two_sided([mx, my], [mw, mh])}],
+        },
+    ]
+    return {
+        "description": {
+            "identifier": "geometry.desastres.apagon",
+            "texture_width": AP.SIZE,
+            "texture_height": AP.SIZE,
+            "visible_bounds_width": 8,
+            "visible_bounds_height": 9,
+            "visible_bounds_offset": [0, 3.5, 0],
+        },
+        "bones": bones,
+    }
+
+
+def shadow_animations() -> dict:
+    # Cada tramo gira a su ritmo y para su lado, y respira: el humo se retuerce. El halo, igual que su tramo.
+    twist: dict = {}
+    for k, speed in enumerate((48, -34, 42, -30, 38)):
+        breathe = f"1 + 0.07 * math.sin(q.life_time * {150 + k * 23} + {k * 70})"
+        move = {"rotation": [0, f"q.life_time * {speed} + {k * 40}", 0], "scale": [breathe, 1, breathe]}
+        twist[f"c{k}"] = move
+        twist[f"h{k}"] = move
+    return {
+        "format_version": "1.8.0",
+        "animations": {
+            "animation.desastres.apagon.flotar": {
+                "loop": True,
+                "bones": {
+                    "raiz": {
+                        "position": [0, "2.5 + math.sin(q.life_time * 95) * 2.5", 0],
+                        "rotation": ["math.sin(q.life_time * 70) * 2", 0, "math.cos(q.life_time * 55) * 3"],
+                    }
+                },
+            },
+            "animation.desastres.apagon.retorcer": {"loop": True, "bones": twist},
+            # La cabeza tiembla poquito y se ladea despacio.
+            "animation.desastres.apagon.temblor": {
+                "loop": True,
+                "bones": {
+                    "cabeza": {
+                        "position": ["math.sin(q.life_time * 2400) * 0.3", "math.cos(q.life_time * 1900) * 0.25", 0],
+                        "rotation": [0, 0, "math.sin(q.life_time * 37) * 8 + math.sin(q.life_time * 1300) * 1.2"],
+                    }
+                },
+            },
+            # Parpadea cada 3.7 s (el brillo de los ojos, apagon_ojo, se apaga en el mismo momento).
+            "animation.desastres.apagon.parpadeo": {
+                "loop": True,
+                "animation_length": 3.7,
+                "bones": {
+                    "ojos": {
+                        "scale": {
+                            "0.0": [1, 1, 1],
+                            "2.96": [1, 1, 1],
+                            "3.02": [1, 0.08, 1],
+                            "3.08": [1, 0.08, 1],
+                            "3.14": [1, 1, 1],
+                            "3.7": [1, 1, 1],
+                        }
+                    }
+                },
+            },
+            # El susto: la cabeza se agranda de golpe, los ojos se abren de más y sale la sonrisa.
+            "animation.desastres.apagon.susto": {
+                "loop": "hold_on_last_frame",
+                "animation_length": 0.5,
+                "bones": {
+                    "cabeza": {"scale": {"0.0": [1, 1, 1], "0.12": [1.45, 1.45, 1.45], "0.3": [1.3, 1.3, 1.3], "0.5": [1.35, 1.35, 1.35]}},
+                    "ojos": {"scale": {"0.0": [1, 1, 1], "0.1": [1.25, 1.6, 1], "0.5": [1.2, 1.45, 1]}},
+                    "boca": {"scale": {"0.0": [0.6, 0.1, 1], "0.12": [1.1, 1.5, 1], "0.5": [1.05, 1.35, 1]}},
+                },
+            },
+        },
+    }
+
+
+def shadow_controller() -> dict:
+    # Las partículas pegadas reciben la versión y su tamaño (la enojada es 1.3 veces más grande).
+    pre = "variable.enojado = q.property('desastres:enojado') ? 1 : 0; variable.escala = q.property('desastres:enojado') ? 1.3 : 1.0;"
+
+    def fx(name: str, locator: str | None = None) -> dict:
+        e = {"effect": name, "pre_effect_script": pre}
+        if locator:
+            e["locator"] = locator
+        return e
+
+    eyes = [fx("ojo", "ojo_izq"), fx("ojo", "ojo_der")]
+    scare = "q.property('desastres:susto')"
+    return {
+        "format_version": "1.10.0",
+        "animation_controllers": {
+            "controller.animation.desastres.apagon.efectos": {
+                "initial_state": "normal",
+                "states": {
+                    "normal": {
+                        "animations": ["parpadeo"],
+                        "particle_effects": [fx("cuerpo"), fx("estela"), fx("chispas"), *eyes],
+                        "transitions": [{"susto": scare}],
+                    },
+                    # Pegada a la cara del jugador: sin humo enfrente, solo los ojos.
+                    "susto": {"animations": ["susto"], "particle_effects": eyes, "transitions": [{"normal": f"!{scare}"}]},
+                },
+            }
+        },
+    }
+
+
 # ----------------------------------------------------------------------------- animaciones
 
 
@@ -555,6 +729,16 @@ def behavior_entities() -> dict[str, dict]:
             10,
         ),
         "aura": bp_entity("desastres:aura", {}, DUMMY, 8),
+        # El script la mueve y la quita; si algo falla, se va sola (el Apagón dura menos de 2.5 min).
+        "apagon": bp_entity(
+            "desastres:apagon",
+            {
+                "desastres:enojado": {"type": "bool", "default": False, **sync},
+                "desastres:susto": {"type": "bool", "default": False, **sync},
+            },
+            DUMMY,
+            200,
+        ),
     }
 
 
@@ -643,6 +827,43 @@ def client_entities() -> dict[str, dict]:
                 "render_controllers": ["controller.render.desastres.aura"],
             },
         ),
+        "apagon": client(
+            "desastres:apagon",
+            {
+                "materials": {"default": "entity_alphablend", "brillo": "entity_beam_additive"},
+                "textures": {
+                    "cuerpo": "textures/entity/desastres/apagon_cuerpo",
+                    "cara": "textures/entity/desastres/apagon_cara",
+                    "brillo_normal": "textures/entity/desastres/apagon_brillo_normal",
+                    "brillo_enojado": "textures/entity/desastres/apagon_brillo_enojado",
+                },
+                "geometry": {"default": "geometry.desastres.apagon"},
+                "scripts": {
+                    "scale": "q.property('desastres:enojado') ? 1.3 : 1.0",
+                    "animate": ["flotar", "retorcer", "temblor", "efectos"],
+                    **offscreen,
+                },
+                "animations": {
+                    "flotar": "animation.desastres.apagon.flotar",
+                    "retorcer": "animation.desastres.apagon.retorcer",
+                    "temblor": "animation.desastres.apagon.temblor",
+                    "parpadeo": "animation.desastres.apagon.parpadeo",
+                    "susto": "animation.desastres.apagon.susto",
+                    "efectos": "controller.animation.desastres.apagon.efectos",
+                },
+                "particle_effects": {
+                    "cuerpo": "desastres:apagon_cuerpo",
+                    "estela": "desastres:apagon_estela",
+                    "ojo": "desastres:apagon_ojo",
+                    "chispas": "desastres:apagon_chispas",
+                },
+                "render_controllers": [
+                    "controller.render.desastres.apagon_cuerpo",
+                    "controller.render.desastres.apagon_cara",
+                    "controller.render.desastres.apagon_brillo",
+                ],
+            },
+        ),
     }
 
 
@@ -690,6 +911,35 @@ def render_controllers() -> dict:
                 "textures": ["Texture.default"],
                 "ignore_lighting": True,
             },
+            # El Apagón: las tres comparten geometría y mapa; cada una pinta solo sus huesos (la visibilidad
+            # no pasa de padre a hijo, por eso van uno por uno). El humo sube (su textura se repite en vertical).
+            "controller.render.desastres.apagon_cuerpo": {
+                "geometry": "Geometry.default",
+                "materials": [{"*": "Material.default"}],
+                "textures": ["Texture.cuerpo"],
+                "part_visibility": [{"*": False}, *({f"c{k}": True} for k in range(len(SHADOW_SEGMENTS)))],
+                "uv_anim": {"offset": [0.0, "q.life_time * -0.18"], "scale": [1.0, 1.0]},
+            },
+            "controller.render.desastres.apagon_cara": {
+                "geometry": "Geometry.default",
+                "materials": [{"*": "Material.default"}],
+                "textures": ["Texture.cara"],
+                "part_visibility": [{"*": False}, {"cara": True}],
+            },
+            # Contorno, ojos y sonrisa: aditivos y sin luz del mundo (brillan en lo oscuro). La sonrisa, solo en el susto.
+            "controller.render.desastres.apagon_brillo": {
+                "arrays": {"textures": {"Array.brillos": ["Texture.brillo_normal", "Texture.brillo_enojado"]}},
+                "geometry": "Geometry.default",
+                "materials": [{"*": "Material.brillo"}],
+                "textures": ["Array.brillos[q.property('desastres:enojado')]"],
+                "part_visibility": [
+                    {"*": False},
+                    *({f"h{k}": True} for k in range(len(SHADOW_SEGMENTS))),
+                    {"ojos": True},
+                    {"boca": "q.property('desastres:susto')"},
+                ],
+                "ignore_lighting": True,
+            },
         },
     }
 
@@ -703,12 +953,15 @@ def main() -> None:
         "tornado": [funnel_geometry("alto"), funnel_geometry("bajo"), cloud_geometry(), glow_geometry(), dust_band_geometry(), empty_geometry()],
         "escombro": [debris_geometry()],
         "aura": [aura_geometry()],
+        "apagon": [shadow_geometry()],
     }
     for name, geometries in geos.items():
         write(RP / "models" / "entity" / f"{name}.geo.json", {"format_version": "1.12.0", "minecraft:geometry": geometries})
     write(RP / "animations" / "tornado.animation.json", tornado_animations())
     write(RP / "animations" / "desastres.animation.json", simple_animations())
     write(RP / "animation_controllers" / "tornado.animation_controllers.json", tornado_controller())
+    write(RP / "animations" / "apagon.animation.json", shadow_animations())
+    write(RP / "animation_controllers" / "apagon.animation_controllers.json", shadow_controller())
     write(RP / "render_controllers" / "desastres.render_controllers.json", render_controllers())
     print("entidades generadas")
 

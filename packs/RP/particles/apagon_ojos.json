@@ -1,0 +1,57 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "desastres:apagon_ojos",
+      "basic_render_parameters": {
+        "material": "particles_add",
+        "texture": "textures/particle/desastres/apagon_ojos"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": "1"
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.05
+      },
+      "minecraft:emitter_shape_point": {
+        "offset": [
+          "variable.ox",
+          "variable.oy",
+          "variable.oz"
+        ]
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.max(variable.life, 0.05)"
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "math.max(variable.size, 0.05)",
+          "math.max(variable.size, 0.05) * 0.5 * math.clamp(variable.open, 0, 1)"
+        ],
+        "facing_camera_mode": "lookat_xyz",
+        "uv": {
+          "texture_width": 128,
+          "texture_height": 64,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            128,
+            64
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": [
+          "variable.r",
+          "variable.g",
+          "variable.b",
+          "variable.alpha * math.clamp(variable.particle_age / 0.08, 0, 1) * math.clamp((variable.particle_lifetime - variable.particle_age) / 0.08, 0, 1)"
+        ]
+      }
+    }
+  }
+}
