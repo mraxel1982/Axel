@@ -1,5 +1,5 @@
 import { EntityDamageCause, MolangVariableMap, system, world, type Dimension, type Entity, type Player, type Vector3 } from "@minecraft/server";
-import { tornadoShot, wantsShot } from "../core/cinema.ts";
+import { outbreakShot, tornadoShot, wantsShot, type OutbreakDrop } from "../core/cinema.ts";
 import { MAX_EMITTER_DISTANCE } from "../core/clouds.ts";
 import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Settings } from "../core/settings.ts";
@@ -22,6 +22,7 @@ import {
   launchVelocity,
   mobImpulse,
   newMotion,
+  planWave,
   playerKnockback,
   roarVolume,
   rollActiveTicks,
@@ -35,12 +36,11 @@ import {
   stepMotion,
   touchdownShake,
   tornadoStage,
-  waveGapTicks,
-  waveSpawnPoints,
   windForce,
   type TornadoMotion,
   type TornadoStage,
   type VecXZ,
+  type WaveDrop,
 } from "../core/tornado.ts";
 import { playShot, viewerOf } from "./cinema.ts";
 import { ENTITIES, ENTITY_PROPS, IGNORED_ENTITIES, OVERWORLD_ID, PARTICLES, SOUNDS } from "./constants.ts";
@@ -144,7 +144,7 @@ function spawnNear(dim: Dimension, players: readonly Player[], effect: string, a
 // ----------------------------------------------------------------------------- nacer
 
 export interface SpawnOptions {
-  /** Toma de cine para los jugadores en creativo (la del primer tornado de cada oleada). */
+  /** Toma de cine de este tornado para los jugadores en creativo (el que se baja a mano; las oleadas llevan la del brote). */
   readonly shot: boolean;
 }
 
@@ -207,26 +207,43 @@ function anyOverworldPlayer(): Player | undefined {
 }
 
 /**
- * Oleada: los tornados bajan uno tras otro (1-3 s entre cada uno) del lado de donde viene la tormenta,
- * alrededor de `anchor`. El primero que baja lleva la toma de cine.
+ * Toma del brote para quien esté en creativo y a la vista: un corte a cada tornado que va a tocar el
+ * suelo. Solo entran los que de verdad pueden bajar (lugar cargado y lugar libre entre los MAX_TORNADOES).
+ */
+function startOutbreakShots(dim: Dimension, plan: readonly WaveDrop[], room: number, settings: Settings): void {
+  if (!settings.tomasDeCine) return;
+  const drops: OutbreakDrop[] = [];
+  for (const { delay, point } of plan.slice(0, Math.max(0, room))) {
+    const y = groundAt(dim, point.x, point.z);
+    if (y !== undefined) drops.push({ touchAt: delay + DESCEND_TICKS, target: { x: point.x, y, z: point.z } });
+  }
+  if (drops.length === 0) return;
+  for (const p of dim.getPlayers()) {
+    const nearest = Math.min(...drops.map((d) => distance(p.location, d.target)));
+    if (!wantsShot(p.getGameMode(), nearest, settings.tomasDeCine)) continue;
+    playShot(p, outbreakShot(drops, viewerOf(p)));
+  }
+}
+
+/**
+ * Oleada (brote): los tornados bajan uno tras otro, cada 0.6-1.8 s, del lado de donde viene la
+ * tormenta, alrededor de `anchor`. Quien esté en creativo ve la toma del brote con un corte a cada uno.
  */
 export function startWave(anchor: Player, count: number, windAngle: number): void {
-  const points = waveSpawnPoints(anchor.location, count, windAngle, mathRng);
+  const dim = overworld();
+  const plan = planWave(anchor.location, count, windAngle, mathRng);
+  const room = MAX_TORNADOES - tornadoes.size - pending.size;
   const anchorId = anchor.id;
-  let shotDone = false;
-  let delay = 0;
-  points.forEach((point, i) => {
+  for (const { delay, point } of plan) {
     const land = (): void => {
       const who = world.getEntity(anchorId);
       const a = who?.isValid && who.dimension.id === OVERWORLD_ID ? (who as Player) : anyOverworldPlayer();
-      if (!a) return;
-      if (spawnTornado(overworld(), point, a, { shot: !shotDone })) shotDone = true;
+      if (a) spawnTornado(dim, point, a, { shot: false });
     };
-    if (i === 0) {
+    if (delay <= 0) {
       land();
-      return;
+      continue;
     }
-    delay += waveGapTicks(mathRng);
     const run = system.runTimeout(
       guard("tornado:oleada", () => {
         pending.delete(run);
@@ -235,7 +252,8 @@ export function startWave(anchor: Player, count: number, windAngle: number): voi
       delay,
     );
     pending.add(run);
-  });
+  }
+  startOutbreakShots(dim, plan, room, getSettings());
 }
 
 // ----------------------------------------------------------------------------- subir y quitar

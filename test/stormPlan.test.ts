@@ -10,14 +10,17 @@ test("a weak storm has no hail and no tornadoes", () => {
   assert.deepEqual(plan, { tornadoes: [], hail: [] });
 });
 
-test("a strong storm plans one hail episode and one wave of 1-2 tornadoes", () => {
-  for (let seed = 1; seed < 60; seed++) {
+test("a strong storm plans two waves and 3–5 tornadoes", () => {
+  for (let seed = 1; seed < 80; seed++) {
     const plan = planStorm(PROFILES.fuerte, createRng(seed));
     assert.equal(plan.hail.length, 1);
-    assert.equal(plan.tornadoes.length, 1);
-    const w = plan.tornadoes[0]!;
-    assert.ok(w.at >= 0.45 && w.at <= 0.75, `at ${w.at}`);
-    assert.ok(w.count >= 1 && w.count <= 2);
+    assert.equal(plan.tornadoes.length, 2);
+    const [a, b] = plan.tornadoes as [{ at: number; count: number }, { at: number; count: number }];
+    assert.ok(a.at >= 0.35 && a.at <= 0.55, `at ${a.at}`);
+    assert.ok(b.at >= 0.6 && b.at <= 0.85, `at ${b.at}`);
+    assert.ok(a.count >= 1 && a.count <= 2 && b.count >= 2 && b.count <= 3);
+    const total = a.count + b.count;
+    assert.ok(total >= 3 && total <= 5, `total ${total}`);
     const h = plan.hail[0]!;
     assert.ok(h.start >= 0.25 && h.start <= 0.4);
     const seconds = ((h.end - h.start) * PROFILES.fuerte.stormTicks) / 20;
@@ -25,16 +28,31 @@ test("a strong storm plans one hail episode and one wave of 1-2 tornadoes", () =
   }
 });
 
-test("an extreme storm plans two hail episodes and 3-5 tornadoes in two waves", () => {
-  for (let seed = 1; seed < 60; seed++) {
+test("an extreme storm plans three waves and 8–12 tornadoes", () => {
+  const totals = new Set<number>();
+  for (let seed = 1; seed < 200; seed++) {
     const plan = planStorm(PROFILES.extrema, createRng(seed));
     assert.equal(plan.hail.length, 2);
-    assert.equal(plan.tornadoes.length, 2);
+    assert.equal(plan.tornadoes.length, 3);
+    const windows = [[0.25, 0.4], [0.45, 0.6], [0.68, 0.85]];
+    const counts = [[2, 3], [3, 4], [3, 5]];
+    plan.tornadoes.forEach((w, i) => {
+      assert.ok(w.at >= windows[i]![0]! && w.at <= windows[i]![1]!, `wave ${i} at ${w.at}`);
+      assert.ok(w.count >= counts[i]![0]! && w.count <= counts[i]![1]!, `wave ${i} count ${w.count}`);
+    });
     const total = plan.tornadoes.reduce((n, w) => n + w.count, 0);
-    assert.ok(total >= 3 && total <= 5, `total ${total}`);
-    assert.ok(plan.tornadoes[0]!.at < plan.tornadoes[1]!.at);
+    assert.ok(total >= 8 && total <= 12, `total ${total}`);
+    totals.add(total);
     for (const h of plan.hail) assert.ok(h.end <= 0.98 && h.start < h.end);
   }
+  assert.ok(totals.has(8) && totals.has(12), `totals ${[...totals].join(",")}`);
+});
+
+test("a stored v2 extreme plan still validates", () => {
+  const v2 = { tornadoes: [{ at: 0.48, count: 3 }, { at: 0.7, count: 2 }], hail: [{ start: 0.2, end: 0.3 }, { start: 0.6, end: 0.68 }] };
+  assert.equal(isStormPlan(v2), true);
+  // Y una oleada de 5 (la más grande del brote) también.
+  assert.equal(isStormPlan({ tornadoes: [{ at: 0.7, count: 5 }], hail: [] }), true);
 });
 
 test("isStormPlan validates stored plans", () => {

@@ -19,8 +19,8 @@ test("profiles carry the spec durations", () => {
 test("only strong and extreme storms bring hail and tornadoes", () => {
   assert.equal(PROFILES.debil.tornadoWaves.length, 0);
   assert.equal(PROFILES.debil.hail.length, 0);
-  assert.equal(PROFILES.fuerte.tornadoWaves.length, 1);
-  assert.equal(PROFILES.extrema.tornadoWaves.length, 2);
+  assert.equal(PROFILES.fuerte.tornadoWaves.length, 2);
+  assert.equal(PROFILES.extrema.tornadoWaves.length, 3);
   assert.equal(PROFILES.extrema.hail.length, 2);
   assert.ok(PROFILES.debil.windScale < PROFILES.fuerte.windScale && PROFILES.fuerte.windScale < PROFILES.extrema.windScale);
   assert.equal(PROFILES.extrema.maxDarkness, 1);

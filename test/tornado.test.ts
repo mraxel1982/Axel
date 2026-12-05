@@ -7,7 +7,6 @@ import {
   DESCEND_TICKS,
   LAND_CHANCE,
   LEASH,
-  LIFT_TICKS,
   MAX_TORNADOES,
   PLAYER_LIFT_CAP,
   PUSH_INTERVAL,
@@ -36,6 +35,7 @@ import {
   landsAsBlock,
   launchVelocity,
   newMotion,
+  planWave,
   ripProbability,
   roarVolume,
   rollActiveTicks,
@@ -49,25 +49,28 @@ import {
   windForce,
 } from "../src/core/tornado.ts";
 
-test("a tornado descends for 2 s, stays active, then lifts for 2.5 s", () => {
-  assert.equal(DESCEND_TICKS, 40);
-  assert.equal(LIFT_TICKS, 50);
+test("a tornado descends for 1.5 s, stays active, then ropes out for 4.5 s", () => {
+  // La subida larga (4.5 s) llega en la tarea 10; aquí solo la bajada rápida.
+  assert.equal(DESCEND_TICKS, 30);
   assert.equal(tornadoStage(0, 600), "bajando");
-  assert.equal(tornadoStage(39, 600), "bajando");
-  assert.equal(tornadoStage(40, 600), "activo");
-  assert.equal(tornadoStage(639, 600), "activo");
-  assert.equal(tornadoStage(640, 600), "subiendo");
-  assert.equal(tornadoStage(689, 600), "subiendo");
-  assert.equal(tornadoStage(690, 600), "fin");
+  assert.equal(tornadoStage(29, 600), "bajando");
+  assert.equal(tornadoStage(30, 600), "activo");
+  assert.equal(tornadoStage(629, 600), "activo");
+  assert.equal(tornadoStage(630, 600), "subiendo");
   assert.deepEqual(["bajando", "activo", "subiendo", "fin"].map((s) => stageCode(s as never)), [0, 1, 2, 2]);
 });
 
-test("active time is 30-55 s", () => {
+test("active time is 35–70 s", () => {
   const rng = createRng(4);
-  for (let i = 0; i < 200; i++) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < 400; i++) {
     const t = rollActiveTicks(rng);
-    assert.ok(t >= 600 && t <= 1100, `ticks ${t}`);
+    assert.ok(t >= 700 && t <= 1400, `ticks ${t}`);
+    min = Math.min(min, t);
+    max = Math.max(max, t);
   }
+  assert.ok(max - min > 400, `spread ${min}..${max}`);
 });
 
 test("motion wanders around the anchor without leaving the leash and turns smoothly", () => {
@@ -94,19 +97,41 @@ test("a tornado far from its anchor is stranded", () => {
   assert.equal(isStranded(m, { x: LEASH * 2 + 1, z: 0 }), true);
 });
 
-test("wave spawn points sit 26-44 blocks away and apart from each other", () => {
-  for (let seed = 1; seed < 40; seed++) {
+test("wave spawn points sit 24–60 blocks away and 22 apart", () => {
+  for (let seed = 1; seed < 120; seed++) {
     const rng = createRng(seed);
     const anchor = { x: 10, z: 10 };
-    const pts = waveSpawnPoints(anchor, 3, 1.2, rng);
-    assert.equal(pts.length, 3);
+    const wind = (seed * 0.7) % (Math.PI * 2);
+    const pts = waveSpawnPoints(anchor, 5, wind, rng);
+    assert.equal(pts.length, 5);
     for (const p of pts) {
       const d = Math.hypot(p.x - anchor.x, p.z - anchor.z);
-      assert.ok(d >= 26 - 1e-9 && d <= 44 + 1e-9, `d ${d}`);
+      assert.ok(d >= 24 - 1e-9 && d <= 60 + 1e-9, `d ${d}`);
     }
     for (let i = 0; i < pts.length; i++)
-      for (let j = i + 1; j < pts.length; j++) assert.ok(Math.hypot(pts[i]!.x - pts[j]!.x, pts[i]!.z - pts[j]!.z) >= 14);
+      for (let j = i + 1; j < pts.length; j++) {
+        const gap = Math.hypot(pts[i]!.x - pts[j]!.x, pts[i]!.z - pts[j]!.z);
+        assert.ok(gap >= 22, `seed ${seed}: gap ${gap}`);
+      }
   }
+});
+
+test("planWave delays add up from 0", () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const rng = createRng(seed);
+    const plan = planWave({ x: 0, z: 0 }, 4, 1, rng);
+    assert.equal(plan.length, 4);
+    assert.equal(plan[0]!.delay, 0);
+    for (let i = 1; i < plan.length; i++) {
+      const gap = plan[i]!.delay - plan[i - 1]!.delay;
+      assert.ok(gap >= 12 && gap <= 36, `gap ${gap}`);
+    }
+    for (const { point } of plan) {
+      const d = Math.hypot(point.x, point.z);
+      assert.ok(d >= 24 - 1e-9 && d <= 60 + 1e-9, `d ${d}`);
+    }
+  }
+  assert.deepEqual(planWave({ x: 0, z: 0 }, 0, 1, createRng(1)), []);
 });
 
 test("wind force pulls inward, spins counter-clockwise and lifts in the core", () => {
@@ -293,13 +318,13 @@ test("tornadoes are born at a scale the attached particles are calibrated for", 
   }
 });
 
-test("tornadoes of a wave come down 1-3 s apart and never more than six at once", () => {
+test("tornadoes of a wave come down 0.6–1.8 s apart and never more than twelve at once", () => {
   const rng = createRng(5);
   for (let i = 0; i < 200; i++) {
     const g = waveGapTicks(rng);
-    assert.ok(Number.isInteger(g) && g >= 20 && g <= 60, `gap ${g}`);
+    assert.ok(Number.isInteger(g) && g >= 12 && g <= 36, `gap ${g}`);
   }
-  assert.equal(MAX_TORNADOES, 6);
+  assert.equal(MAX_TORNADOES, 12);
 });
 
 test("pushes every other tick carry two ticks of wind", () => {

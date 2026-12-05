@@ -102,7 +102,10 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     windScale: 0.85,
     maxDarkness: 0.95,
     multiStrikeChance: 0.05,
-    tornadoWaves: [{ window: [0.45, 0.75], count: [1, 2] }],
+    tornadoWaves: [
+      { window: [0.35, 0.55], count: [1, 2] },
+      { window: [0.6, 0.85], count: [2, 3] },
+    ],
     hail: [{ window: [0.25, 0.4], seconds: [30, 45] }],
     furyMax: 0.6,
     gustPush: 0.35,
@@ -128,8 +131,9 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     maxDarkness: 1,
     multiStrikeChance: 0.12,
     tornadoWaves: [
-      { window: [0.35, 0.6], count: [2, 3] },
-      { window: [0.62, 0.85], count: [1, 2] },
+      { window: [0.25, 0.4], count: [2, 3] },
+      { window: [0.45, 0.6], count: [3, 4] },
+      { window: [0.68, 0.85], count: [3, 5] },
     ],
     hail: [
       { window: [0.18, 0.32], seconds: [30, 50] },

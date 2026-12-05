@@ -272,7 +272,7 @@ def main() -> int:
             time.sleep(5)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta")
             mark = s.mark()
-            s.expect("scriptevent desastres:tormenta fuerte", r"\[Desastres\] tormenta iniciada: fuerte \(debug\), granizo 1, tornados [12]$")
+            s.expect("scriptevent desastres:tormenta fuerte", r"\[Desastres\] tormenta iniciada: fuerte \(debug\), granizo 1, tornados [12]\+[23]$")
             try:
                 # Una tormenta nueva se anuncia con su título ("Se nubla el cielo"), no como reanudada.
                 s.wait_for(r"\[Desastres\] fase nubes$", 5, mark)

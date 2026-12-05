@@ -1,6 +1,7 @@
 import { EasingType, HudVisibility, InputPermissionCategory, system, type Player } from "@minecraft/server";
-import type { Shot, Viewer } from "../core/cinema.ts";
+import type { Shot, ShotKey, Viewer } from "../core/cinema.ts";
 import { PROPS } from "./constants.ts";
+import { shake } from "./feedback.ts";
 import { guard, logError } from "./log.ts";
 
 /**
@@ -12,6 +13,34 @@ import { guard, logError } from "./log.ts";
 const active = new Map<string, number[]>();
 
 const FREE_CAMERA = "minecraft:free";
+
+/** Toque de un tornado en la toma: temblor y un velo de polvo café que entra de golpe y se disipa. */
+const IMPACT_SHAKE = 0.9;
+const IMPACT_SHAKE_SECONDS = 0.5;
+const IMPACT_DUST = { red: 0.4, green: 0.31, blue: 0.2 };
+
+function impactHit(player: Player): void {
+  shake(player, IMPACT_SHAKE, IMPACT_SHAKE_SECONDS);
+  try {
+    player.camera.fade({ fadeColor: IMPACT_DUST, fadeTime: { fadeInTime: 0.04, holdTime: 0.06, fadeOutTime: 0.45 } });
+  } catch {
+    // Sin velo si la cámara no está disponible.
+  }
+}
+
+/** Mueve la cámara a la llave: de golpe si es un corte (`ease` 0), suavizado si no; el toque no la mueve. */
+function applyKey(player: Player, key: ShotKey): void {
+  if (key.impact) {
+    impactHit(player);
+    return;
+  }
+  player.camera.setCamera(
+    FREE_CAMERA,
+    key.ease > 0
+      ? { location: key.location, facingLocation: key.facing, easeOptions: { easeTime: key.ease, easeType: EasingType.InOutSine } }
+      : { location: key.location, facingLocation: key.facing },
+  );
+}
 
 export function viewerOf(player: Player): Viewer {
   return { eye: player.getHeadLocation(), look: player.getViewDirection() };
@@ -53,12 +82,7 @@ export function playShot(player: Player, shot: Shot): boolean {
     lockPlayer(player, true);
     for (const key of shot.keys) {
       const apply = (): void => {
-        if (!player.isValid) return;
-        player.camera.setCamera(FREE_CAMERA, {
-          location: key.location,
-          facingLocation: key.facing,
-          easeOptions: { easeTime: key.ease, easeType: EasingType.InOutSine },
-        });
+        if (player.isValid) applyKey(player, key);
       };
       if (key.at <= 0) apply();
       else runs.push(system.runTimeout(guard("cine:toma", apply), key.at));

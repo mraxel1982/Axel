@@ -14,8 +14,8 @@ export interface VecXZ {
 
 // ----------------------------------------------------------------------------- vida
 
-/** El embudo tarda 2 s en llegar al suelo y 2.5 s en subir de regreso. */
-export const DESCEND_TICKS = 40;
+/** El embudo tarda 1.5 s en llegar al suelo y 2.5 s en subir de regreso. */
+export const DESCEND_TICKS = 30;
 export const LIFT_TICKS = 50;
 
 export type TornadoStage = "bajando" | "activo" | "subiendo" | "fin";
@@ -32,9 +32,9 @@ export function stageCode(stage: TornadoStage): 0 | 1 | 2 {
   return stage === "bajando" ? 0 : stage === "activo" ? 1 : 2;
 }
 
-/** 30-55 s tocando el suelo. */
+/** 35-70 s tocando el suelo. */
 export function rollActiveTicks(rng: Rng): number {
-  return int(rng, 600, 1100);
+  return int(rng, 700, 1400);
 }
 
 /** Tamaño al nacer: las partículas pegadas al embudo están calibradas para este rango. */
@@ -44,13 +44,13 @@ export function rollScale(rng: Rng): number {
   return range(rng, SCALE_RANGE[0], SCALE_RANGE[1]);
 }
 
-/** Entre un tornado y el siguiente de la misma oleada: 1-3 s. */
+/** Entre un tornado y el siguiente de la misma oleada: 0.6-1.8 s (un brote, no uno por uno). */
 export function waveGapTicks(rng: Rng): number {
-  return int(rng, 20, 60);
+  return int(rng, 12, 36);
 }
 
-/** Nunca más de estos tornados a la vez (rendimiento en celular). */
-export const MAX_TORNADOES = 6;
+/** Nunca más de estos tornados a la vez (tres oleadas del brote extremo encimadas). */
+export const MAX_TORNADOES = 12;
 
 /** Cada cuántos ticks se busca el suelo bajo el tornado. */
 export const GROUND_CHECK_INTERVAL = 4;
@@ -142,30 +142,68 @@ export function isStranded(m: TornadoMotion, anchor: VecXZ): boolean {
   return Math.hypot(m.x - anchor.x, m.z - anchor.z) > LEASH * 2;
 }
 
-/** Dónde bajan los tornados de una oleada: a 26-44 bloques, del lado de donde viene la tormenta. */
+/** Los tornados de una oleada bajan a esta distancia del ancla (bloques). */
+const WAVE_RING: readonly [number, number] = [24, 60];
+/** ...en un abanico de ±2.2 rad alrededor de la dirección de donde viene la tormenta... */
+const WAVE_SPREAD = 2.2;
+/** ...y nunca a menos de esto uno de otro. */
+const WAVE_MIN_GAP = 22;
+const WAVE_ATTEMPTS = 40;
+
+function ringPoint(anchor: VecXZ, angle: number, r: number): VecXZ {
+  return { x: anchor.x + Math.cos(angle) * r, z: anchor.z + Math.sin(angle) * r };
+}
+
+function gapTo(points: readonly VecXZ[], p: VecXZ): number {
+  return points.reduce((g, q) => Math.min(g, Math.hypot(p.x - q.x, p.z - q.z)), Infinity);
+}
+
+/**
+ * Dónde bajan los tornados de una oleada: a 24-60 bloques del ancla, del lado de donde viene la
+ * tormenta (±2.2 rad), separados al menos 22 bloques. Si el abanico se llena se usa todo el anillo, y
+ * si aun así no cabe, el punto del anillo más alejado de los demás.
+ */
 export function waveSpawnPoints(anchor: VecXZ, count: number, windAngle: number, rng: Rng): VecXZ[] {
   const points: VecXZ[] = [];
   const upwind = windAngle + Math.PI;
   for (let i = 0; i < count; i++) {
-    let best: VecXZ | undefined;
-    let bestGap = -1;
-    for (let attempt = 0; attempt < 24; attempt++) {
-      const a = upwind + range(rng, -1.25, 1.25) * (attempt < 12 ? 1 : 2.5);
-      const r = range(rng, 26, 44);
-      const p = { x: anchor.x + Math.cos(a) * r, z: anchor.z + Math.sin(a) * r };
-      const gap = points.reduce((g, q) => Math.min(g, Math.hypot(p.x - q.x, p.z - q.z)), Infinity);
-      if (gap >= 18) {
-        best = p;
-        break;
-      }
-      if (gap > bestGap) {
-        bestGap = gap;
-        best = p;
+    let found: VecXZ | undefined;
+    for (let attempt = 0; attempt < WAVE_ATTEMPTS * 2 && !found; attempt++) {
+      const spread = attempt < WAVE_ATTEMPTS ? range(rng, -WAVE_SPREAD, WAVE_SPREAD) : range(rng, -Math.PI, Math.PI);
+      const p = ringPoint(anchor, upwind + spread, range(rng, WAVE_RING[0], WAVE_RING[1]));
+      if (gapTo(points, p) >= WAVE_MIN_GAP) found = p;
+    }
+    if (!found) {
+      let bestGap = -1;
+      for (let a = 0; a < 72; a++) {
+        for (let r = WAVE_RING[0]; r <= WAVE_RING[1]; r += 4) {
+          const p = ringPoint(anchor, upwind + (a * Math.PI) / 36, r);
+          const gap = gapTo(points, p);
+          if (gap > bestGap) {
+            bestGap = gap;
+            found = p;
+          }
+        }
       }
     }
-    points.push(best!);
+    points.push(found!);
   }
   return points;
+}
+
+export interface WaveDrop {
+  /** Ticks desde que empieza la oleada. */
+  readonly delay: number;
+  readonly point: VecXZ;
+}
+
+/** La oleada completa: dónde baja cada tornado y cuándo (el primero ya, los demás cada 0.6-1.8 s). */
+export function planWave(anchor: VecXZ, count: number, windAngle: number, rng: Rng): WaveDrop[] {
+  let delay = 0;
+  return waveSpawnPoints(anchor, count, windAngle, rng).map((point, i) => {
+    if (i > 0) delay += waveGapTicks(rng);
+    return { delay, point };
+  });
 }
 
 // ----------------------------------------------------------------------------- fuerzas

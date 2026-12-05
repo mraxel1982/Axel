@@ -67,6 +67,8 @@ const MIN_STRIKE_GAP = 4;
 const COLUMNS_BY_QUALITY = { baja: 3, normal: 4, alta: 6, maxima: 8 } as const;
 /** Oleada extra (comando "oleada") cuando el plan ya no tiene: dos tornados. */
 const EXTRA_WAVE_COUNT = 2;
+/** Con tantos tornados en la oleada el aviso dice "¡BROTE DE TORNADOS!". */
+const OUTBREAK_TITLE_FROM = 3;
 /** Granizo forzado con el comando: 30 s. */
 const FORCED_HAIL_TICKS = 600;
 
@@ -465,7 +467,12 @@ class StormController {
     this.calm = { wave, count, until: now + CALM_TICKS, anchorId: anchor.id };
     for (const p of overworld().getPlayers()) {
       try {
-        p.onScreenDisplay.setTitle("§4§l¡TORNADO!", { fadeInDuration: 5, stayDuration: 80, fadeOutDuration: 20, subtitle: "§7Busca refugio bajo tierra" });
+        p.onScreenDisplay.setTitle(count >= OUTBREAK_TITLE_FROM ? "§4§l¡BROTE DE TORNADOS!" : "§4§l¡TORNADO!", {
+          fadeInDuration: 5,
+          stayDuration: 80,
+          fadeOutDuration: 20,
+          subtitle: "§7Busca refugio bajo tierra",
+        });
         p.playSound(SOUNDS.sirena, { volume: 1 });
         p.playSound(SOUNDS.calma, { volume: 0.9 });
         p.playSound(SOUNDS.aullido, { volume: 0.7, pitch: 0.8 });
