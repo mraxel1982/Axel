@@ -302,7 +302,6 @@ function dryLightning(s: Shadow, players: readonly Player[], quality: Quality): 
     maxSegments: BOLT_SEGMENTS[quality],
   });
   try {
-    drawFlickeringBolt(s.dim, segments, "suelo", quality);
     impactEffects(s.dim, ground, false, quality);
   } catch {
     // Zona sin cargar.
@@ -312,6 +311,8 @@ function dryLightning(s: Shadow, players: readonly Player[], quality: Quality): 
     const d = distance(p.location, ground);
     if (d > 160) continue;
     try {
+      // Cada quien lo ve desde un emisor cercano (así se ve aunque esté lejos).
+      drawFlickeringBolt(p, segments, "suelo", quality, undefined, { near: p.location });
       playThunder(p, ground, { close: d < 50, muffled: shelterOf(p, now).shelter.underground });
     } catch {
       // Un jugador que se acaba de ir.

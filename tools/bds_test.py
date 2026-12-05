@@ -4,9 +4,9 @@
 Uso: python3 tools/bds_test.py /ruta/a/bedrock-server
 
 Copia los paquetes a un mundo plano nuevo, arranca el servidor, ejecuta los comandos de prueba
-(fases de la tormenta, granizo, rayos, Núcleo de Tormenta, centella, tornados, oleada y escombros),
-reinicia el servidor a media tormenta y a medio tornado, y revisa que no haya errores de contenido
-ni de scripts. Sale con código 1 si algo falla.
+(fases de la tormenta, granizo, rayos, Núcleo de Tormenta, centella, tornados, oleada, escombros y el
+Apagón), reinicia el servidor a media tormenta, a medio tornado y a medio apagón, y revisa que no haya
+errores de contenido ni de scripts. Sale con código 1 si algo falla.
 """
 from __future__ import annotations
 
@@ -265,8 +265,11 @@ def main() -> int:
         s = Server(bds, log)
         try:
             s.start()
-            s.wait_for(r"\[Desastres\] cargado v3\.1\.0", 30)
-            print("  ok  scripts cargados (v3.1.0)")
+            s.wait_for(r"\[Desastres\] cargado v3\.2\.0", 30)
+            print("  ok  scripts cargados (v3.2.0)")
+            # Sin mobs naturales: los zombis que salen con la lluvia o la noche del Apagón matarían a los
+            # jugadores simulados (que no se mueven) antes de que la prueba vea lo que busca.
+            s.expect("gamerule domobspawning false", r"(?i)domobspawning")
             # Área siempre cargada que cubre todo el recorrido de los tornados (correa de 64 bloques).
             s.send("tickingarea add -64 -64 -64 63 0 63 prueba")
             time.sleep(5)
@@ -367,7 +370,8 @@ def main() -> int:
             s.stop()
             all_lines += s.lines
         # ----------------------------------------------------------- reinicio a medio tornado
-        print("3) reinicio a medio tornado: se borran los que quedaron, y la tormenta termina")
+        print("3) reinicio a medio tornado: se borran los que quedaron, la tormenta termina y se va la luz")
+        daytime_before: int | None = None
         s = Server(bds, log)
         try:
             s.start()
@@ -375,19 +379,77 @@ def main() -> int:
             time.sleep(6)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta .* tornados 0 .* huérfanos borrados [1-9]\d*")
             print("  ok  no quedó ningún tornado viejo")
-            s.expect("scriptevent prueba:jugador supervivencia 0 -60 0", r"\[Prueba\] jugador simulado Prueba1")
+            # En creativo: el tornado de al lado no lo mata antes de que empiece la persecución.
+            s.expect("scriptevent prueba:jugador creativo 0 -60 0", r"\[Prueba\] jugador simulado Prueba1")
             s.expect("scriptevent desastres:tornado -15 -60 5", r"\[Desastres\] tornado en -15\.0 5\.0")
             time.sleep(3)
             s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: Se aleja")
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · alejandose")
+            mark = s.mark()
             s.expect("scriptevent desastres:tormenta adelantar", r"\[Desastres\] fase adelantada: fin")
-            s.wait_for(r"\[Desastres\] tormenta terminada: extrema \(fin\)", 5)
+            s.wait_for(r"\[Desastres\] tormenta terminada: extrema \(fin\)", 5, mark)
+            # Al terminar sola, se va la luz (el Apagón empieza 3 s después, ya leído el título).
+            s.wait_for(r"\[Desastres\] apagón empieza: (normal|enojado) \(tormenta\)$", 5, mark)
+            line = s.expect("time query daytime", r"Daytime is \d+")
+            daytime_before = int(re.search(r"Daytime is (\d+)", line).group(1))
+            print(f"  ok  al terminar la tormenta empieza el Apagón (hora {daytime_before})")
             time.sleep(7)  # los tornados se recogen en cuerda (4.5 s) y se quitan
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta · tornados 0")
             print("  ok  al terminar, los tornados se recogen en cuerda y desaparecen")
-            s.expect("scriptevent prueba:salir", r"\[Prueba\] jugadores simulados fuera")
+            s.wait_for(r"\[Desastres\] apagón: persecución$", 20, mark)
+            s.expect("scriptevent desastres:apagon estado", r"\[Desastres\] estado: apagón (normal|enojado) · persecución · ")
+            line = s.expect("time query daytime", r"Daytime is \d+")
+            if not 18000 <= int(re.search(r"Daytime is (\d+)", line).group(1)) < 21000:
+                raise AssertionError(f"durante el Apagón no es de noche: {line}")
+            print("  ok  persecución a medianoche; se apaga el servidor a la mitad")
+            time.sleep(2)
         except AssertionError as e:
             failures.append(f"sesión 3: {e}")
+        finally:
+            s.stop()
+            all_lines += s.lines
+        # ----------------------------------------------------------- reinicio a medio apagón
+        print("4) reinicio a medio apagón: vuelve la hora; atrapa, se detiene y una tormenta lo corta")
+        s = Server(bds, log)
+        try:
+            s.start()
+            s.wait_for(r"\[Desastres\] apagón: se limpió lo que quedó de antes$", 30)
+            time.sleep(3)
+            line = s.expect("time query daytime", r"Daytime is \d+")
+            daytime = int(re.search(r"Daytime is (\d+)", line).group(1))
+            if daytime_before is None or not 0 <= (daytime - daytime_before) % 24000 < 1200:
+                raise AssertionError(f"no volvió la hora de antes del Apagón ({daytime_before} → {daytime})")
+            s.expect("scriptevent prueba:contar desastres:apagon", r"\[Prueba\] desastres:apagon: 0$")
+            s.expect("scriptevent desastres:apagon estado", r"\[Desastres\] apagón: no hay$")
+            print(f"  ok  al cargar volvió la hora ({daytime}) y no quedó la criatura")
+            s.expect("scriptevent prueba:jugador supervivencia 0 -60 0", r"\[Prueba\] jugador simulado Prueba1")
+            mark = s.mark()
+            s.expect("scriptevent desastres:apagon enojado", r"\[Desastres\] apagón enojado: empieza$")
+            s.wait_for(r"\[Desastres\] apagón empieza: enojado \(comando\)$", 5, mark)
+            s.wait_for(r"\[Desastres\] apagón: persecución$", 20, mark)
+            s.expect("scriptevent prueba:contar desastres:apagon", r"\[Prueba\] desastres:apagon: 1$")
+            s.wait_for(r"\[Desastres\] apagón: atrapó a Prueba1$", 60, mark)
+            s.wait_for(r"\[Prueba\] jugador muere Prueba1", 5, mark)
+            s.wait_for(r"\[Desastres\] apagón terminó: atrapó$", 10, mark)
+            s.expect("scriptevent prueba:contar desastres:apagon", r"\[Prueba\] desastres:apagon: 0$")
+            print("  ok  la enojada atrapa al jugador en survival, muere y todo vuelve")
+            s.expect("scriptevent desastres:apagon normal", r"\[Desastres\] apagón normal: empieza$")
+            s.expect("scriptevent desastres:apagon normal", r"\[Desastres\] apagón: ya hay uno$")
+            s.expect("scriptevent desastres:apagon estado", r"\[Desastres\] estado: apagón normal · intro · ")
+            s.expect("scriptevent desastres:apagon parar", r"\[Desastres\] apagón detenido$")
+            s.wait_for(r"\[Desastres\] apagón terminó: detenido \(comando\)$", 5)
+            s.expect("scriptevent desastres:apagon parar", r"\[Desastres\] apagón: no hay$")
+            print("  ok  el comando lo inicia, dice el estado y lo detiene")
+            mark = s.mark()
+            s.expect("scriptevent desastres:apagon normal", r"\[Desastres\] apagón normal: empieza$")
+            time.sleep(2)
+            s.expect("scriptevent desastres:tormenta debil", r"\[Desastres\] tormenta iniciada: debil \(debug\)")
+            s.wait_for(r"\[Desastres\] apagón terminó: detenido \(tormenta\)$", 5, mark)
+            s.expect("scriptevent desastres:apagon normal", r"\[Desastres\] apagón: hay una tormenta \(detenla primero\)$")
+            s.expect("scriptevent desastres:tormenta detener", r"\[Desastres\] tormenta detenida")
+            print("  ok  una tormenta nueva detiene el Apagón, y no empieza durante una tormenta")
+        except AssertionError as e:
+            failures.append(f"sesión 4: {e}")
         finally:
             s.stop()
             all_lines += s.lines

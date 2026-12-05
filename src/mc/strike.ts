@@ -7,14 +7,15 @@ import { STRIKE_DAMAGE, STRIKE_RADIUS } from "../core/targeting.ts";
 import { drawFlickeringBolt, drawLeader } from "./boltRender.ts";
 import { IGNORED_ENTITIES, OUR_FAMILY, PARTICLES, SOUNDS } from "./constants.ts";
 import { strikeFeedbackAll } from "./feedback.ts";
-import { guard, logError } from "./log.ts";
+import { guard, isUnloadedError, logError } from "./log.ts";
 import { topBlockY } from "./players.ts";
 
 function step(name: string, fn: () => void): void {
   try {
     fn();
   } catch (e) {
-    logError(`rayo:${name}`, e);
+    // Una parte del rayo (la nube, a veces lejos) cayó en una zona sin cargar: no es una falla.
+    if (!isUnloadedError(e)) logError(`rayo:${name}`, e);
   }
 }
 import { electrifyWater, isNaturalSurface, isWater, scorchGround } from "./terrain.ts";

@@ -95,15 +95,16 @@ export function drawFlickeringBolt(
   style: BoltStyle,
   quality: Quality,
   onRestrike?: (i: number) => void,
+  opts: DrawOptions = {},
 ): void {
-  drawBolt(target, segments, style, quality);
+  drawBolt(target, segments, style, quality, 1, opts);
   if (quality === "baja") return;
   const main = segments.filter((s) => !s.branch);
   restrikeDelays(mathRng).forEach((delay, i) => {
     system.runTimeout(
       guard("rayo:parpadeo", () => {
         if (target.isValid === false) return;
-        drawBolt(target, main, style, quality, 0.9 - i * 0.18);
+        drawBolt(target, main, style, quality, 0.9 - i * 0.18, opts);
         onRestrike?.(i);
       }),
       delay,

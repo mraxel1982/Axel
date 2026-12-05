@@ -3,6 +3,24 @@ import { system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 
 const sims = [];
+let fleeing;
+
+function flee(speed) {
+  const shadow = world.getDimension("overworld").getEntities({ type: "desastres:apagon" })[0];
+  if (!shadow) return;
+  for (const p of sims) {
+    try {
+      const h = p.getComponent("minecraft:health");
+      if (!p.isValid || (h && h.currentValue <= 0)) continue;
+      const dx = p.location.x - shadow.location.x;
+      const dz = p.location.z - shadow.location.z;
+      const d = Math.hypot(dx, dz) || 1;
+      p.teleport({ x: p.location.x + (dx / d) * speed, y: p.location.y, z: p.location.z + (dz / d) * speed });
+    } catch {
+      // Se fue.
+    }
+  }
+}
 
 system.afterEvents.scriptEventReceive.subscribe(
   (ev) => {
@@ -47,6 +65,17 @@ system.afterEvents.scriptEventReceive.subscribe(
           dim.runCommand(`scriptevent desastres:rayo ${l.x.toFixed(1)} ${l.y.toFixed(1)} ${l.z.toFixed(1)}`);
         }
         console.log(`[Prueba] rayo a ${ts.length} tornados`);
+      } else if (ev.id === "prueba:contar") {
+        const type = ev.message.trim();
+        const n = world.getDimension("overworld").getEntities({ type }).length;
+        console.log(`[Prueba] ${type}: ${n}`);
+      } else if (ev.id === "prueba:huir") {
+        // Los jugadores simulados huyen de la criatura del Apagón (bloques por tick; 0 = se quedan quietos).
+        const speed = Number(ev.message.trim()) || 0;
+        if (fleeing !== undefined) system.clearRun(fleeing);
+        fleeing = undefined;
+        if (speed > 0) fleeing = system.runInterval(() => flee(speed), 1);
+        console.log(`[Prueba] huyen a ${speed} bloques por tick`);
       } else if (ev.id === "prueba:salir") {
         for (const p of sims.splice(0)) p.disconnect();
         console.log("[Prueba] jugadores simulados fuera");
@@ -58,9 +87,21 @@ system.afterEvents.scriptEventReceive.subscribe(
   { namespaces: ["prueba"] },
 );
 
+// Quién le pega a un jugador (para saber de qué murió).
+const source = (s) => `causa=${s.cause} por=${s.damagingEntity?.typeId ?? "-"} proyectil=${s.damagingProjectile?.typeId ?? "-"}`;
+world.afterEvents.entityHurt.subscribe(
+  (ev) => console.log(`[Prueba] jugador daño ${ev.hurtEntity.name} ${ev.damage.toFixed(1)} ${source(ev.damageSource)}`),
+  { entityTypes: ["minecraft:player"] },
+);
+
 // Ninguna entidad del add-on debe morir como un mob (animación roja, se cae y polvo de muerte).
+// Las muertes de jugadores también se anotan (el Apagón mata a quien atrapa en survival).
 world.afterEvents.entityDie.subscribe((ev) => {
   const e = ev.deadEntity;
+  if (e.typeId === "minecraft:player") {
+    console.log(`[Prueba] jugador muere ${e.name} ${source(ev.damageSource)}`);
+    return;
+  }
   if (!e.typeId.startsWith("desastres:")) return;
   console.log(`[Prueba] MUERE ${e.typeId} causa=${ev.damageSource.cause}`);
 });
