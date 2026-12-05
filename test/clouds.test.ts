@@ -10,7 +10,10 @@ import {
   cloudLifeRange,
   cloudShade,
   curtainCount,
+  deckSheetsPerSecond,
+  deckY,
   MAX_EMITTER_DISTANCE,
+  scudPerSecond,
   splitForEmitter,
   windSpeed,
 } from "../src/core/clouds.ts";
@@ -119,3 +122,30 @@ test("rain curtains only show while it rains and scale with quality", () => {
   for (let i = 0; i < 50; i++) low += curtainCount(at("tormenta", 0.5), 0.4, rng);
   assert.ok(low < total);
 });
+
+test("the deck sits above the clouds and below y 128", () => {
+  assert.equal(deckY(100), 116);
+  for (let base = 96; base <= 111; base++) {
+    assert.ok(deckY(base) > base, `base ${base}`);
+    assert.ok(deckY(base) < 128, `base ${base}`);
+  }
+  assert.equal(deckY(140), 127);
+  assert.equal(deckY(260), 127);
+});
+
+test("deck and scud rates follow the phase", () => {
+  assert.equal(deckSheetsPerSecond(at("terminada", 0), 1), 0);
+  assert.ok(deckSheetsPerSecond(at("nubes", 0.1), 1) > 0);
+  assert.ok(deckSheetsPerSecond(at("tormenta", 0.5), 1) > 0);
+  assert.ok(deckSheetsPerSecond(at("alejandose", 0.5), 1) > 0);
+  assert.ok(Math.abs(deckSheetsPerSecond(at("tormenta", 0.5), 2.4) - 2.4 * deckSheetsPerSecond(at("tormenta", 0.5), 1)) < 1e-9);
+  // Los jirones van bajo la tormenta: no antes de la llovizna.
+  assert.equal(scudPerSecond(at("nubes", 0.9), 1), 0);
+  assert.equal(scudPerSecond(at("terminada", 0), 1), 0);
+  const drizzle = scudPerSecond(at("llovizna", 0.5), 1);
+  const storm = scudPerSecond(at("tormenta", 0.5), 1);
+  assert.ok(drizzle > 0, `drizzle ${drizzle}`);
+  assert.ok(storm > drizzle, `storm ${storm} drizzle ${drizzle}`);
+  assert.ok(scudPerSecond(at("tormenta", 0.5), 2) > storm);
+});
+

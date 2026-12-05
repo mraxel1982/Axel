@@ -10,8 +10,12 @@ import {
   CURTAIN_DISTANCE,
   CURTAIN_INTERVAL_TICKS,
   curtainCount,
+  cloudLifeRange,
+  deckSheetsPerSecond,
+  deckY,
   JOIN_BOOST,
   JOIN_BOOST_TICKS,
+  scudPerSecond,
   SKY_RADIUS,
   splitForEmitter,
 } from "../core/clouds.ts";
@@ -31,8 +35,31 @@ import { shelterOf } from "./players.ts";
 interface SkyState {
   /** Racimos acumulados (fracción) por crear. */
   acc: number;
+  /** Láminas del techo y jirones acumulados (fracción) por crear. */
+  deckAcc: number;
+  scudAcc: number;
   boostUntil: number;
   nextCurtain: number;
+}
+
+/** El techo es más oscuro que las nubes de abajo; los jirones, todavía más. */
+const DECK_SHADE = 0.7;
+const SCUD_SHADE = 0.6;
+/** Medio ancho de cada lámina del techo (28 bloques de lado). */
+const DECK_SHEET_HALF = 14;
+/** El techo no se pone si queda a menos de esto sobre el jugador (p. ej. en una montaña muy alta). */
+const DECK_MIN_ABOVE = 12;
+/** Color del cielo verde antes de los tornados. */
+const GREEN_SKY = { r: 0.2, g: 0.42, b: 0.3 } as const;
+
+/** Gris del cielo, teñido de verde según `tint` (0..1). */
+function skyColor(gray: number, tint: number): { r: number; g: number; b: number } {
+  const t = Math.max(0, Math.min(1, tint));
+  return { r: gray + (GREEN_SKY.r - gray) * t, g: gray + (GREEN_SKY.g - gray) * t, b: gray + (GREEN_SKY.b - gray) * t };
+}
+
+function newSky(now: number): SkyState {
+  return { acc: 0, deckAcc: 0, scudAcc: 0, boostUntil: now + JOIN_BOOST_TICKS, nextCurtain: now + 20 };
 }
 
 const skies = new Map<string, SkyState>();
@@ -64,7 +91,7 @@ function groundOf(player: Player, now: number): number {
 export function boostSky(playerId: string, now: number): void {
   const s = skies.get(playerId);
   if (s) s.boostUntil = now + JOIN_BOOST_TICKS;
-  else skies.set(playerId, { acc: 0, boostUntil: now + JOIN_BOOST_TICKS, nextCurtain: now + 20 });
+  else skies.set(playerId, newSky(now));
 }
 
 export function forgetSky(playerId: string): void {
@@ -75,22 +102,39 @@ export function clearSkies(): void {
   skies.clear();
 }
 
-/** Corre cada tick por cada jugador del Overworld mientras hay tormenta. */
-export function skyTick(player: Player, now: number, info: PhaseInfo, wind: Wind, quality: Quality): void {
+/**
+ * Corre cada tick por cada jugador del Overworld mientras hay tormenta. `tint` (0..1) tiñe de
+ * verde el techo y los jirones (la calma antes de los tornados).
+ */
+export function skyTick(player: Player, now: number, info: PhaseInfo, wind: Wind, quality: Quality, tint = 0): void {
   let s = skies.get(player.id);
   if (!s) {
     // Primera vez que lo vemos en esta tormenta: le llenamos el cielo rápido.
-    s = { acc: 0, boostUntil: now + JOIN_BOOST_TICKS, nextCurtain: now + 20 };
+    s = newSky(now);
     skies.set(player.id, s);
   }
   if (shelterOf(player, now).shelter.underground) return;
   const q = QUALITY_MULTIPLIER[quality];
-  s.acc += cloudClustersPerSecond(info, q, now < s.boostUntil ? JOIN_BOOST : 1) / 20;
+  const boost = now < s.boostUntil ? JOIN_BOOST : 1;
+  s.acc += cloudClustersPerSecond(info, q, boost) / 20;
   for (let i = 0; i < 3 && s.acc >= 1; i++) {
     s.acc -= 1;
     spawnCluster(player, now, info, wind);
   }
   if (s.acc > 3) s.acc = 0;
+  // En la calma el techo se renueva rápido para que el verde se note.
+  s.deckAcc += (deckSheetsPerSecond(info, q) * boost * (tint > 0 ? 3 : 1)) / 20;
+  for (let i = 0; i < 4 && s.deckAcc >= 1; i++) {
+    s.deckAcc -= 1;
+    spawnDeckSheet(player, now, info, wind, tint);
+  }
+  if (s.deckAcc > 4) s.deckAcc = 0;
+  s.scudAcc += scudPerSecond(info, q) / 20;
+  for (let i = 0; i < 2 && s.scudAcc >= 1; i++) {
+    s.scudAcc -= 1;
+    spawnScud(player, now, info, wind, tint);
+  }
+  if (s.scudAcc > 2) s.scudAcc = 0;
   if (now >= s.nextCurtain) {
     s.nextCurtain = now + CURTAIN_INTERVAL_TICKS;
     spawnCurtains(player, now, info, wind, q);
@@ -123,6 +167,73 @@ function spawnCluster(player: Player, now: number, info: PhaseInfo, wind: Wind):
     PARTICLES.nubeBase,
     { x: at.x, y: base, z: at.z },
     vars({ ox: split.ox, oy: 0, oz: split.oz, spread: c.spread * 0.4, count: 1, size: c.size, shade: c.shade, alpha: c.alpha * 0.8, life: c.life, ...drift }),
+  );
+}
+
+/**
+ * Lámina plana y oscura del techo de nubes (arriba de nuestras nubes, abajo de las vanilla). Llega
+ * desde contra el viento igual que las nubes. Las verdes de la calma van un poco abajo y duran poco.
+ */
+function spawnDeckSheet(player: Player, now: number, info: PhaseInfo, wind: Wind, tint: number): void {
+  const p = player.location;
+  const y = deckY(cloudBaseY(groundOf(player, now), player.dimension.heightRange.max));
+  if (y <= p.y + DECK_MIN_ABOVE) return;
+  const r = SKY_RADIUS * Math.sqrt(mathRng.next());
+  const a = range(mathRng, 0, Math.PI * 2);
+  const dx = Math.cos(a) * r;
+  const dz = Math.sin(a) * r;
+  if (!cloudCovers(alongWind(dx, dz, wind.angle, SKY_RADIUS), info)) return;
+  const split = splitForEmitter(dx, dz);
+  const green = tint > 0;
+  const c = skyColor(cloudShade(info.darkness) * DECK_SHADE, tint);
+  const [lo, hi] = cloudLifeRange(info);
+  trySpawn(
+    player,
+    PARTICLES.techoNube,
+    { x: p.x + split.ex, y: y + range(mathRng, -1.5, 1.5) - (green ? 2.5 : 0), z: p.z + split.ez },
+    vars({
+      ox: split.ox,
+      oy: 0,
+      oz: split.oz,
+      spread: 4,
+      count: 1,
+      size: DECK_SHEET_HALF,
+      ...c,
+      alpha: green ? 0.7 : 0.95,
+      life: green ? range(mathRng, 10, 16) : range(mathRng, lo, hi),
+      wx: Math.cos(wind.angle),
+      wz: Math.sin(wind.angle),
+      ws: cloudDriftSpeed(wind.speed) * 0.8,
+    }),
+  );
+}
+
+/** Jirones: pedazos de nube bajos y oscuros que llegan de contra el viento y cruzan rápido por encima. */
+function spawnScud(player: Player, now: number, info: PhaseInfo, wind: Wind, tint: number): void {
+  const p = player.location;
+  const base = cloudBaseY(groundOf(player, now), player.dimension.heightRange.max);
+  const r = range(mathRng, 20, 90);
+  const a = wind.angle + Math.PI + range(mathRng, -1.1, 1.1);
+  const split = splitForEmitter(Math.cos(a) * r, Math.sin(a) * r);
+  const c = skyColor(cloudShade(info.darkness) * SCUD_SHADE, tint);
+  trySpawn(
+    player,
+    PARTICLES.jiron,
+    { x: p.x + split.ex, y: Math.max(p.y + 14, base - range(mathRng, 10, 22)), z: p.z + split.ez },
+    vars({
+      ox: split.ox,
+      oy: 0,
+      oz: split.oz,
+      spread: 6,
+      count: int(mathRng, 1, 3),
+      size: range(mathRng, 5, 9),
+      ...c,
+      alpha: range(mathRng, 0.55, 0.8),
+      life: range(mathRng, 10, 16),
+      wx: Math.cos(wind.angle),
+      wz: Math.sin(wind.angle),
+      ws: cloudDriftSpeed(wind.speed) * 2.5 + 3,
+    }),
   );
 }
 

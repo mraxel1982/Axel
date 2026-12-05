@@ -318,6 +318,8 @@ class StormController {
     // Con cada ráfaga el viento sopla más (gotas más inclinadas, más basura y hojas volando).
     const gusty: Wind = { angle: this.wind.angle, speed: this.wind.speed * (1 + 0.35 * gust) };
     const gustStarts = !this.calm && now === this.gust.start + 1;
+    // Cielo verde en la calma antes de los tornados: entra en un segundo.
+    const green = this.calm ? Math.min(1, (now - (this.calm.until - CALM_TICKS)) / 20) : 0;
 
     if (now % 20 === 0) {
       updateWind(this.wind, this.profile, weather);
@@ -331,7 +333,7 @@ class StormController {
 
     for (const p of players) {
       try {
-        skyTick(p, now, weather, this.wind, settings.calidad);
+        skyTick(p, now, weather, this.wind, settings.calidad, green);
         if (now % 2 === 0) {
           rainAround(p, now, weather, this.wind, settings.calidad);
           furyAround(p, now, fury, gusty, settings.calidad);

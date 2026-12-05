@@ -19,6 +19,7 @@ Las usa tools/gen_particles.py. Variables que pone el script (MolangVariableMap.
     lluvia_furia: count, radius, wx, wz (viento ya multiplicado por lo inclinado)
     rafaga_lluvia: spread, count, size (medio alto), alpha, life, wx, wz (unitaria), ws (bloques/s)
     rocio: count, spread, alpha, wx, wz (unitaria), ws (bloques/s)
+  Techo y jirones (v3): techo_nube, jiron: ox, oy, oz, spread, count, size, r, g, b, alpha, life, wx, wz, ws
   Impacto del rayo (v3):
     marca: size (medio ancho), life (segundos) · terrones: count, radius, power · vapor: count, wx, wz
 
@@ -494,6 +495,68 @@ def leader_effect() -> tuple[str, dict]:
     )
 
 
+# ----------------------------------------------------------------------------- techo de nubes y jirones (v3)
+
+
+def deck_effects() -> list[tuple[str, dict]]:
+    color = ["variable.r", "variable.g", "variable.b"]
+    return [
+        effect(
+            # Láminas oscuras y planas arriba de nuestras nubes: tapan las nubes blancas vanilla.
+            "techo_nube",
+            "nube_base",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 1)"),
+                "minecraft:emitter_shape_box": {
+                    "offset": SKY_OFFSET,
+                    "half_dimensions": [SPREAD, 0.5, SPREAD],
+                    "direction": DRIFT,
+                },
+                "minecraft:particle_initial_speed": "variable.ws",
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-0.4, 0.4)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 4) * math.random(0.85, 1.15)"},
+                "minecraft:particle_motion_dynamic": {},
+                **facing(
+                    ["math.max(variable.size, 4) * (1 + 0.3 * variable.particle_random_1)"] * 2,
+                    uv(128, 128),
+                    "emitter_transform_xz",
+                ),
+                **tint(*color, f"variable.alpha * {fade(0.12, 0.2)}"),
+            },
+        ),
+        effect(
+            # Jirones: pedazos de nube bajos y oscuros, estirados, que corren rápido con el viento.
+            "jiron",
+            "nube_base",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 1)"),
+                "minecraft:emitter_shape_box": {
+                    "offset": SKY_OFFSET,
+                    "half_dimensions": [SPREAD, 2, SPREAD],
+                    "direction": DRIFT,
+                },
+                "minecraft:particle_initial_speed": "variable.ws * math.random(0.85, 1.2)",
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 4) * math.random(0.85, 1.15)"},
+                "minecraft:particle_motion_dynamic": {
+                    # Se retuercen un poco al correr.
+                    "linear_acceleration": [0, "math.sin(variable.particle_age * 70 + variable.particle_random_3 * 360) * 0.6", 0],
+                },
+                **along_velocity(
+                    [
+                        "math.max(variable.size, 2) * (1 + 0.6 * variable.particle_random_1)",
+                        "math.max(variable.size, 2) * (0.28 + 0.12 * variable.particle_random_2)",
+                    ],
+                    uv(128, 128),
+                    0.01,
+                ),
+                **tint(*color, f"variable.alpha * {fade(0.15, 0.25)}"),
+            },
+        ),
+    ]
+
+
 # ----------------------------------------------------------------------------- impacto del rayo (v3)
 
 
@@ -667,6 +730,7 @@ def all_effects() -> list[tuple[str, dict]]:
         *sky_effects(),
         *weather_effects(),
         *tornado_effects(),
+        *deck_effects(),
         *strike_ground_effects(),
         *hurricane_effects(),
         leader_effect(),

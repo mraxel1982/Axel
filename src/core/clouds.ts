@@ -49,6 +49,34 @@ export function cloudBaseY(groundY: number, maxY: number): number {
   return Math.min(maxY - 30, Math.max(groundY + 46, 96));
 }
 
+/** Las nubes vanilla están en y=128: el techo siempre queda abajo para taparlas. */
+const VANILLA_CLOUDS_Y = 128;
+
+/** Altura del techo de nubes: 16 bloques arriba de la base de las nubes, siempre abajo de y=128. */
+export function deckY(cloudBase: number): number {
+  return Math.min(VANILLA_CLOUDS_Y - 1, cloudBase + 16);
+}
+
+/** Láminas del techo de nubes por segundo (la cobertura la decide cloudCovers, como las nubes). */
+export function deckSheetsPerSecond(info: PhaseInfo, qualityMul: number): number {
+  if (info.phase === "terminada") return 0;
+  return 2.4 * qualityMul;
+}
+
+/** Jirones (pedazos de nube bajos que corren con el viento) por segundo: desde la llovizna. */
+export function scudPerSecond(info: PhaseInfo, qualityMul: number): number {
+  switch (info.phase) {
+    case "llovizna":
+      return 0.8 * qualityMul * Math.max(0.3, info.rain);
+    case "tormenta":
+      return 2.2 * qualityMul * Math.max(0.4, info.strength);
+    case "alejandose":
+      return 2.2 * qualityMul * info.cover;
+    default:
+      return 0;
+  }
+}
+
 /** Racimos de nubes por segundo para un jugador (boost > 1 justo al entrar, para llenar el cielo). */
 export function cloudClustersPerSecond(info: PhaseInfo, qualityMul: number, boost: number): number {
   if (info.phase === "terminada") return 0;

@@ -42,6 +42,8 @@ export const PARTICLES = {
   marca: "desastres:marca",
   terrones: "desastres:terrones",
   vapor: "desastres:vapor",
+  techoNube: "desastres:techo_nube",
+  jiron: "desastres:jiron",
 } as const;
 
 /** Niebla por nivel de oscuridad (índice = nivel - 1). */
