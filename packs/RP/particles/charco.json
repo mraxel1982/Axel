@@ -1,0 +1,61 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "desastres:charco",
+      "basic_render_parameters": {
+        "material": "particles_blend",
+        "texture": "textures/particle/desastres/polvo"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": "1"
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.05
+      },
+      "minecraft:emitter_shape_point": {
+        "offset": [
+          0,
+          0.02,
+          0
+        ]
+      },
+      "minecraft:particle_initial_spin": {
+        "rotation": "math.random(0, 360)"
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.max(variable.life, 5)"
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "math.max(variable.radius, 0.5) * (1.1 + 0.2 * variable.particle_random_1)",
+          "math.max(variable.radius, 0.5) * (1.1 + 0.2 * variable.particle_random_1)"
+        ],
+        "facing_camera_mode": "emitter_transform_xz",
+        "uv": {
+          "texture_width": 64,
+          "texture_height": 64,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            64,
+            64
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": [
+          "0.3",
+          "0.36",
+          "0.45",
+          "0.55 * math.clamp((variable.particle_age / variable.particle_lifetime) / 0.08, 0, 1) * math.clamp((1 - (variable.particle_age / variable.particle_lifetime)) / 0.25, 0, 1)"
+        ]
+      },
+      "minecraft:particle_appearance_lighting": {}
+    }
+  }
+}

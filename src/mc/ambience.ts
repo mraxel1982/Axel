@@ -1,7 +1,7 @@
 import { MolangVariableMap, system, type Player, type Vector3 } from "@minecraft/server";
 import { generateBolt, type BoltSegment } from "../core/bolt.ts";
 import { cloudBaseY, windSpeed } from "../core/clouds.ts";
-import { rainMix } from "../core/environment.ts";
+import { puddleLift, puddlesPerSecond, rainMix, wetness } from "../core/environment.ts";
 import type { IntensityProfile } from "../core/intensity.ts";
 import { revealTicks, spiderEndpoints } from "../core/lightningFx.ts";
 import { GRASS_COLOR, isGrassPlant, LEAF_SAMPLE_RADIUS, leafColor, leafColumns, leafCount } from "../core/leaves.ts";
@@ -128,6 +128,8 @@ interface PlayerAmbience {
   next: Partial<Record<LoopSound, number>>;
   /** Próximo crujido de la casa (0 = no está bajo techo con viento fuerte). */
   nextCreak: number;
+  /** Charcos acumulados (fracción) por crear. */
+  puddleAcc: number;
 }
 
 const ambience = new Map<string, PlayerAmbience>();
@@ -135,7 +137,7 @@ const ambience = new Map<string, PlayerAmbience>();
 function stateOf(id: string): PlayerAmbience {
   let s = ambience.get(id);
   if (!s) {
-    s = { leaves: 0, next: {}, nextCreak: 0 };
+    s = { leaves: 0, next: {}, nextCreak: 0, puddleAcc: 0 };
     ambience.set(id, s);
   }
   return s;
@@ -218,6 +220,39 @@ export function ambientLoops(player: Player, now: number, info: PhaseInfo, wind:
     player.playSound(LOOP_IDS[name], { volume, pitch: range(mathRng, 0.97, 1.03) });
     s.next[name] = now + loopPeriodTicks(name);
   }
+}
+
+/** Radio (bloques) alrededor del jugador donde salen charcos. */
+const PUDDLE_RADIUS = 12;
+
+/**
+ * Charcos con ondas sobre el suelo alrededor del jugador (solo él los ve): duran 20-30 s y salen
+ * más conforme el suelo se moja. Llamar cada 10 ticks.
+ */
+export function puddlesAround(player: Player, now: number, info: PhaseInfo, quality: Quality): void {
+  const s = stateOf(player.id);
+  if (shelterOf(player, now).shelter.underground) return;
+  s.puddleAcc += puddlesPerSecond(wetness(info), QUALITY_MULTIPLIER[quality]) / 2;
+  const dim = player.dimension;
+  const p = player.location;
+  for (let i = 0; i < 3 && s.puddleAcc >= 1; i++) {
+    s.puddleAcc -= 1;
+    const x = Math.floor(p.x + range(mathRng, -PUDDLE_RADIUS, PUDDLE_RADIUS));
+    const z = Math.floor(p.z + range(mathRng, -PUDDLE_RADIUS, PUDDLE_RADIUS));
+    try {
+      const top = dim.getTopmostBlock({ x, z });
+      if (!top || !top.isValid) continue;
+      const lift = puddleLift(top.typeId);
+      if (lift === undefined) continue;
+      const at = { x: x + 0.5 + range(mathRng, -0.25, 0.25), y: top.location.y + lift, z: z + 0.5 + range(mathRng, -0.25, 0.25) };
+      const size = { radius: range(mathRng, 0.6, 1.6), life: range(mathRng, 20, 30) };
+      player.spawnParticle(PARTICLES.charco, at, vars(size));
+      player.spawnParticle(PARTICLES.charcoOnda, at, vars({ ...size, rate: 2 + 4 * Math.min(1, info.rain) }));
+    } catch {
+      // Columna sin cargar: se ignora.
+    }
+  }
+  if (s.puddleAcc > 3) s.puddleAcc = 0;
 }
 
 /** Viento a partir del cual cruje la casa. */

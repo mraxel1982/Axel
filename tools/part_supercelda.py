@@ -20,6 +20,8 @@ Las usa tools/gen_particles.py. Variables que pone el script (MolangVariableMap.
     rafaga_lluvia: spread, count, size (medio alto), alpha, life, wx, wz (unitaria), ws (bloques/s)
     rocio: count, spread, alpha, wx, wz (unitaria), ws (bloques/s)
   Techo y jirones (v3): techo_nube, jiron: ox, oy, oz, spread, count, size, r, g, b, alpha, life, wx, wz, ws
+  Suelo (v3): charco: radius, life · charco_onda: radius, life, rate (ondas por segundo) · vidrio_trozos: count
+    granizo: size (1 normal, ~1.8 granizo grande)
   Impacto del rayo (v3):
     marca: size (medio ancho), life (segundos) · terrones: count, radius, power · vapor: count, wx, wz
 
@@ -187,13 +189,15 @@ def weather_effects() -> list[tuple[str, dict]]:
                 "minecraft:emitter_rate_manual": {"max_particles": 160},
                 "minecraft:emitter_lifetime_expression": {"activation_expression": 1, "expiration_expression": 0},
                 "minecraft:emitter_shape_point": {},
-                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.22, 0.34)"},
-                **facing([f"0.06 + {AGE} * 0.07"] * 2, uv(16, 16), "lookat_y"),
-                **tint("0.8", "0.85", "0.93", f"0.6 * (1 - {AGE})"),
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.25, 0.4)"},
+                **facing([f"0.09 + {AGE} * 0.12"] * 2, uv(16, 16), "lookat_y"),
+                **tint("0.82", "0.87", "0.95", f"0.75 * (1 - {AGE})"),
                 **LIGHT,
             },
         ),
         effect(
+            # size: 1 normal, ~1.8 granizo grande (cae más rápido). Una de cada ~8 piedras se queda
+            # en el suelo 20-40 s antes de derretirse (sin costo de script).
             "granizo",
             "granizo",
             "particles_alpha",
@@ -203,9 +207,11 @@ def weather_effects() -> list[tuple[str, dict]]:
                     "half_dimensions": ["math.max(variable.radius, 4)", 0.5, "math.max(variable.radius, 4)"],
                     "direction": ["variable.wx * 0.25", -1, "variable.wz * 0.25"],
                 },
-                "minecraft:particle_initial_speed": "math.random(17, 23)",
+                "minecraft:particle_initial_speed": "math.random(17, 23) * (0.85 + 0.15 * math.max(variable.size, 1))",
                 "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-300, 300)"},
-                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(3, 4.5)"},
+                "minecraft:particle_lifetime_expression": {
+                    "max_lifetime": "variable.particle_random_4 < 0.12 ? math.random(20, 40) : math.random(3, 4.5)"
+                },
                 "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -22, 0], "linear_drag_coefficient": 0.15},
                 "minecraft:particle_motion_collision": {
                     "collision_radius": 0.07,
@@ -215,7 +221,7 @@ def weather_effects() -> list[tuple[str, dict]]:
                     "events": [{"event": "rompe", "min_speed": 10}],
                 },
                 **facing(
-                    [f"(0.05 + 0.035 * variable.particle_random_1) * {shrink_at_end(0.1)}"] * 2,
+                    [f"(0.05 + 0.035 * variable.particle_random_1) * math.max(variable.size, 1) * {shrink_at_end(0.1)}"] * 2,
                     atlas(16, 8, 8, "math.floor(variable.particle_random_2 * 2) * 8"),
                 ),
                 **LIGHT,
@@ -557,6 +563,73 @@ def deck_effects() -> list[tuple[str, dict]]:
     ]
 
 
+# ----------------------------------------------------------------------------- suelo mojado y vidrios (v3)
+
+
+def ground_effects() -> list[tuple[str, dict]]:
+    return [
+        effect(
+            # Mancha de agua del charco: plana, oscura y brillosa; dura `life` segundos.
+            "charco",
+            "polvo",
+            "particles_blend",
+            {
+                **once(),
+                "minecraft:emitter_shape_point": {"offset": [0, 0.02, 0]},
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 5)"},
+                **facing(
+                    ["math.max(variable.radius, 0.5) * (1.1 + 0.2 * variable.particle_random_1)"] * 2,
+                    uv(64, 64),
+                    "emitter_transform_xz",
+                ),
+                **tint("0.3", "0.36", "0.45", f"0.55 * {fade(0.08, 0.25)}"),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Ondas del charco: anillitos que se abren donde caen las gotas, mientras dura el charco.
+            "charco_onda",
+            "ring",
+            "particles_blend",
+            {
+                "minecraft:emitter_rate_steady": {"spawn_rate": "math.max(variable.rate, 1)", "max_particles": 12},
+                "minecraft:emitter_lifetime_once": {"active_time": "math.max(variable.life, 5) * 0.9"},
+                "minecraft:emitter_shape_disc": {
+                    "offset": [0, 0.04, 0],
+                    "radius": "math.max(variable.radius, 0.5) * 0.85",
+                    "plane_normal": [0, 1, 0],
+                },
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.45, 0.7)"},
+                **facing([f"0.05 + {AGE} * (0.22 + 0.12 * variable.particle_random_1)"] * 2, uv(64, 64), "emitter_transform_xz"),
+                **tint("0.78", "0.84", "0.92", f"0.6 * (1 - {AGE})"),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Trozos de vidrio que saltan cuando el granizo grande rompe una ventana.
+            "vidrio_trozos",
+            "hielo",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 10)"),
+                "minecraft:emitter_shape_box": {
+                    "half_dimensions": [0.45, 0.45, 0.45],
+                    "direction": ["math.random(-1, 1)", "math.random(0.2, 1.2)", "math.random(-1, 1)"],
+                },
+                "minecraft:particle_initial_speed": "math.random(1.5, 4)",
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-720, 720)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.2, 2.4)"},
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -18, 0], "linear_drag_coefficient": 0.3},
+                "minecraft:particle_motion_collision": {"collision_radius": 0.04, "coefficient_of_restitution": 0.25, "collision_drag": 6},
+                **facing([f"(0.04 + variable.particle_random_1 * 0.06) * {shrink_at_end(0.2)}"] * 2, uv(8, 8)),
+                **tint("0.86", "0.95", "1.0", "0.8"),
+                **LIGHT,
+            },
+        ),
+    ]
+
+
 # ----------------------------------------------------------------------------- impacto del rayo (v3)
 
 
@@ -731,6 +804,7 @@ def all_effects() -> list[tuple[str, dict]]:
         *weather_effects(),
         *tornado_effects(),
         *deck_effects(),
+        *ground_effects(),
         *strike_ground_effects(),
         *hurricane_effects(),
         leader_effect(),

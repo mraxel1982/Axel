@@ -46,6 +46,49 @@ export function downpour(rain: number): number {
   return clamp01((rain - 0.3) / 0.7);
 }
 
+/**
+ * Qué tan mojado está el suelo, 0..1: casi nada con la llovizna, empapado a media tormenta, y se
+ * empieza a secar cuando la tormenta se aleja.
+ */
+export function wetness(info: PhaseInfo): number {
+  switch (info.phase) {
+    case "llovizna":
+      return 0.25 * clamp01(info.phaseProgress);
+    case "tormenta":
+      return Math.min(1, 0.25 + 1.5 * clamp01(info.phaseProgress));
+    case "alejandose":
+      return 1 - 0.6 * clamp01(info.phaseProgress);
+    default:
+      return 0;
+  }
+}
+
+/** Con el suelo así de mojado empiezan los charcos. */
+const PUDDLE_FROM_WETNESS = 0.15;
+
+/** Charcos nuevos por segundo alrededor de un jugador. */
+export function puddlesPerSecond(wet: number, qualityMul: number): number {
+  if (wet < PUDDLE_FROM_WETNESS) return 0;
+  return 1.6 * clamp01(wet) * qualityMul;
+}
+
+/** Plantitas que el charco tiene debajo: el agua queda en el suelo, entre ellas. */
+const LOW_PLANT = /(?:^|_)(?:grass|fern|dry_grass|tallgrass|poppy|dandelion|tulip|orchid|allium|bluet|daisy|cornflower|lily_of_the_valley|wildflowers|flower|bush|petals|leaf_litter)$/;
+/** Superficies donde no se forma un charco (agua, hojas, cosas delgadas o que no son suelo). */
+const NO_PUDDLE =
+  /(?:water|lava|leaves|pane|fence|wall|torch|lantern|snow_layer|carpet|rail|button|lever|sign|banner|chain|bars|ladder|vine|door|trapdoor|slab|stairs|cactus|bamboo|sugar_cane|kelp|seagrass|lily_pad|candle|head|skull|pointed_dripstone)/;
+
+/**
+ * Dónde queda un charco sobre la columna cuyo bloque de más arriba es `typeId`: 1 = encima del
+ * bloque, 0 = en el suelo bajo una plantita, undefined = ahí no se forma.
+ */
+export function puddleLift(typeId: string): 0 | 1 | undefined {
+  const name = typeId.slice(typeId.indexOf(":") + 1);
+  if (LOW_PLANT.test(name)) return 0;
+  if (NO_PUDDLE.test(name)) return undefined;
+  return 1;
+}
+
 /** Gotas por ráfaga de cada tipo: llovizna cuando llueve poco, aguacero cuando llueve fuerte. */
 export function rainMix(rain: number, qualityMultiplier: number): { drizzle: number; rain: number } {
   const drizzle = Math.round(DRIZZLE_PER_BURST * Math.min(1, Math.max(0, rain) / 0.3) * drizzleShare(rain) * qualityMultiplier);

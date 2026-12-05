@@ -1,8 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROFILES } from "../src/core/intensity.ts";
-import { phaseAt } from "../src/core/phases.ts";
-import { classifyShelter, desiredFogLevel, RAIN_PER_BURST, rainBurstCount, rainMix } from "../src/core/environment.ts";
+import { phaseAt, phaseStart, type Phase } from "../src/core/phases.ts";
+import {
+  classifyShelter,
+  desiredFogLevel,
+  puddleLift,
+  puddlesPerSecond,
+  RAIN_PER_BURST,
+  rainBurstCount,
+  rainMix,
+  wetness,
+} from "../src/core/environment.ts";
 
 const P = PROFILES.fuerte;
 const peak = phaseAt(3000 + 1800, P); // fase "tormenta", ya en su punto más fuerte
@@ -55,3 +64,40 @@ test("rainMix: drizzle when it barely rains, downpour when it pours", () => {
   assert.deepEqual(rainMix(1, 1), { drizzle: 0, rain: RAIN_PER_BURST });
   assert.ok(rainMix(1, 0.4).rain < rainMix(1, 1).rain);
 });
+
+test("wetness and puddles grow through the storm", () => {
+  const durations: Record<Phase, number> = {
+    nubes: P.cloudsTicks,
+    llovizna: P.drizzleTicks,
+    tormenta: P.stormTicks,
+    alejandose: P.leavingTicks,
+    terminada: 1,
+  };
+  const at = (phase: Phase, k: number) => phaseAt(phaseStart(phase, P) + Math.round(k * durations[phase]), P);
+  assert.equal(wetness(at("nubes", 0.9)), 0);
+  const drizzle = wetness(at("llovizna", 0.8));
+  const early = wetness(at("tormenta", 0.1));
+  const late = wetness(at("tormenta", 0.7));
+  assert.ok(drizzle > 0 && drizzle < early, `drizzle ${drizzle} early ${early}`);
+  assert.ok(early < late, `early ${early} late ${late}`);
+  assert.equal(late, 1);
+  assert.ok(wetness(at("alejandose", 0.5)) < 1);
+  assert.equal(wetness(at("terminada", 0)), 0);
+  assert.equal(puddlesPerSecond(0, 1), 0);
+  assert.equal(puddlesPerSecond(0.1, 1), 0, "a few drops make no puddles");
+  assert.ok(puddlesPerSecond(0.5, 1) > 0);
+  assert.ok(puddlesPerSecond(1, 1) > puddlesPerSecond(0.5, 1));
+  assert.ok(Math.abs(puddlesPerSecond(1, 2.4) - 2.4 * puddlesPerSecond(1, 1)) < 1e-9);
+});
+
+test("puddles sit on the ground, never on water, leaves or thin blocks", () => {
+  assert.equal(puddleLift("minecraft:grass_block"), 1);
+  assert.equal(puddleLift("minecraft:stone"), 1);
+  // Bajo el pasto alto el charco queda en el suelo, no encima de la planta.
+  assert.equal(puddleLift("minecraft:short_grass"), 0);
+  assert.equal(puddleLift("minecraft:poppy"), 0);
+  for (const id of ["minecraft:water", "minecraft:lava", "minecraft:oak_leaves", "minecraft:glass_pane", "minecraft:oak_fence", "minecraft:snow_layer", "minecraft:torch"]) {
+    assert.equal(puddleLift(id), undefined, id);
+  }
+});
+

@@ -55,6 +55,8 @@ export interface IntensityProfile {
   readonly spiderInterval: readonly [number, number];
   /** Probabilidad de que un rayo a tierra sea gigante. */
   readonly giantChance: number;
+  /** Granizo grande: piedras más grandes, más daño, empujoncito y rompe vidrios. */
+  readonly bigHail: boolean;
 }
 
 export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
@@ -81,6 +83,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     gustPush: 0,
     spiderInterval: [500, 900],
     giantChance: 0,
+    bigHail: false,
   },
   fuerte: {
     id: "fuerte",
@@ -105,6 +108,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     gustPush: 0.35,
     spiderInterval: [160, 400],
     giantChance: 0.03,
+    bigHail: false,
   },
   extrema: {
     id: "extrema",
@@ -135,6 +139,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     gustPush: 0.5,
     spiderInterval: [80, 240],
     giantChance: 0.06,
+    bigHail: true,
   },
 };
 

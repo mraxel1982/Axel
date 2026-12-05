@@ -29,6 +29,7 @@ import {
   debrisAround,
   furyAround,
   leavesAround,
+  puddlesAround,
   rainAround,
   spiderBolt,
   updateWind,
@@ -92,6 +93,8 @@ class StormController {
   private strikes = 0;
   /** Para que la barra no tape un mensaje recién mostrado. */
   private hudPausedUntil = 0;
+  /** Hay granizo ahora (para avisar cuando empieza). */
+  private hailing = false;
   private readonly endListeners: ((reason: EndReason) => void)[] = [];
 
   onEnd(listener: (reason: EndReason) => void): void {
@@ -164,6 +167,7 @@ class StormController {
     this.weather = undefined;
     this.calm = undefined;
     this.hailUntil = 0;
+    this.hailing = false;
     this.strikes = 0;
     this.resetTimers();
     clearSkies();
@@ -181,6 +185,7 @@ class StormController {
     this.weather = undefined;
     this.calm = undefined;
     this.hailUntil = 0;
+    this.hailing = false;
     this.resetTimers();
     clearBalls();
     clearSkies();
@@ -312,6 +317,8 @@ class StormController {
     // Durante la calma la lluvia y el viento casi se detienen.
     const weather = this.calm ? calmInfo(info) : info;
     const hail = this.hailNow(info);
+    if (hail > 0 && !this.hailing && this.profile.bigHail) this.title("§b§l¡Granizo grande!", "§7Ponte a cubierto");
+    this.hailing = hail > 0;
     if (!this.gust || now >= this.gust.end) this.gust = nextGust(now, mathRng);
     const gust = this.calm ? 0 : gustLevel(now, this.gust);
     const fury = this.calm ? 0 : furyLevel(this.profile, info, gust);
@@ -338,11 +345,12 @@ class StormController {
           rainAround(p, now, weather, this.wind, settings.calidad);
           furyAround(p, now, fury, gusty, settings.calidad);
         }
-        hailAround(p, now, hail, this.wind, settings.calidad, settings.granizoLastima);
+        hailAround(p, now, hail, this.wind, settings, this.profile);
         if (now % 10 === 0) {
           debrisAround(p, now, weather, gusty, settings.calidad);
           leavesAround(p, now, gusty, settings.calidad);
           creakAround(p, now, gusty);
+          puddlesAround(p, now, weather, settings.calidad);
         }
         if (now % 5 === 0) ambientLoops(p, now, weather, this.wind, hail, fury);
         if (now % 100 === 0 || gustStarts) windGust(p, now, gustStarts ? gusty : this.wind);
