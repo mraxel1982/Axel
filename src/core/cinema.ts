@@ -1,4 +1,4 @@
-import type { Vec3 } from "./tornado.ts";
+import type { Vec3, VecXZ } from "./tornado.ts";
 
 /**
  * Un punto de la toma: a dónde va la cámara, a dónde mira y cuántos segundos tarda en llegar
@@ -63,6 +63,27 @@ function finish(keys: ShotKey[]): Shot {
   return { keys, endAt: last.at + Math.ceil(last.ease * 20) + 2 };
 }
 
+/** La cámara nunca queda a menos de esto sobre el suelo (bloques). */
+export const CAMERA_CLEARANCE = 2;
+
+/**
+ * Sube las llaves que quedarían dentro del terreno (cerros, árboles): cada una queda al menos
+ * `clearance` bloques sobre el suelo de su columna. `floorAt` da la altura de la cara de arriba del
+ * bloque más alto (undefined si no se sabe). La última llave, los ojos del jugador, no se toca.
+ */
+export function aboveTerrain(shot: Shot, floorAt: (x: number, z: number) => number | undefined, clearance = CAMERA_CLEARANCE): Shot {
+  const last = shot.keys.length - 1;
+  return {
+    keys: shot.keys.map((k, i) => {
+      if (i === last) return k;
+      const floor = floorAt(k.location.x, k.location.z);
+      if (floor === undefined || k.location.y >= floor + clearance) return k;
+      return { ...k, location: { ...k.location, y: floor + clearance } };
+    }),
+    endAt: shot.endAt,
+  };
+}
+
 /** Toma abierta del tornado bajando: desde el lado del jugador, con un giro lento, y de regreso. */
 export function tornadoShot(target: Vec3, viewer: Viewer): Shot {
   const side = angleTo(target, viewer.eye);
@@ -121,6 +142,14 @@ const DRIFT_RADIUS = 30;
 const DRIFT_HEIGHT = 5.5;
 const DRIFT_SWING = 4;
 const DRIFT_LOOK = 22;
+/**
+ * La cámara de cada corte queda al menos a 16 bloques (en planta) de los otros tornados, y ninguno
+ * queda a menos de 8 de la línea entre la cámara y su tornado (no le tapa la vista). Prueba estos
+ * lados en orden (grados desde la línea tornado-jugador; el signo alterna en cada corte).
+ */
+const CAMERA_GAP = 16;
+const SIGHT_GAP = 8;
+const CUT_SIDES: readonly number[] = [CUT_SWING, -CUT_SWING, 55, -55, 0, 85, -85, 120, -120, 180];
 /** Después del último toque, la toma aérea: tantos ticks después, tan alta, tan atrás y tanto rato. */
 const AERIAL_AFTER = 24;
 const AERIAL_HEIGHT = 40;
@@ -137,6 +166,62 @@ function centroid(points: readonly Vec3[]): Vec3 {
     y: points.reduce((s, p) => s + p.y, 0) / n,
     z: points.reduce((s, p) => s + p.z, 0) / n,
   };
+}
+
+function flatDistance(a: VecXZ, b: VecXZ): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
+/** Distancia en planta de `p` al segmento a-b. */
+function segmentDistance(p: VecXZ, a: VecXZ, b: VecXZ): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2)) : 0;
+  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
+}
+
+interface CutCamera {
+  readonly cut: Vec3;
+  readonly push: Vec3;
+  readonly drift: Vec3;
+}
+
+/** Corte `swing` grados a un lado: el acercamiento y el alejamiento vuelven hacia la línea 16° y 24°. */
+function cutCamera(target: Vec3, side: number, swing: number): CutCamera {
+  const s = Math.sign(swing);
+  const a = Math.abs(swing);
+  return {
+    cut: orbitPoint(target, CUT_RADIUS, CUT_HEIGHT, side + swing),
+    push: orbitPoint(target, PUSH_RADIUS, CUT_HEIGHT, side + s * Math.max(0, a - (CUT_SWING - PUSH_SWING))),
+    drift: orbitPoint(target, DRIFT_RADIUS, DRIFT_HEIGHT, side + s * Math.max(0, a - (CUT_SWING - DRIFT_SWING))),
+  };
+}
+
+/** Qué tan despejada queda la cámara (1 o más = suficiente): lejos de los otros y sin nadie enfrente. */
+function cameraRoom(cam: CutCamera, target: Vec3, others: readonly VecXZ[]): number {
+  let room = Infinity;
+  for (const o of others) {
+    const near = Math.min(flatDistance(o, cam.cut), flatDistance(o, cam.push), flatDistance(o, cam.drift)) / CAMERA_GAP;
+    const sight = Math.min(segmentDistance(o, cam.cut, target), segmentDistance(o, cam.push, target)) / SIGHT_GAP;
+    room = Math.min(room, near, sight);
+  }
+  return room;
+}
+
+/** El primer lado despejado de CUT_SIDES (o el más despejado, si ninguno lo está). */
+function clearCut(target: Vec3, side: number, sign: number, others: readonly VecXZ[]): CutCamera {
+  let best = cutCamera(target, side, sign * CUT_SIDES[0]!);
+  let bestRoom = cameraRoom(best, target, others);
+  for (let i = 1; i < CUT_SIDES.length && bestRoom < 1; i++) {
+    const cam = cutCamera(target, side, sign * CUT_SIDES[i]!);
+    const room = cameraRoom(cam, target, others);
+    if (room > bestRoom) {
+      best = cam;
+      bestRoom = room;
+    }
+  }
+  return best;
 }
 
 /** Las sacudidas del toque (ticks `hit`+1...) y el alejamiento lento hasta `nextAt`, sin pasarse. */
@@ -159,10 +244,11 @@ function joltAndDrift(keys: ShotKey[], hit: number, nextAt: number, push: Vec3, 
  * Toma de cine del brote: un corte a cada tornado 18 ticks antes de que toque (desde el lado del
  * jugador, mirando el embudo hacia arriba) y la cámara se acerca hasta el momento del toque; ahí
  * tiembla y se llena de polvo, se sacude cuatro ticks y se aleja despacio. Los toques muy juntos
- * comparten corte y hay 5 cortes como mucho. Al final una toma aérea desde 40 bloques sobre el
- * jugador, mirando el centro del brote, y de regreso a sus ojos.
+ * comparten corte y hay 5 cortes como mucho. La cámara de cada corte se pone donde no quede encima
+ * ni detrás de otro tornado (los del brote y los que ya andaban abajo, `avoid`). Al final una toma
+ * aérea desde 40 bloques sobre el jugador, mirando el centro del brote, y de regreso a sus ojos.
  */
-export function outbreakShot(drops: readonly OutbreakDrop[], viewer: Viewer): Shot {
+export function outbreakShot(drops: readonly OutbreakDrop[], viewer: Viewer, avoid: readonly VecXZ[] = []): Shot {
   const sorted = [...drops].sort((a, b) => a.touchAt - b.touchAt);
   if (sorted.length === 0) return finish([backToViewer(0, viewer, RETURN_EASE)]);
   const cuts: OutbreakDrop[] = [];
@@ -182,12 +268,12 @@ export function outbreakShot(drops: readonly OutbreakDrop[], viewer: Viewer): Sh
     const sign = i % 2 === 0 ? 1 : -1;
     const at = cutAt[i]!;
     const hit = hitAt[i]!;
-    const push = orbitPoint(c.target, PUSH_RADIUS, CUT_HEIGHT, side + sign * PUSH_SWING);
+    const others: VecXZ[] = [...sorted.filter((d) => d !== c).map((d) => d.target), ...avoid];
+    const { cut, push, drift } = clearCut(c.target, side, sign, others);
     const look = up(c.target, PUSH_LOOK);
-    keys.push({ at, location: orbitPoint(c.target, CUT_RADIUS, CUT_HEIGHT, side + sign * CUT_SWING), facing: up(c.target, FUNNEL_LOOK), ease: 0 });
+    keys.push({ at, location: cut, facing: up(c.target, FUNNEL_LOOK), ease: 0 });
     keys.push({ at: at + 1, location: push, facing: look, ease: (hit - at - 1) / 20 });
     keys.push({ at: hit, location: push, facing: c.target, ease: 0, impact: true });
-    const drift = orbitPoint(c.target, DRIFT_RADIUS, DRIFT_HEIGHT, side + sign * DRIFT_SWING);
     joltAndDrift(keys, hit, i + 1 < cuts.length ? cutAt[i + 1]! : aerialAt, push, look, drift, up(c.target, DRIFT_LOOK));
   });
   // Toma aérea: detrás del jugador (del lado contrario al brote), alta, y se eleva despacio.

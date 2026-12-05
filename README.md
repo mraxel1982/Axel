@@ -6,14 +6,14 @@ parpadean, rayos araña bajo las nubes, truenos con retraso según la distancia,
 bajan de las nubes uno tras otro, temblores, escombros volando, **tomas de cine** en creativo y un
 bloque 3D para controlarla: el **Núcleo de Tormenta**.
 
-Versión 3.0.1. Es el primer desastre de la serie; los demás vendrán después.
+Versión 3.0.2. Es el primer desastre de la serie; los demás vendrán después.
 
 **Aviso:** en survival es **mortal**. Los tornados persiguen, levantan y avientan; el granizo y los rayos
 lastiman de verdad. Bajo tierra es el único lugar seguro.
 
 ## Instalar
 
-1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.0.1.mcaddon` (en celular: "Abrir con Minecraft").
+1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.0.2.mcaddon` (en celular: "Abrir con Minecraft").
    Se importan dos paquetes: **Comportamiento** y **Recursos**.
 2. En tu mundo: *Editar mundo → Paquetes de comportamiento* → activa
    **Desastres Naturales - Tormenta Eléctrica (Comportamiento)**. El de recursos se activa solo.
@@ -78,7 +78,9 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
   distintos. Al tocar el suelo: onda de polvo, grietas, columna de tierra, un golpe que se oye lejos y
   temblor para todos los que estén cerca, haya toma de cine o no. Puede haber hasta 12 a la vez.
 - Duran de 35 a 70 segundos en el suelo: rugen, arrancan bloques, los avientan por el aire y atraen
-  rayos a su alrededor. **El suelo tiembla** cerca de ellos.
+  rayos a su alrededor. **El suelo tiembla un poco** cerca de ellos.
+- **No se enciman:** cada oleada baja lejos de los tornados que ya están abajo, cada uno escoge su
+  camino lejos de los demás y, si dos se acercan, se esquivan.
 - Los de Máxima tienen embudo de 16 tramos, banda de polvo en la base, escombros de 8 tipos, nube con
   relámpagos adentro y, a veces, mini vórtices.
 - **Al terminar** el embudo adelgaza hasta ser una cuerda, se retuerce y se recoge hacia la nube.
@@ -86,7 +88,8 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
   obsidiana, bedrock, portales o bloques de comando. Con *Lo que destruyen los tornados* puedes
   limitarlos a la naturaleza o a nada.
 - **Toma de cine del brote** (creativo, a menos de 100 bloques): cortes rápidos a cada tornado justo
-  cuando toca el suelo, con sacudida, y al final una toma aérea.
+  cuando toca el suelo, con sacudida, y al final una toma aérea. La cámara nunca se mete en cerros ni
+  árboles, ni queda encima o detrás de otro tornado.
 
 ### Dificultad mortal (survival y aventura)
 

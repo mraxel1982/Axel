@@ -52,8 +52,10 @@ test("thunder volume fades with distance but never below 0.12", () => {
 });
 
 test("strike feedback by distance", () => {
-  assert.deepEqual(strikeFeedback(5), { flash: true, shake: 0.6, crack: true });
-  assert.deepEqual(strikeFeedback(30), { flash: false, shake: 0.25, crack: true });
+  // Solo un rayo cercano sacude la cámara, y poquito (en la Extrema caen casi seguido).
+  assert.deepEqual(strikeFeedback(5), { flash: true, shake: 0.3, crack: true });
+  assert.deepEqual(strikeFeedback(14), { flash: true, shake: 0.12, crack: true });
+  assert.deepEqual(strikeFeedback(30), { flash: false, shake: 0, crack: true });
   assert.deepEqual(strikeFeedback(80), { flash: false, shake: 0, crack: false });
 });
 

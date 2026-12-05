@@ -61,6 +61,7 @@ import {
   tornadoStage,
   waveSpawnPoints,
   windForce,
+  type TornadoMotion,
 } from "../src/core/tornado.ts";
 
 test("a tornado descends for 1.5 s, stays active, then ropes out for 4.5 s", () => {
@@ -165,6 +166,41 @@ test("without prey or chance it wanders like before", () => {
     assert.deepEqual(c, a, `no prey, step ${i}`);
   }
   assert.ok(a.retargetIn >= 0 && a.retargetIn <= 400);
+});
+
+test("tornadoes keep apart while they wander", () => {
+  const rng = createRng(11);
+  const anchor = { x: 0, z: 0 };
+  let ms: TornadoMotion[] = [];
+  // Brote de la Extrema: tres oleadas (3, 4 y 5), sin presa.
+  for (const count of [3, 4, 5]) for (const d of planWave(anchor, count, 0.4, rng, ms)) ms.push(newMotion(d.point, anchor, rng));
+  let close = 0;
+  let pairs = 0;
+  let minLate = Infinity;
+  for (let t = 0; t < 1200; t++) {
+    const before = ms;
+    ms = before.map((m, i) => stepMotion(m, anchor, rng, undefined, 0, before.filter((_, j) => j !== i)));
+    for (let i = 0; i < ms.length; i++) {
+      for (let j = i + 1; j < ms.length; j++) {
+        const d = Math.hypot(ms[i]!.x - ms[j]!.x, ms[i]!.z - ms[j]!.z);
+        pairs++;
+        if (d < 10) close++;
+        if (t >= 200) minLate = Math.min(minLate, d);
+      }
+    }
+  }
+  assert.ok(close / pairs < 0.02, `${((100 * close) / pairs).toFixed(1)} % of pairs closer than 10 blocks`);
+  assert.ok(minLate >= 5, `closest pair ${minLate.toFixed(1)} blocks`);
+  for (const m of ms) assert.ok(Math.hypot(m.x, m.z) <= LEASH + 12, "still on the leash");
+});
+
+test("a new wave lands clear of the tornadoes already down", () => {
+  const down = [{ x: 30, z: 5 }, { x: -20, z: 40 }, { x: 5, z: -45 }];
+  for (let seed = 1; seed < 40; seed++) {
+    for (const d of planWave({ x: 0, z: 0 }, 4, seed * 0.7, createRng(seed), down)) {
+      for (const p of down) assert.ok(Math.hypot(d.point.x - p.x, d.point.z - p.z) >= 22, `seed ${seed}: lands on a tornado`);
+    }
+  }
 });
 
 test("a tornado far from its anchor is stranded", () => {
@@ -553,11 +589,11 @@ test("each player hears the roar every 5 s", () => {
   assert.equal(ROAR_INTERVAL, 100);
 });
 
-test("the ground trembles near a tornado", () => {
-  assert.equal(tremorIntensity(0), 0.6);
-  assert.equal(tremorIntensity(15), 0.6);
-  assert.ok(Math.abs(tremorIntensity(37.5) - 0.3) < 1e-9, `mid ${tremorIntensity(37.5)}`);
-  assert.equal(tremorIntensity(60), 0);
+test("the ground trembles a little near a tornado", () => {
+  assert.equal(tremorIntensity(0), 0.2);
+  assert.equal(tremorIntensity(10), 0.2);
+  assert.ok(Math.abs(tremorIntensity(22.5) - 0.1) < 1e-9, `mid ${tremorIntensity(22.5)}`);
+  assert.equal(tremorIntensity(35), 0);
   assert.equal(tremorIntensity(200), 0);
   for (let d = 0; d < 70; d += 1) assert.ok(tremorIntensity(d + 1) <= tremorIntensity(d), `rises at ${d}`);
   // Bajo tierra, a la mitad.

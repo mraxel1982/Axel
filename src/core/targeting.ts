@@ -42,7 +42,7 @@ export interface StrikeFeedback {
 export function strikeFeedback(distance: number): StrikeFeedback {
   return {
     flash: distance <= 16,
-    shake: distance <= 12 ? 0.6 : distance <= 36 ? 0.25 : 0,
+    shake: distance <= 8 ? 0.3 : distance <= 16 ? 0.12 : 0,
     crack: distance <= 48,
   };
 }

@@ -1,8 +1,9 @@
 import { EasingType, HudVisibility, InputPermissionCategory, system, type Player } from "@minecraft/server";
-import type { Shot, ShotKey, Viewer } from "../core/cinema.ts";
+import { aboveTerrain, type Shot, type ShotKey, type Viewer } from "../core/cinema.ts";
 import { PROPS } from "./constants.ts";
 import { shake } from "./feedback.ts";
 import { guard, logError } from "./log.ts";
+import { topBlockY } from "./players.ts";
 
 /**
  * Tomas de cine (solo creativo): cámara libre con suavizado, sin control de cámara ni movimiento y sin
@@ -72,9 +73,14 @@ export function restoreView(player: Player): void {
   }
 }
 
-/** Corre la toma; false si el jugador ya está en otra. */
-export function playShot(player: Player, shot: Shot): boolean {
+/** Corre la toma (la cámara nunca se mete en cerros ni árboles); false si el jugador ya está en otra. */
+export function playShot(player: Player, planned: Shot): boolean {
   if (active.has(player.id)) return false;
+  const dim = player.dimension;
+  const shot = aboveTerrain(planned, (x, z) => {
+    const top = topBlockY(dim, x, z);
+    return top === undefined ? undefined : top + 1;
+  });
   player.setDynamicProperty(PROPS.shot, true);
   const runs: number[] = [];
   active.set(player.id, runs);

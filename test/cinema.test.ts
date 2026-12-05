@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CAMERA_CLEARANCE,
   CORE_SHOT_RANGE,
   SHOT_RANGE,
+  aboveTerrain,
   coreShot,
   orbitPoint,
   outbreakShot,
@@ -92,6 +94,43 @@ test("the outbreak shot cuts to each touchdown", () => {
     assert.ok(flat(push.location, t) < d && flat(push.location, t) >= 26, `push ${flat(push.location, t)}`);
   });
   assert.deepEqual(impactsOf(shot), [30, 70, 110]);
+});
+
+test("a cut keeps the camera clear of the other tornadoes in the wave", () => {
+  const a = { x: 40, y: 64, z: 0 };
+  // Justo donde iría la cámara del primer corte si no hubiera nada en medio.
+  const usual = orbitPoint(a, 34, 4, 180 + 28);
+  const b = { x: usual.x, y: 64, z: usual.z };
+  const shot = outbreakShot([{ touchAt: 30, target: a }, { touchAt: 90, target: b }], viewer);
+  const flat = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.hypot(p.x - q.x, p.z - q.z);
+  const [cut, push] = shot.keys;
+  assert.ok(flat(cut!.location, b) >= 14, `cut camera ${flat(cut!.location, b).toFixed(1)} blocks from the other tornado`);
+  assert.ok(flat(push!.location, b) >= 14, `push camera ${flat(push!.location, b).toFixed(1)} blocks from the other tornado`);
+  assert.ok(Math.abs(flat(cut!.location, a) - 34) < 1e-9, "same distance from its own tornado");
+});
+
+test("the camera never sits inside the terrain", () => {
+  const drops = [
+    { touchAt: 30, target: { x: 40, y: 64, z: 10 } },
+    { touchAt: 90, target: { x: -35, y: 64, z: 30 } },
+  ];
+  const shot = outbreakShot(drops, viewer);
+  // Ladera que sube hacia el oeste; más allá de z = 60 no hay suelo cargado.
+  const floor = (x: number, z: number): number | undefined => (z > 60 ? undefined : 66 - 0.3 * x);
+  const lifted = aboveTerrain(shot, floor);
+  assert.equal(lifted.keys.length, shot.keys.length);
+  assert.equal(lifted.endAt, shot.endAt);
+  const last = lifted.keys.length - 1;
+  assert.deepEqual(lifted.keys[last], shot.keys[last], "the return to the player's eyes stays exact");
+  shot.keys.slice(0, last).forEach((k, i) => {
+    const l = lifted.keys[i]!;
+    assert.equal(l.location.x, k.location.x);
+    assert.equal(l.location.z, k.location.z);
+    assert.deepEqual(l.facing, k.facing);
+    const f = floor(k.location.x, k.location.z);
+    assert.equal(l.location.y, f === undefined ? k.location.y : Math.max(k.location.y, f + CAMERA_CLEARANCE), `key ${i}`);
+  });
+  assert.ok(lifted.keys.some((k, i) => k.location.y > shot.keys[i]!.location.y), "the slope lifts some keys");
 });
 
 test("close touchdowns share a cut", () => {

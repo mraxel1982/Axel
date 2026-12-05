@@ -117,8 +117,15 @@ const nearLevels = new Map<string, number>();
 export function tornadoNearLevel(playerId: string): number {
   return nearLevels.get(playerId) ?? 0;
 }
-/** Tornados de una oleada que todavía no bajan (tareas programadas). */
-const pending = new Set<number>();
+/** Tornados de una oleada que todavía no bajan: tarea programada → dónde van a bajar. */
+const pending = new Map<number, VecXZ>();
+
+/** Dónde andan (o van a bajar) los demás tornados, para no encimarse. */
+function tornadoSpots(except?: Tornado): VecXZ[] {
+  const spots: VecXZ[] = [...pending.values()];
+  for (const t of tornadoes.values()) if (t !== except) spots.push(t.motion);
+  return spots;
+}
 
 export function isTrackedTornado(id: string): boolean {
   return tornadoes.has(id);
@@ -232,7 +239,7 @@ function anyOverworldPlayer(): Player | undefined {
  * Toma del brote para quien esté en creativo y a la vista: un corte a cada tornado que va a tocar el
  * suelo. Solo entran los que de verdad pueden bajar (lugar cargado y lugar libre entre los MAX_TORNADOES).
  */
-function startOutbreakShots(dim: Dimension, plan: readonly WaveDrop[], room: number, settings: Settings): void {
+function startOutbreakShots(dim: Dimension, plan: readonly WaveDrop[], room: number, settings: Settings, avoid: readonly VecXZ[]): void {
   if (!settings.tomasDeCine) return;
   const drops: OutbreakDrop[] = [];
   for (const { delay, point } of plan.slice(0, Math.max(0, room))) {
@@ -243,7 +250,7 @@ function startOutbreakShots(dim: Dimension, plan: readonly WaveDrop[], room: num
   for (const p of dim.getPlayers()) {
     const nearest = Math.min(...drops.map((d) => distance(p.location, d.target)));
     if (!wantsShot(p.getGameMode(), nearest, settings.tomasDeCine)) continue;
-    playShot(p, outbreakShot(drops, viewerOf(p)));
+    playShot(p, outbreakShot(drops, viewerOf(p), avoid));
   }
 }
 
@@ -253,7 +260,8 @@ function startOutbreakShots(dim: Dimension, plan: readonly WaveDrop[], room: num
  */
 export function startWave(anchor: Player, count: number, windAngle: number, chase = 0): void {
   const dim = overworld();
-  const plan = planWave(anchor.location, count, windAngle, mathRng);
+  const down = tornadoSpots();
+  const plan = planWave(anchor.location, count, windAngle, mathRng, down);
   const room = MAX_TORNADOES - tornadoes.size - pending.size;
   const anchorId = anchor.id;
   for (const { delay, point } of plan) {
@@ -273,9 +281,9 @@ export function startWave(anchor: Player, count: number, windAngle: number, chas
       }),
       delay,
     );
-    pending.add(run);
+    pending.set(run, point);
   }
-  startOutbreakShots(dim, plan, room, getSettings());
+  startOutbreakShots(dim, plan, room, getSettings(), down);
 }
 
 // ----------------------------------------------------------------------------- subir y quitar
@@ -287,7 +295,7 @@ function lift(t: Tornado): void {
 
 /** Al terminar o detener la tormenta: los que faltaban ya no bajan y los demás suben. */
 export function liftAll(): void {
-  for (const run of pending) system.clearRun(run);
+  for (const run of pending.keys()) system.clearRun(run);
   pending.clear();
   for (const t of tornadoes.values()) lift(t);
 }
@@ -299,7 +307,7 @@ function drop(t: Tornado): void {
 
 /** Borra todo de golpe (por ejemplo, al recargar los scripts). */
 export function removeAllTornadoes(): void {
-  for (const run of pending) system.clearRun(run);
+  for (const run of pending.keys()) system.clearRun(run);
   pending.clear();
   for (const t of [...tornadoes.values()]) drop(t);
 }
@@ -441,7 +449,8 @@ function move(t: Tornado, now: number, players: readonly Player[]): void {
     lift(t);
     return;
   }
-  const next = stepMotion(t.motion, anchor.location, mathRng, t.chase > 0 ? preyFor(t, now, players) : undefined, t.chase);
+  const prey = t.chase > 0 ? preyFor(t, now, players) : undefined;
+  const next = stepMotion(t.motion, anchor.location, mathRng, prey, t.chase, tornadoSpots(t));
   if (isStranded(next, anchor.location)) lift(t);
   // No se mete a chunks sin cargar: se queda donde está y sube.
   if (!t.dim.getBlock({ x: next.x, y: t.baseY, z: next.z })) {

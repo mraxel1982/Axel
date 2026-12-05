@@ -91,12 +91,91 @@ const WANDER_RETARGET: readonly [number, number] = [200, 400];
 const TURN_NOISE = 0.012;
 const TARGET_RING: readonly [number, number] = [6, 34];
 const TARGET_REACHED = 4;
-const TARGET_DRIFT = 40;
+/** El destino se da por perdido si el ancla lo deja a más de esto fuera del anillo. */
+const TARGET_DRIFT_MARGIN = 6;
+/** Con otros tornados el anillo de destinos crece 2 bloques por cada uno, hasta 50, para que quepan... */
+const TARGET_RING_PER_TORNADO = 2;
+const TARGET_RING_MAX = 50;
+/** ...y cada uno escoge un destino a 24 bloques o más de los otros y de sus destinos (de 8 intentos). */
+const TARGET_CLEARANCE = 24;
+const TARGET_TRIES = 8;
+/** Un tornado a menos de esto (bloques) hace que el otro se desvíe... */
+const SEPARATION = 24;
+/** ...con este peso frente a las ganas de llegar a su destino. */
+const SEPARATION_WEIGHT = 6;
 
-function pointNear(anchor: VecXZ, rng: Rng): VecXZ {
+function pointNear(anchor: VecXZ, rng: Rng, outer = TARGET_RING[1]): VecXZ {
   const a = range(rng, 0, Math.PI * 2);
-  const r = range(rng, TARGET_RING[0], TARGET_RING[1]);
+  const r = range(rng, TARGET_RING[0], outer);
   return { x: anchor.x + Math.cos(a) * r, z: anchor.z + Math.sin(a) * r };
+}
+
+/** Otro tornado: dónde está y, si se sabe, adónde va. */
+export interface Neighbor extends VecXZ {
+  readonly targetX?: number;
+  readonly targetZ?: number;
+}
+
+function ringOuter(others: number): number {
+  return others === 0 ? TARGET_RING[1] : Math.min(TARGET_RING_MAX, TARGET_RING[1] + TARGET_RING_PER_TORNADO * others);
+}
+
+/** Qué tan lejos queda `p` del tornado (o del destino de tornado) más cercano. */
+function clearance(p: VecXZ, others: readonly Neighbor[]): number {
+  let gap = Infinity;
+  for (const o of others) {
+    gap = Math.min(gap, Math.hypot(p.x - o.x, p.z - o.z));
+    if (o.targetX !== undefined && o.targetZ !== undefined) gap = Math.min(gap, Math.hypot(p.x - o.targetX, p.z - o.targetZ));
+  }
+  return gap;
+}
+
+/** Destino alrededor del ancla; con otros tornados, el más despejado de unos cuantos intentos. */
+function wanderTarget(anchor: VecXZ, rng: Rng, others: readonly Neighbor[]): VecXZ {
+  if (others.length === 0) return pointNear(anchor, rng);
+  const outer = ringOuter(others.length);
+  let best = pointNear(anchor, rng, outer);
+  let bestGap = clearance(best, others);
+  for (let i = 1; i < TARGET_TRIES && bestGap < TARGET_CLEARANCE; i++) {
+    const p = pointNear(anchor, rng, outer);
+    const gap = clearance(p, others);
+    if (gap > bestGap) {
+      best = p;
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
+/**
+ * Hacia dónde quiere ir: a su destino, pero se aparta de los tornados a menos de 24 bloques (más
+ * entre más cerca). Al que tiene enfrente lo rodea siempre por el mismo lado, así dos que vienen de
+ * frente se cruzan sin chocar.
+ */
+function steer(m: TornadoMotion, targetX: number, targetZ: number, others: readonly Neighbor[]): number {
+  const dx = targetX - m.x;
+  const dz = targetZ - m.z;
+  const hx = Math.cos(m.heading);
+  const hz = Math.sin(m.heading);
+  let ax = 0;
+  let az = 0;
+  for (const o of others) {
+    const ox = m.x - o.x;
+    const oz = m.z - o.z;
+    const d = Math.hypot(ox, oz);
+    if (d >= SEPARATION) continue;
+    const w = ((SEPARATION - d) / SEPARATION) ** 2;
+    const ux = d > 1e-6 ? ox / d : -hx;
+    const uz = d > 1e-6 ? oz / d : -hz;
+    // Qué tanto lo tiene enfrente (0 = a un lado o atrás) y de qué lado: se va al lado contrario.
+    const ahead = Math.max(0, -(ux * hx + uz * hz));
+    const side = hx * -uz - hz * -ux > 0 ? 1 : -1;
+    ax += w * (ux + ahead * side * hz);
+    az += w * (uz - ahead * side * hx);
+  }
+  if (ax === 0 && az === 0) return Math.atan2(dz, dx);
+  const len = Math.hypot(dx, dz) || 1;
+  return Math.atan2(dz / len + SEPARATION_WEIGHT * az, dx / len + SEPARATION_WEIGHT * ax);
 }
 
 function wrapAngle(a: number): number {
@@ -151,32 +230,46 @@ export function pickPrey(from: VecXZ, candidates: readonly PreyCandidate[]): Pre
  * Un tick de movimiento: serpentea hacia un punto alrededor del ancla y lo cambia cada 10-20 s.
  * Con presa, cada cambio de rumbo va hacia ella con probabilidad `chase` (adelantándose a su
  * movimiento) y decide cada 2-5 s. Sin presa o sin probabilidad se mueve igual que siempre.
+ * Con otros tornados (`others`) escoge destinos lejos de ellos y se aparta si se le acercan.
  */
-export function stepMotion(m: TornadoMotion, anchor: VecXZ, rng: Rng, prey?: Prey, chase = 0): TornadoMotion {
+export function stepMotion(
+  m: TornadoMotion,
+  anchor: VecXZ,
+  rng: Rng,
+  prey?: Prey,
+  chase = 0,
+  others: readonly Neighbor[] = [],
+): TornadoMotion {
   let { targetX, targetZ, retargetIn } = m;
   retargetIn -= 1;
+  const outer = ringOuter(others.length);
   const toTarget = Math.hypot(targetX - m.x, targetZ - m.z);
   const targetFromAnchor = Math.hypot(targetX - anchor.x, targetZ - anchor.z);
   const fromAnchor = Math.hypot(m.x - anchor.x, m.z - anchor.z);
-  if (retargetIn <= 0 || toTarget < TARGET_REACHED || targetFromAnchor > TARGET_DRIFT || (fromAnchor > LEASH && targetFromAnchor > TARGET_RING[1])) {
+  if (
+    retargetIn <= 0 ||
+    toTarget < TARGET_REACHED ||
+    targetFromAnchor > outer + TARGET_DRIFT_MARGIN ||
+    (fromAnchor > LEASH && targetFromAnchor > outer)
+  ) {
     if (prey && chase > 0) {
       if (chance(rng, chase)) {
         targetX = prey.x + prey.vx * CHASE_LEAD;
         targetZ = prey.z + prey.vz * CHASE_LEAD;
       } else {
-        const t = pointNear(anchor, rng);
+        const t = wanderTarget(anchor, rng, others);
         targetX = t.x;
         targetZ = t.z;
       }
       retargetIn = int(rng, CHASE_RETARGET[0], CHASE_RETARGET[1]);
     } else {
-      const t = pointNear(anchor, rng);
+      const t = wanderTarget(anchor, rng, others);
       targetX = t.x;
       targetZ = t.z;
       retargetIn = int(rng, WANDER_RETARGET[0], WANDER_RETARGET[1]);
     }
   }
-  const desired = Math.atan2(targetZ - m.z, targetX - m.x);
+  const desired = steer(m, targetX, targetZ, others);
   const diff = wrapAngle(desired - m.heading);
   const turn = Math.max(-MAX_TURN, Math.min(MAX_TURN, diff + range(rng, -TURN_NOISE, TURN_NOISE)));
   const heading = wrapAngle(m.heading + turn);
@@ -214,25 +307,27 @@ function gapTo(points: readonly VecXZ[], p: VecXZ): number {
 
 /**
  * Dónde bajan los tornados de una oleada: a 24-60 bloques del ancla, del lado de donde viene la
- * tormenta (±2.2 rad), separados al menos 22 bloques. Si el abanico se llena se usa todo el anillo, y
- * si aun así no cabe, el punto del anillo más alejado de los demás.
+ * tormenta (±2.2 rad), separados al menos 22 bloques entre sí y de los que ya están abajo (`avoid`).
+ * Si el abanico se llena se usa todo el anillo, y si aun así no cabe, el punto del anillo más alejado
+ * de los demás.
  */
-export function waveSpawnPoints(anchor: VecXZ, count: number, windAngle: number, rng: Rng): VecXZ[] {
+export function waveSpawnPoints(anchor: VecXZ, count: number, windAngle: number, rng: Rng, avoid: readonly VecXZ[] = []): VecXZ[] {
   const points: VecXZ[] = [];
   const upwind = windAngle + Math.PI;
   for (let i = 0; i < count; i++) {
+    const taken = points.concat(avoid);
     let found: VecXZ | undefined;
     for (let attempt = 0; attempt < WAVE_ATTEMPTS * 2 && !found; attempt++) {
       const spread = attempt < WAVE_ATTEMPTS ? range(rng, -WAVE_SPREAD, WAVE_SPREAD) : range(rng, -Math.PI, Math.PI);
       const p = ringPoint(anchor, upwind + spread, range(rng, WAVE_RING[0], WAVE_RING[1]));
-      if (gapTo(points, p) >= WAVE_MIN_GAP) found = p;
+      if (gapTo(taken, p) >= WAVE_MIN_GAP) found = p;
     }
     if (!found) {
       let bestGap = -1;
       for (let a = 0; a < 72; a++) {
         for (let r = WAVE_RING[0]; r <= WAVE_RING[1]; r += 4) {
           const p = ringPoint(anchor, upwind + (a * Math.PI) / 36, r);
-          const gap = gapTo(points, p);
+          const gap = gapTo(taken, p);
           if (gap > bestGap) {
             bestGap = gap;
             found = p;
@@ -251,10 +346,13 @@ export interface WaveDrop {
   readonly point: VecXZ;
 }
 
-/** La oleada completa: dónde baja cada tornado y cuándo (el primero ya, los demás cada 0.6-1.8 s). */
-export function planWave(anchor: VecXZ, count: number, windAngle: number, rng: Rng): WaveDrop[] {
+/**
+ * La oleada completa: dónde baja cada tornado y cuándo (el primero ya, los demás cada 0.6-1.8 s),
+ * lejos de los tornados que ya andan abajo (`avoid`).
+ */
+export function planWave(anchor: VecXZ, count: number, windAngle: number, rng: Rng, avoid: readonly VecXZ[] = []): WaveDrop[] {
   let delay = 0;
-  return waveSpawnPoints(anchor, count, windAngle, rng).map((point, i) => {
+  return waveSpawnPoints(anchor, count, windAngle, rng, avoid).map((point, i) => {
     if (i > 0) delay += waveGapTicks(rng);
     return { delay, point };
   });
@@ -666,11 +764,11 @@ export function impactVolume(distance: number): number {
 
 /** Cada cuántos ticks se renueva el temblor continuo cerca de un tornado. */
 export const TREMOR_INTERVAL = 20;
-const TREMOR_MAX = 0.6;
-const TREMOR_NEAR = 15;
-const TREMOR_FAR = 60;
+const TREMOR_MAX = 0.2;
+const TREMOR_NEAR = 10;
+const TREMOR_FAR = 35;
 
-/** Temblor continuo del suelo cerca de un tornado activo: 0.6 hasta 15 bloques, nada desde 60. */
+/** Temblor continuo del suelo cerca de un tornado activo: suave (0.2) hasta 10 bloques, nada desde 35. */
 export function tremorIntensity(distance: number, underground = false): number {
   if (distance >= TREMOR_FAR) return 0;
   const near = Math.min(1, 1 - (distance - TREMOR_NEAR) / (TREMOR_FAR - TREMOR_NEAR));
