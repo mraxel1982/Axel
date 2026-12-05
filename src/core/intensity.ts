@@ -57,6 +57,8 @@ export interface IntensityProfile {
   readonly giantChance: number;
   /** Granizo grande: piedras más grandes, más daño, empujoncito y rompe vidrios. */
   readonly bigHail: boolean;
+  /** Probabilidad de que un cambio de rumbo del tornado vaya hacia el jugador expuesto más cercano. */
+  readonly tornadoChase: number;
 }
 
 export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
@@ -84,6 +86,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     spiderInterval: [500, 900],
     giantChance: 0,
     bigHail: false,
+    tornadoChase: 0,
   },
   fuerte: {
     id: "fuerte",
@@ -112,6 +115,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     spiderInterval: [160, 400],
     giantChance: 0.03,
     bigHail: false,
+    tornadoChase: 0.5,
   },
   extrema: {
     id: "extrema",
@@ -144,6 +148,7 @@ export const PROFILES: Readonly<Record<Intensity, IntensityProfile>> = {
     spiderInterval: [80, 240],
     giantChance: 0.06,
     bigHail: true,
+    tornadoChase: 0.7,
   },
 };
 

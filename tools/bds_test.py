@@ -348,7 +348,9 @@ def main() -> int:
             for _ in range(4):
                 time.sleep(6)
                 s.expect("scriptevent prueba:donde", r"\[Prueba\] Prueba1 en")
-            s.expect("scriptevent prueba:vida", r"\[Prueba\] Prueba1 vida")
+            # Dificultad mortal: el jugador en survival tiene que haber perdido vida (menos de 20).
+            s.expect("scriptevent prueba:vida", r"\[Prueba\] Prueba1 vida 1?\d(\.\d+)?$")
+            print("  ok  el jugador en survival pierde vida con los tornados")
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: extrema · tormenta .* tornados [2-9] .* escombros \d+/[1-9]\d*")
             print("  ok  los tornados arrancan bloques y avientan escombros")
             # Se apaga con los tornados en el suelo: al volver deben borrarse.

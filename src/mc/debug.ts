@@ -1,5 +1,6 @@
 import { Player, system, type Dimension, type Vector3 } from "@minecraft/server";
-import { isIntensity } from "../core/intensity.ts";
+import { PROFILES, isIntensity } from "../core/intensity.ts";
+import { MAX_TORNADOES } from "../core/tornado.ts";
 import { phaseLabel } from "../core/hud.ts";
 import { ballSpawnPoint, spawnBall } from "./ballLightning.ts";
 import { debrisCount, launchedCount } from "./debris.ts";
@@ -82,8 +83,10 @@ function handle(id: string, message: string, source: unknown): void {
       const anchor = playerFor(source);
       const place = placeFor(source, message, TORNADO_AHEAD);
       if (!anchor || !place) return reply(source, "tornado: no hay dónde (da coordenadas x y z)");
-      const ok = spawnTornado(place.dim, place.at, anchor, { shot: true });
-      reply(source, ok ? `tornado en ${place.at.x.toFixed(1)} ${place.at.z.toFixed(1)}` : "tornado: no se pudo (solo en el mundo normal, en un lugar cargado y máximo 6)");
+      // Un tornado a mano persigue como los de la tormenta que haya (sin tormenta, como en la Extrema).
+      const chase = PROFILES[storm.intensity() ?? "extrema"].tornadoChase;
+      const ok = spawnTornado(place.dim, place.at, anchor, { shot: true, chase });
+      reply(source, ok ? `tornado en ${place.at.x.toFixed(1)} ${place.at.z.toFixed(1)}` : `tornado: no se pudo (solo en el mundo normal, en un lugar cargado y máximo ${MAX_TORNADOES})`);
       return;
     }
     case "desastres:granizo":

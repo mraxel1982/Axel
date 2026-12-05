@@ -69,3 +69,9 @@ test("isIntensity accepts only known ids", () => {
   assert.equal(isIntensity(3), false);
   assert.equal(isIntensity(undefined), false);
 });
+
+test("tornadoes chase the nearest exposed player in strong and extreme storms", () => {
+  assert.equal(PROFILES.debil.tornadoChase, 0);
+  assert.equal(PROFILES.fuerte.tornadoChase, 0.5);
+  assert.equal(PROFILES.extrema.tornadoChase, 0.7);
+});

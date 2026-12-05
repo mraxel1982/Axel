@@ -1,4 +1,4 @@
-import { int, range, type Rng } from "./random.ts";
+import { chance, int, range, type Rng } from "./random.ts";
 import type { Destruction, Quality } from "./settings.ts";
 
 export interface Vec3 {
@@ -79,8 +79,15 @@ export interface TornadoMotion {
 }
 
 /** Nunca se aleja más de esto del jugador "ancla" (los chunks deben estar cargados). */
-export const LEASH = 56;
-const MAX_TURN = 0.05;
+export const LEASH = 64;
+const MAX_TURN = 0.07;
+/** Bloques por tick: 2.4-5.6 bloques/s (correr apenas alcanza). */
+const SPEED: readonly [number, number] = [0.12, 0.28];
+/** El que persigue apunta adonde estará su presa dentro de tantos ticks... */
+const CHASE_LEAD = 20;
+/** ...y vuelve a decidir cada 2-5 s (sin presa, cada 10-20 s como siempre). */
+const CHASE_RETARGET: readonly [number, number] = [40, 100];
+const WANDER_RETARGET: readonly [number, number] = [200, 400];
 const TURN_NOISE = 0.012;
 const TARGET_RING: readonly [number, number] = [6, 34];
 const TARGET_REACHED = 4;
@@ -102,25 +109,72 @@ export function newMotion(at: VecXZ, anchor: VecXZ, rng: Rng): TornadoMotion {
     x: at.x,
     z: at.z,
     heading: Math.atan2(t.z - at.z, t.x - at.x),
-    speed: range(rng, 0.1, 0.2),
+    speed: range(rng, SPEED[0], SPEED[1]),
     targetX: t.x,
     targetZ: t.z,
-    retargetIn: int(rng, 200, 400),
+    retargetIn: int(rng, WANDER_RETARGET[0], WANDER_RETARGET[1]),
   };
 }
 
-/** Un tick de movimiento: serpentea hacia un punto alrededor del ancla y lo cambia cada 10-20 s. */
-export function stepMotion(m: TornadoMotion, anchor: VecXZ, rng: Rng): TornadoMotion {
+/** El jugador al que persigue: dónde está y su velocidad (bloques/tick). */
+export interface Prey {
+  readonly x: number;
+  readonly z: number;
+  readonly vx: number;
+  readonly vz: number;
+}
+
+/** Persigue a jugadores a esta distancia o menos (bloques). */
+export const CHASE_RANGE = 64;
+
+/** Un jugador que podría ser presa; `exposed` = en survival o aventura, a cielo abierto. */
+export interface PreyCandidate extends Prey {
+  readonly exposed: boolean;
+}
+
+/** El jugador expuesto más cercano a `from`, a CHASE_RANGE o menos. */
+export function pickPrey(from: VecXZ, candidates: readonly PreyCandidate[]): Prey | undefined {
+  let best: Prey | undefined;
+  let bestD = CHASE_RANGE;
+  for (const c of candidates) {
+    if (!c.exposed) continue;
+    const d = Math.hypot(c.x - from.x, c.z - from.z);
+    if (d <= bestD) {
+      best = { x: c.x, z: c.z, vx: c.vx, vz: c.vz };
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Un tick de movimiento: serpentea hacia un punto alrededor del ancla y lo cambia cada 10-20 s.
+ * Con presa, cada cambio de rumbo va hacia ella con probabilidad `chase` (adelantándose a su
+ * movimiento) y decide cada 2-5 s. Sin presa o sin probabilidad se mueve igual que siempre.
+ */
+export function stepMotion(m: TornadoMotion, anchor: VecXZ, rng: Rng, prey?: Prey, chase = 0): TornadoMotion {
   let { targetX, targetZ, retargetIn } = m;
   retargetIn -= 1;
   const toTarget = Math.hypot(targetX - m.x, targetZ - m.z);
   const targetFromAnchor = Math.hypot(targetX - anchor.x, targetZ - anchor.z);
   const fromAnchor = Math.hypot(m.x - anchor.x, m.z - anchor.z);
   if (retargetIn <= 0 || toTarget < TARGET_REACHED || targetFromAnchor > TARGET_DRIFT || (fromAnchor > LEASH && targetFromAnchor > TARGET_RING[1])) {
-    const t = pointNear(anchor, rng);
-    targetX = t.x;
-    targetZ = t.z;
-    retargetIn = int(rng, 200, 400);
+    if (prey && chase > 0) {
+      if (chance(rng, chase)) {
+        targetX = prey.x + prey.vx * CHASE_LEAD;
+        targetZ = prey.z + prey.vz * CHASE_LEAD;
+      } else {
+        const t = pointNear(anchor, rng);
+        targetX = t.x;
+        targetZ = t.z;
+      }
+      retargetIn = int(rng, CHASE_RETARGET[0], CHASE_RETARGET[1]);
+    } else {
+      const t = pointNear(anchor, rng);
+      targetX = t.x;
+      targetZ = t.z;
+      retargetIn = int(rng, WANDER_RETARGET[0], WANDER_RETARGET[1]);
+    }
   }
   const desired = Math.atan2(targetZ - m.z, targetX - m.x);
   const diff = wrapAngle(desired - m.heading);
@@ -213,33 +267,40 @@ export function coreRadius(scale: number): number {
   return 3.5 * scale;
 }
 
+/** Hasta dónde jala el viento del tornado: cinco veces el núcleo (bloques). */
+export function windReach(scale: number): number {
+  return 5 * coreRadius(scale);
+}
+
 /**
  * Empujón del viento para una entidad en `rel` (posición relativa a la base del tornado):
  * la jala hacia el centro, la hace girar en sentido antihorario (visto desde arriba) y la levanta
- * dentro del núcleo. undefined si está fuera de su alcance.
+ * dentro del núcleo (0.18 en la orilla, 0.28 en el eje). undefined si está fuera de su alcance.
  */
 export function windForce(rel: Vec3, scale: number): Vec3 | undefined {
   const r = coreRadius(scale);
-  const reach = 4 * r;
+  const reach = windReach(scale);
   const d = Math.hypot(rel.x, rel.z);
   if (d > reach || rel.y < -3 || rel.y > 40) return undefined;
   const f = 1 - d / reach;
-  const lift = d < r ? 0.12 + 0.06 * (1 - d / r) : 0.03 * f;
+  const lift = d < r ? 0.18 + 0.1 * (1 - d / r) : 0.04 * f;
   if (d < 0.01) return { x: 0, y: lift, z: 0 };
   const inX = -rel.x / d;
   const inZ = -rel.z / d;
   // Antihorario visto desde arriba (x al este, z al sur): del este hacia el norte.
   const tanX = rel.z / d;
   const tanZ = -rel.x / d;
-  const pull = 0.05 + 0.1 * f;
-  const swirl = 0.16 * f;
+  const pull = 0.08 + 0.17 * f;
+  const swirl = 0.24 * f;
   return { x: inX * pull + tanX * swirl, y: lift, z: inZ * pull + tanZ * swirl };
 }
 
 /** Cada cuántos ticks empuja a las entidades (el empujón lleva el viento de esos ticks). */
 export const PUSH_INTERVAL = 2;
-/** Más arriba de esto (bloques sobre la base) ya no sube a los jugadores: la caída duele pero no mata de un golpe. */
-export const PLAYER_LIFT_CAP = 8;
+/** Más arriba de esto (bloques sobre la base) ya no sube a los jugadores. */
+export const PLAYER_LIFT_CAP = 30;
+/** Más arriba de esto, dentro del núcleo, el tornado avienta al jugador hacia afuera (la caída casi siempre mata). */
+export const FLING_HEIGHT = 18;
 
 /** Impulso para un mob (`applyImpulse`) cada PUSH_INTERVAL ticks. */
 export function mobImpulse(f: Vec3): Vec3 {
@@ -251,9 +312,22 @@ export function playerKnockback(f: Vec3, relY: number): { x: number; z: number; 
   return { x: f.x * PUSH_INTERVAL, z: f.z * PUSH_INTERVAL, y: relY < PLAYER_LIFT_CAP ? f.y * PUSH_INTERVAL : 0 };
 }
 
-/** El núcleo pega un corazón por segundo. */
+/** ¿Ya va tan alto dentro del núcleo que el tornado lo avienta? */
+export function shouldFling(rel: Vec3, scale: number): boolean {
+  return Math.hypot(rel.x, rel.z) <= coreRadius(scale) && rel.y > FLING_HEIGHT;
+}
+
+/** El aventón (`applyKnockback`): 2.2-2.8 hacia afuera del eje y 0.5-0.7 hacia arriba. */
+export function flingVelocity(rel: Vec3, rng: Rng): { x: number; z: number; y: number } {
+  const d = Math.hypot(rel.x, rel.z);
+  const a = d < 0.01 ? range(rng, 0, Math.PI * 2) : Math.atan2(rel.z, rel.x);
+  const h = range(rng, 2.2, 2.8);
+  return { x: Math.cos(a) * h, z: Math.sin(a) * h, y: range(rng, 0.5, 0.7) };
+}
+
+/** El núcleo pega un corazón cada medio segundo. */
 export const CORE_DAMAGE = 2;
-export const CORE_DAMAGE_INTERVAL = 20;
+export const CORE_DAMAGE_INTERVAL = 10;
 
 /** ¿Está dentro del núcleo (donde pega)? Del suelo hasta 30 bloques arriba. */
 export function inCore(rel: Vec3, scale: number): boolean {

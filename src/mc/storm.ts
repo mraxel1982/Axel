@@ -490,7 +490,7 @@ class StormController {
     const c = this.calm!;
     this.calm = undefined;
     const anchor = players.find((p) => p.id === c.anchorId) ?? players[0];
-    if (anchor) startWave(anchor, c.count, this.wind.angle);
+    if (anchor) startWave(anchor, c.count, this.wind.angle, this.profile.tornadoChase);
     const s = this.state!;
     if (c.wave !== undefined) {
       s.wavesFired = Math.max(s.wavesFired, c.wave + 1);

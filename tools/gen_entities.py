@@ -538,7 +538,7 @@ def behavior_entities() -> dict[str, dict]:
                 "minecraft:projectile": {
                     # Sin remove_on_hit ni destroy_on_hit: el motor "mataba" al escombro (animación de muerte).
                     # Lo quita el script con remove() al chocar (onDebrisHitBlock / onDebrisHitEntity).
-                    "on_hit": {"impact_damage": {"damage": 3, "knockback": True, "destroy_on_hit": False}},
+                    "on_hit": {"impact_damage": {"damage": 6, "knockback": True, "destroy_on_hit": False}},
                     "power": 1.0,
                     "gravity": 0.05,
                     "inertia": 0.99,

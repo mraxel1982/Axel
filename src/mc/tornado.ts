@@ -16,12 +16,14 @@ import {
   classifyBlock,
   coreRadius,
   detailLevel,
+  flingVelocity,
   inCore,
   isGroundSkippable,
   isStranded,
   launchVelocity,
   mobImpulse,
   newMotion,
+  pickPrey,
   planWave,
   playerKnockback,
   roarVolume,
@@ -31,6 +33,7 @@ import {
   sampleOutcome,
   samplesPerTick,
   scourTo,
+  shouldFling,
   smoothBaseY,
   stageCode,
   stepMotion,
@@ -45,6 +48,8 @@ import {
   tremorIntensity,
   tornadoStage,
   windForce,
+  windReach,
+  type Prey,
   type TornadoMotion,
   type TornadoStage,
   type VecXZ,
@@ -98,6 +103,10 @@ interface Tornado {
   lastRipSound: number;
   /** Tick del siguiente rayo que cae cerca. */
   nextStrike: number;
+  /** Probabilidad de que cada cambio de rumbo vaya hacia el jugador expuesto más cercano. */
+  readonly chase: number;
+  /** Jugadores que ya aventó en esta pasada (se olvida cuando salen de su alcance). */
+  readonly flung: Set<string>;
 }
 
 const tornadoes = new Map<string, Tornado>();
@@ -154,6 +163,8 @@ function groundAt(dim: Dimension, x: number, z: number): number | undefined {
 export interface SpawnOptions {
   /** Toma de cine de este tornado para los jugadores en creativo (el que se baja a mano; las oleadas llevan la del brote). */
   readonly shot: boolean;
+  /** Qué tanto persigue al jugador (`IntensityProfile.tornadoChase`); 0 si no se da. */
+  readonly chase?: number;
 }
 
 /** Baja un tornado en (x, z) alrededor de `anchor`. false si no se pudo (lugar sin cargar, demasiados...). */
@@ -195,6 +206,8 @@ export function spawnTornado(dim: Dimension, at: VecXZ, anchor: Player, opts: Sp
     nextRoar: new Map(),
     lastRipSound: 0,
     nextStrike: system.currentTick + nearbyStrikeTicks(mathRng),
+    chase: opts.chase ?? 0,
+    flung: new Set(),
   };
   tornadoes.set(t.id, t);
   log(`tornado en ${Math.round(at.x)} ${ground} ${Math.round(at.z)} (escala ${scale.toFixed(2)})`);
@@ -238,7 +251,7 @@ function startOutbreakShots(dim: Dimension, plan: readonly WaveDrop[], room: num
  * Oleada (brote): los tornados bajan uno tras otro, cada 0.6-1.8 s, del lado de donde viene la
  * tormenta, alrededor de `anchor`. Quien esté en creativo ve la toma del brote con un corte a cada uno.
  */
-export function startWave(anchor: Player, count: number, windAngle: number): void {
+export function startWave(anchor: Player, count: number, windAngle: number, chase = 0): void {
   const dim = overworld();
   const plan = planWave(anchor.location, count, windAngle, mathRng);
   const room = MAX_TORNADOES - tornadoes.size - pending.size;
@@ -247,7 +260,7 @@ export function startWave(anchor: Player, count: number, windAngle: number): voi
     const land = (): void => {
       const who = world.getEntity(anchorId);
       const a = who?.isValid && who.dimension.id === OVERWORLD_ID ? (who as Player) : anyOverworldPlayer();
-      if (a) spawnTornado(dim, point, a, { shot: false });
+      if (a) spawnTornado(dim, point, a, { shot: false, chase });
     };
     if (delay <= 0) {
       land();
@@ -406,13 +419,29 @@ function tickOne(t: Tornado, now: number, settings: Settings, players: readonly 
   if (stage !== "subiendo") roar(t, base, now, players);
 }
 
+/** El jugador expuesto (survival o aventura, a cielo abierto) más cercano, con su velocidad. */
+function preyFor(t: Tornado, now: number, players: readonly Player[]): Prey | undefined {
+  const candidates = [];
+  for (const p of players) {
+    try {
+      const exposed = canBePushed(p.getGameMode()) && !shelterOf(p, now).shelter.sheltered;
+      if (!exposed) continue;
+      const v = p.getVelocity();
+      candidates.push({ x: p.location.x, z: p.location.z, vx: v.x, vz: v.z, exposed });
+    } catch (e) {
+      if (!isUnloadedError(e)) logError("tornado:presa", e);
+    }
+  }
+  return pickPrey(t.motion, candidates);
+}
+
 function move(t: Tornado, now: number, players: readonly Player[]): void {
   const anchor = anchorOf(t, players);
   if (!anchor) {
     lift(t);
     return;
   }
-  const next = stepMotion(t.motion, anchor.location, mathRng);
+  const next = stepMotion(t.motion, anchor.location, mathRng, t.chase > 0 ? preyFor(t, now, players) : undefined, t.chase);
   if (isStranded(next, anchor.location)) lift(t);
   // No se mete a chunks sin cargar: se queda donde está y sube.
   if (!t.dim.getBlock({ x: next.x, y: t.baseY, z: next.z })) {
@@ -493,18 +522,30 @@ function roar(t: Tornado, base: Vector3, now: number, players: readonly Player[]
   }
 }
 
-/** Jala, hace girar y levanta; en el núcleo pega. Los de creativo/espectador y los que están bajo tierra, no. */
+/**
+ * Jala, hace girar y levanta; en el núcleo pega, y al que sube más de 18 bloques lo avienta hacia
+ * afuera (una vez por pasada). Los de creativo/espectador y los que están bajo tierra, no.
+ */
 function push(t: Tornado, base: Vector3, now: number, players: readonly Player[]): void {
-  const reach = 4 * coreRadius(t.scale);
+  const reach = windReach(t.scale);
   const hurt = now % CORE_DAMAGE_INTERVAL === 0;
   for (const p of players) {
     const rel = { x: p.location.x - base.x, y: p.location.y - base.y, z: p.location.z - base.z };
     const f = windForce(rel, t.scale);
-    if (!f) continue;
+    if (!f) {
+      t.flung.delete(p.id);
+      continue;
+    }
     try {
       if (!canBePushed(p.getGameMode()) || shelterOf(p, now).shelter.underground) continue;
-      const k = playerKnockback(f, rel.y);
-      p.applyKnockback({ x: k.x, z: k.z }, k.y);
+      if (shouldFling(rel, t.scale) && !t.flung.has(p.id)) {
+        t.flung.add(p.id);
+        const v = flingVelocity(rel, mathRng);
+        p.applyKnockback({ x: v.x, z: v.z }, v.y);
+      } else {
+        const k = playerKnockback(f, rel.y);
+        p.applyKnockback({ x: k.x, z: k.z }, k.y);
+      }
       if (hurt && inCore(rel, t.scale) && isVulnerable(p)) p.applyDamage(CORE_DAMAGE, { cause: EntityDamageCause.fallingBlock });
     } catch (e) {
       // Un jugador que se acaba de ir o morir no detiene al tornado.

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { createRng } from "../src/core/random.ts";
 import {
   CORE_DAMAGE,
+  CHASE_RANGE,
   CORE_DAMAGE_INTERVAL,
   DESCEND_TICKS,
+  FLING_HEIGHT,
   LAND_CHANCE,
   LEASH,
   LIFT_TICKS,
@@ -16,6 +18,10 @@ import {
   SCALE_RANGE,
   canBePushed,
   debrisLands,
+  flingVelocity,
+  pickPrey,
+  shouldFling,
+  windReach,
   debrisSize,
   inCore,
   mobImpulse,
@@ -91,13 +97,74 @@ test("motion wanders around the anchor without leaving the leash and turns smoot
   for (let i = 0; i < 5000; i++) {
     const next = stepMotion(m, anchor, rng);
     const turn = Math.abs(Math.atan2(Math.sin(next.heading - m.heading), Math.cos(next.heading - m.heading)));
-    assert.ok(turn <= 0.05 + 1e-9, `turn ${turn}`);
+    assert.ok(turn <= 0.07 + 1e-9, `turn ${turn}`);
     path += Math.hypot(next.x - m.x, next.z - m.z);
     m = next;
     assert.ok(Math.hypot(m.x - anchor.x, m.z - anchor.z) <= LEASH + 12, `step ${i}`);
   }
   assert.ok(path > 400, `path ${path}`);
-  assert.ok(m.speed >= 0.1 && m.speed <= 0.2);
+  assert.ok(m.speed >= 0.12 && m.speed <= 0.28);
+  assert.equal(LEASH, 64);
+});
+
+test("speed stays within 0.12–0.28", () => {
+  const speeds: number[] = [];
+  for (let seed = 0; seed < 300; seed++) {
+    const rng = createRng(seed);
+    let m = newMotion({ x: 0, z: 0 }, { x: 0, z: 0 }, rng);
+    speeds.push(m.speed);
+    for (let i = 0; i < 20; i++) m = stepMotion(m, { x: 0, z: 0 }, rng, { x: 3, z: 3, vx: 0.2, vz: 0 }, 0.7);
+    assert.equal(m.speed, speeds[speeds.length - 1], "a tornado keeps its speed");
+  }
+  assert.ok(Math.min(...speeds) >= 0.12 && Math.max(...speeds) <= 0.28);
+  assert.ok(Math.min(...speeds) < 0.15 && Math.max(...speeds) > 0.25, "the whole range is used");
+});
+
+test("a chasing tornado retargets ahead of its prey", () => {
+  const anchor = { x: 0, z: 0 };
+  const prey = { x: 5, z: -4, vx: 0.2, vz: 0.1 };
+  const m = { ...newMotion({ x: 30, z: 0 }, anchor, createRng(3)), retargetIn: 1 };
+  const next = stepMotion(m, anchor, createRng(9), prey, 1);
+  assert.ok(Math.abs(next.targetX - 9) < 1e-9, `target x ${next.targetX}`);
+  assert.ok(Math.abs(next.targetZ - -2) < 1e-9, `target z ${next.targetZ}`);
+  assert.ok(next.retargetIn >= 40 && next.retargetIn <= 100, "a chaser changes course every 2–5 s");
+  let chased = 0;
+  for (let seed = 0; seed < 400; seed++) {
+    const n = stepMotion(m, anchor, createRng(seed), prey, 0.5);
+    if (Math.abs(n.targetX - 9) < 1e-9 && Math.abs(n.targetZ - -2) < 1e-9) chased++;
+  }
+  assert.ok(chased > 160 && chased < 240, `chased ${chased} of 400`);
+});
+
+test("the prey is the nearest exposed player within 64 blocks", () => {
+  assert.equal(CHASE_RANGE, 64);
+  const from = { x: 0, z: 0 };
+  const far = { x: 65, z: 0, vx: 0, vz: 0, exposed: true };
+  const roofed = { x: 5, z: 0, vx: 0, vz: 0, exposed: false };
+  const near = { x: 0, z: 30, vx: 0.1, vz: 0, exposed: true };
+  const nearer = { x: -20, z: 0, vx: 0, vz: 0.2, exposed: true };
+  assert.deepEqual(pickPrey(from, [far, roofed, near, nearer]), { x: -20, z: 0, vx: 0, vz: 0.2 });
+  assert.equal(pickPrey(from, [far, roofed]), undefined, "too far or under a roof");
+  assert.equal(pickPrey(from, []), undefined);
+});
+
+test("without prey or chance it wanders like before", () => {
+  const anchor = { x: 100, z: -40 };
+  const prey = { x: 110, z: -35, vx: 0.2, vz: 0 };
+  let a = newMotion({ x: 140, z: -40 }, anchor, createRng(21));
+  let b = a;
+  let c = a;
+  const ra = createRng(5);
+  const rb = createRng(5);
+  const rc = createRng(5);
+  for (let i = 0; i < 3000; i++) {
+    a = stepMotion(a, anchor, ra);
+    b = stepMotion(b, anchor, rb, prey, 0);
+    c = stepMotion(c, anchor, rc, undefined, 0.7);
+    assert.deepEqual(b, a, `no chance, step ${i}`);
+    assert.deepEqual(c, a, `no prey, step ${i}`);
+  }
+  assert.ok(a.retargetIn >= 0 && a.retargetIn <= 400);
 });
 
 test("a tornado far from its anchor is stranded", () => {
@@ -155,11 +222,24 @@ test("wind force pulls inward, spins counter-clockwise and lifts in the core", (
   const near = windForce({ x: 6, y: 0, z: 0 }, scale)!;
   const far = windForce({ x: 12, y: 0, z: 0 }, scale)!;
   assert.ok(Math.hypot(near.x, near.z) > Math.hypot(far.x, far.z));
-  assert.equal(windForce({ x: 4 * coreRadius(scale) + 0.5, y: 0, z: 0 }, scale), undefined);
+  assert.equal(windForce({ x: windReach(scale) + 0.5, y: 0, z: 0 }, scale), undefined);
   assert.equal(windForce({ x: 2, y: 41, z: 0 }, scale), undefined);
   assert.equal(windForce({ x: 2, y: -4, z: 0 }, scale), undefined);
   assert.ok(windForce({ x: 0, y: 2, z: 0 }, scale)!.y > 0, "on the axis it only lifts");
   assert.ok(coreRadius(1.3) > coreRadius(1));
+});
+
+test("wind force pulls harder, spins faster and lifts higher", () => {
+  assert.equal(windReach(1), 5 * coreRadius(1));
+  assert.ok(windForce({ x: windReach(1) - 0.2, y: 0, z: 0 }, 1));
+  // A 7 bloques de un tornado de escala 1: f = 1 - 7/17.5 = 0.6.
+  const f = windForce({ x: 7, y: 0, z: 0 }, 1)!;
+  assert.ok(Math.abs(f.x - -(0.08 + 0.17 * 0.6)) < 1e-9, `pull ${f.x}`);
+  assert.ok(Math.abs(f.z - -0.24 * 0.6) < 1e-9, `swirl ${f.z}`);
+  assert.ok(Math.abs(f.y - 0.04 * 0.6) < 1e-9, `lift outside ${f.y}`);
+  assert.ok(Math.abs(windForce({ x: 0, y: 5, z: 0 }, 1)!.y - 0.28) < 1e-9, "0.28 on the axis");
+  assert.ok(Math.abs(windForce({ x: coreRadius(1) / 2, y: 5, z: 0 }, 1)!.y - 0.23) < 1e-9, "0.23 halfway out");
+  assert.ok(windForce({ x: coreRadius(1) - 0.01, y: 5, z: 0 }, 1)!.y >= 0.18, "at least 0.18 in the core");
 });
 
 test("only survival and adventure players are pushed", () => {
@@ -358,19 +438,37 @@ test("pushes every other tick carry two ticks of wind", () => {
   assert.deepEqual(mobImpulse(f), { x: 0.2, y: 0.3, z: -0.1 });
 });
 
-test("players are lifted only up to a survivable height", () => {
-  const f = { x: 0.1, y: 0.15, z: -0.05 };
-  const low = playerKnockback(f, 2);
-  assert.deepEqual(low, { x: 0.2, z: -0.1, y: 0.3 });
-  const high = playerKnockback(f, PLAYER_LIFT_CAP + 0.5);
+test("players are lifted up to 30 blocks", () => {
+  assert.equal(PLAYER_LIFT_CAP, 30);
+  const f = { x: 0.1, y: 0.25, z: -0.05 };
+  assert.deepEqual(playerKnockback(f, 2), { x: 0.2, z: -0.1, y: 0.5 });
+  assert.equal(playerKnockback(f, 29.5).y, 0.5, "still rising just under the cap");
+  const high = playerKnockback(f, 30.5);
   assert.equal(high.y, 0, "no more lift above the cap");
   assert.equal(high.x, 0.2, "still swirls");
-  assert.ok(PLAYER_LIFT_CAP >= 6 && PLAYER_LIFT_CAP <= 10);
 });
 
-test("the core hurts one heart per second inside its radius", () => {
+test("fling only above 18 blocks inside the core", () => {
+  assert.equal(FLING_HEIGHT, 18);
+  assert.equal(shouldFling({ x: 1, y: 18.5, z: 0 }, 1), true);
+  assert.equal(shouldFling({ x: 1, y: 17.5, z: 0 }, 1), false, "too low");
+  assert.equal(shouldFling({ x: coreRadius(1) + 0.5, y: 25, z: 0 }, 1), false, "outside the core");
+  for (let seed = 0; seed < 50; seed++) {
+    const v = flingVelocity({ x: 1, y: 20, z: 1 }, createRng(seed));
+    const h = Math.hypot(v.x, v.z);
+    assert.ok(h >= 2.2 && h <= 2.8, `horizontal ${h}`);
+    assert.ok((v.x + v.z) / (h * Math.SQRT2) > 0.999, "straight outward");
+    assert.ok(v.y >= 0.5 && v.y <= 0.7, `up ${v.y}`);
+    const axis = flingVelocity({ x: 0, y: 20, z: 0 }, createRng(seed));
+    const ha = Math.hypot(axis.x, axis.z);
+    assert.ok(ha >= 2.2 - 1e-9 && ha <= 2.8 + 1e-9, "on the axis it picks some direction");
+  }
+});
+
+test("the core hurts one heart every half second", () => {
   assert.equal(CORE_DAMAGE, 2);
-  assert.equal(CORE_DAMAGE_INTERVAL, 20);
+  assert.equal(CORE_DAMAGE_INTERVAL, 10);
+  assert.equal(CORE_DAMAGE_INTERVAL % PUSH_INTERVAL, 0, "the hit lands on a push tick");
   assert.equal(inCore({ x: 1, y: 0, z: 1 }, 1), true);
   assert.equal(inCore({ x: 3.4, y: 2, z: 0 }, 1), true);
   assert.equal(inCore({ x: 3.6, y: 2, z: 0 }, 1), false);

@@ -67,7 +67,7 @@
       "minecraft:projectile": {
         "on_hit": {
           "impact_damage": {
-            "damage": 3,
+            "damage": 6,
             "knockback": true,
             "destroy_on_hit": false
           }
