@@ -145,6 +145,9 @@ const LOOP_IDS: Readonly<Record<LoopSound, string>> = {
   granizoTecho: SOUNDS.granizoTecho,
   hojas: SOUNDS.hojas,
   aullido: SOUNDS.aullido,
+  lluviaFuria: SOUNDS.lluviaFuria,
+  vientoHuracan: SOUNDS.vientoHuracan,
+  tornadoCerca: SOUNDS.tornadoCerca,
 };
 
 /**

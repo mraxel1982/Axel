@@ -36,10 +36,12 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/viento1"
+          "name": "sounds/desastres/viento1",
+          "is3D": false
         },
         {
-          "name": "sounds/desastres/viento2"
+          "name": "sounds/desastres/viento2",
+          "is3D": false
         }
       ]
     },
@@ -84,7 +86,8 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/llovizna"
+          "name": "sounds/desastres/llovizna",
+          "is3D": false
         }
       ]
     },
@@ -93,7 +96,8 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/lluvia"
+          "name": "sounds/desastres/lluvia",
+          "is3D": false
         }
       ]
     },
@@ -102,7 +106,18 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/lluvia_techo"
+          "name": "sounds/desastres/lluvia_techo",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.lluvia.furia": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/lluvia_furia",
+          "is3D": false
         }
       ]
     },
@@ -111,7 +126,8 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/granizo"
+          "name": "sounds/desastres/granizo",
+          "is3D": false
         }
       ]
     },
@@ -120,7 +136,8 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/granizo_techo"
+          "name": "sounds/desastres/granizo_techo",
+          "is3D": false
         }
       ]
     },
@@ -129,7 +146,8 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/hojas"
+          "name": "sounds/desastres/hojas",
+          "is3D": false
         }
       ]
     },
@@ -138,7 +156,18 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/viento_aullido"
+          "name": "sounds/desastres/viento_aullido",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.viento.huracan": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/viento_huracan",
+          "is3D": false
         }
       ]
     },
@@ -157,6 +186,16 @@
         }
       ]
     },
+    "desastres.tornado.cerca": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/tornado_cerca",
+          "is3D": false
+        }
+      ]
+    },
     "desastres.tornado.toque": {
       "category": "weather",
       "min_distance": 100.0,
@@ -171,7 +210,8 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/sirena"
+          "name": "sounds/desastres/sirena",
+          "is3D": false
         }
       ]
     },
@@ -196,7 +236,24 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/calma"
+          "name": "sounds/desastres/calma",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.crujido": {
+      "category": "block",
+      "min_distance": 3.0,
+      "max_distance": 28.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/crujido1"
+        },
+        {
+          "name": "sounds/desastres/crujido2"
+        },
+        {
+          "name": "sounds/desastres/crujido3"
         }
       ]
     }

@@ -266,12 +266,27 @@ for p in (RP / "fogs").glob("*.json"):
     if data:
         fogs.add(data["minecraft:fog_settings"]["description"]["identifier"])
 
+def ogg_channels(path: Path) -> int | None:
+    """Canales de un OGG Vorbis (cabecera de identificación: "\\x01vorbis", versión de 4 bytes, canales)."""
+    head = path.read_bytes()[:512]
+    i = head.find(b"\x01vorbis")
+    return head[i + 11] if i >= 0 and len(head) > i + 11 else None
+
+
 sound_defs = (load(RP / "sounds/sound_definitions.json") or {}).get("sound_definitions", {})
 for sid, d in sound_defs.items():
     for s in d["sounds"]:
         name = s if isinstance(s, str) else s["name"]
-        if not (RP / f"{name}.ogg").exists():
+        ogg = RP / f"{name}.ogg"
+        if not ogg.exists():
             err(f"sonido {sid}: falta {name}.ogg")
+            continue
+        # Bedrock solo ubica en 3D los archivos mono; los de ambiente (is3D: false) van en estéreo.
+        is3d = s.get("is3D", True) if isinstance(s, dict) else True
+        want = 1 if is3d else 2
+        got = ogg_channels(ogg)
+        if got != want:
+            err(f"sonido {sid}: {name}.ogg tiene {got} canales y debe tener {want} ({'3D' if is3d else 'estéreo, is3D false'})")
 
 langs = load(RP / "texts/languages.json") or []
 lang_keys: dict[str, set[str]] = {}

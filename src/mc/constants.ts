@@ -71,6 +71,10 @@ export const SOUNDS = {
   sirena: "desastres.sirena",
   escombro: "desastres.escombro",
   calma: "desastres.calma",
+  lluviaFuria: "desastres.lluvia.furia",
+  vientoHuracan: "desastres.viento.huracan",
+  tornadoCerca: "desastres.tornado.cerca",
+  crujido: "desastres.crujido",
 } as const;
 
 export const ENTITIES = {

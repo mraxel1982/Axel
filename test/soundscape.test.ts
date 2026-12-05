@@ -50,3 +50,35 @@ test("deep underground only a faint howl gets through", () => {
   assert.ok(Object.values(rest).every((x) => x === 0), JSON.stringify(v));
   assert.ok(aullido > 0 && aullido < 0.2);
 });
+
+test("hurricane rain and wind beds follow the fury", () => {
+  const none = loopVolumes({ ...base, rain: 1, wind: 1.25 });
+  assert.equal(none.lluviaFuria, 0);
+  assert.equal(none.vientoHuracan, 0);
+  const full = loopVolumes({ ...base, rain: 1, wind: 1.25, fury: 1 });
+  assert.equal(full.lluviaFuria, 1);
+  assert.ok(Math.abs(full.vientoHuracan - 0.9) < 1e-9);
+  const half = loopVolumes({ ...base, rain: 1, wind: 1.25, fury: 0.5 });
+  assert.ok(Math.abs(half.lluviaFuria - 0.5) < 1e-9 && Math.abs(half.vientoHuracan - 0.45) < 1e-9);
+});
+
+test("under a roof the fury drums on the roof", () => {
+  const v = loopVolumes({ ...base, fury: 1, shelter: roof });
+  assert.ok(Math.abs(v.lluviaFuria - 0.35) < 1e-9, `furia ${v.lluviaFuria}`);
+  assert.ok(Math.abs(v.vientoHuracan - 0.45) < 1e-9, `viento ${v.vientoHuracan}`);
+  assert.ok(Math.abs(v.lluviaTecho - 0.5) < 1e-9, `techo ${v.lluviaTecho}`);
+  assert.ok(loopVolumes({ ...base, rain: 1, fury: 1, shelter: roof }).lluviaTecho <= 1);
+});
+
+test("the near-tornado bed grows as it approaches and is muffled underground", () => {
+  assert.equal(loopVolumes(base).tornadoCerca, 0);
+  assert.ok(Math.abs(loopVolumes({ ...base, tornadoNear: 0.8 }).tornadoCerca - 0.8) < 1e-9);
+  assert.ok(Math.abs(loopVolumes({ ...base, tornadoNear: 0.8, shelter: roof }).tornadoCerca - 0.64) < 1e-9);
+  assert.ok(Math.abs(loopVolumes({ ...base, tornadoNear: 0.8, shelter: cave }).tornadoCerca - 0.24) < 1e-9);
+});
+
+test("underground there is no fury", () => {
+  const v = loopVolumes({ ...base, rain: 1, fury: 1, shelter: cave });
+  assert.equal(v.lluviaFuria, 0);
+  assert.equal(v.vientoHuracan, 0);
+});
