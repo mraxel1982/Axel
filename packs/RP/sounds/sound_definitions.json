@@ -286,6 +286,140 @@
           "name": "sounds/desastres/transformador3"
         }
       ]
+    },
+    "desastres.apagon.corte": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_corte",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.apagon.voz": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_voz",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.apagon.risa": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_risa",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.apagon.alarma": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_alarma",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.apagon.dron": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_dron",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.apagon.zumbido": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_zumbido"
+        }
+      ]
+    },
+    "desastres.apagon.rugido": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_rugido"
+        }
+      ]
+    },
+    "desastres.apagon.grito": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_grito",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.apagon.latido": {
+      "category": "player",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_latido",
+          "is3D": false
+        }
+      ]
+    },
+    "desastres.apagon.susurro": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_susurro1"
+        },
+        {
+          "name": "sounds/desastres/apagon_susurro2"
+        },
+        {
+          "name": "sounds/desastres/apagon_susurro3"
+        },
+        {
+          "name": "sounds/desastres/apagon_susurro4"
+        }
+      ]
+    },
+    "desastres.apagon.estatica": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_estatica"
+        }
+      ]
+    },
+    "desastres.apagon.desvanece": {
+      "category": "hostile",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_desvanece"
+        }
+      ]
+    },
+    "desastres.apagon.vuelve": {
+      "category": "weather",
+      "min_distance": 100.0,
+      "sounds": [
+        {
+          "name": "sounds/desastres/apagon_vuelve",
+          "is3D": false
+        }
+      ]
     }
   }
 }

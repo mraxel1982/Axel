@@ -115,6 +115,20 @@ export const SOUNDS = {
   tornadoCerca: "desastres.tornado.cerca",
   crujido: "desastres.crujido",
   transformador: "desastres.transformador",
+  // El Apagón
+  apagonCorte: "desastres.apagon.corte",
+  apagonVoz: "desastres.apagon.voz",
+  apagonRisa: "desastres.apagon.risa",
+  apagonAlarma: "desastres.apagon.alarma",
+  apagonDron: "desastres.apagon.dron",
+  apagonZumbido: "desastres.apagon.zumbido",
+  apagonRugido: "desastres.apagon.rugido",
+  apagonGrito: "desastres.apagon.grito",
+  apagonLatido: "desastres.apagon.latido",
+  apagonSusurro: "desastres.apagon.susurro",
+  apagonEstatica: "desastres.apagon.estatica",
+  apagonDesvanece: "desastres.apagon.desvanece",
+  apagonVuelve: "desastres.apagon.vuelve",
 } as const;
 
 export const ENTITIES = {

@@ -636,8 +636,10 @@ DEFINITIONS: dict[str, tuple[str, float, float | None, list[str], bool]] = {
 
 
 def write_definitions() -> None:
+    import snd_apagon  # importado aquí: usa los ayudantes de este archivo
+
     defs = {}
-    for event, (category, min_d, max_d, files, is3d) in DEFINITIONS.items():
+    for event, (category, min_d, max_d, files, is3d) in {**DEFINITIONS, **snd_apagon.DEFINITIONS}.items():
         d: dict = {"category": category, "min_distance": min_d}
         if max_d is not None:
             d["max_distance"] = max_d
@@ -706,6 +708,10 @@ def main() -> None:
     write_ogg("tornado_cerca", tornado_near())
     write_ogg("sirena", siren())
     write_ogg("calma", stereo(eerie_calm, 750))
+    import snd_apagon  # importado aquí: usa los ayudantes de este archivo
+
+    for name, x in snd_apagon.all_sounds():
+        write_ogg(name, x)
     write_definitions()
     print("sonidos generados")
 
