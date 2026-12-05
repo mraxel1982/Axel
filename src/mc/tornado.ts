@@ -10,7 +10,9 @@ import {
   LEASH,
   MAX_TORNADOES,
   PUSH_INTERVAL,
-  ROAR_INTERVAL,
+  nearestIndexes,
+  nextRoarDelay,
+  roarGateOpen,
   canBePushed,
   classifyBlock,
   coreRadius,
@@ -124,6 +126,10 @@ interface Tornado {
 const tornadoes = new Map<string, Tornado>();
 /** Jugador → qué tanto lo envuelve el rugido del tornado más cercano (0..1). */
 const nearLevels = new Map<string, number>();
+/** Tick del último rugido (o golpe al caer) que oyó cada jugador: así no se le enciman. */
+const lastRoarHeard = new Map<string, number>();
+/** Por jugador, los tornados que le pueden rugir en este tick (los más cercanos que no se están yendo). */
+const roarers = new Map<string, Set<string>>();
 
 /** Para el sonido de ambiente: 1 con un tornado encima, 0 sin ninguno a menos de 70 bloques. */
 export function tornadoNearLevel(playerId: string): number {
@@ -299,11 +305,14 @@ export function removeAllTornadoes(): void {
 export function tickTornadoes(): void {
   if (tornadoes.size === 0) {
     nearLevels.clear();
+    roarers.clear();
+    lastRoarHeard.clear();
     return;
   }
   const now = system.currentTick;
   const settings = getSettings();
   const players = overworld().getPlayers();
+  updateRoarers(players);
   for (const t of [...tornadoes.values()]) {
     try {
       tickOne(t, now, settings, players);
@@ -315,6 +324,16 @@ export function tickTornadoes(): void {
   }
   if (now % NEAR_EVERY === 0) updateNear(players);
   if (now % TREMOR_INTERVAL === 0) tremors(players, now);
+}
+
+/** Cada jugador solo oye rugir a los ROAR_NEAREST tornados más cercanos (los que suben ya no rugen). */
+function updateRoarers(players: readonly Player[]): void {
+  roarers.clear();
+  const loud = [...tornadoes.values()].filter((t) => t.stage !== "subiendo");
+  for (const p of players) {
+    const near = nearestIndexes(loud.map((t) => distance(p.location, baseOf(t))));
+    roarers.set(p.id, new Set(near.map((i) => loud[i]!.id)));
+  }
 }
 
 function baseOf(t: Tornado): Vector3 {
@@ -493,8 +512,8 @@ function impactEffects(t: Tornado, settings: Settings): [string, Record<string, 
 
 /**
  * El toque: el impacto para cada jugador a la vista (también lejos), el golpe grave hasta 160 bloques
- * desde el lado del tornado, el temblor según la distancia (a la mitad bajo tierra; quien está en una
- * toma de cine ya tiembla con la toma) y el arranque de golpe.
+ * desde el lado del tornado, el temblor según la distancia (a la mitad bajo tierra; nada a quien está
+ * en la toma del Núcleo) y el arranque de golpe.
  */
 function touchdown(t: Tornado, base: Vector3, now: number, settings: Settings, players: readonly Player[]): void {
   const fx = impactEffects(t, settings);
@@ -502,7 +521,11 @@ function touchdown(t: Tornado, base: Vector3, now: number, settings: Settings, p
     const d = distance(p.location, base);
     if (d <= IMPACT_VIEW) for (const [effect, values] of fx) spawnFor(p, effect, base, values);
     const volume = impactVolume(d);
-    if (volume > 0) p.playSound(SOUNDS.tornadoToque, { location: soundAnchor(p, base), volume, pitch: range(mathRng, 0.9, 1.05) });
+    if (volume > 0) {
+      p.playSound(SOUNDS.tornadoToque, { location: soundAnchor(p, base), volume, pitch: range(mathRng, 0.9, 1.05) });
+      // El golpe se oye limpio: ningún rugido empieza encima de él.
+      lastRoarHeard.set(p.id, now);
+    }
     if (isFilming(p.id)) continue;
     const strength = touchdownShake(d, shelterOf(p, now).shelter.underground);
     if (strength > 0) shake(p, strength, TOUCHDOWN_SHAKE_SECONDS);
@@ -552,12 +575,19 @@ export function forcePowerFlashes(fallback: Vector3 | undefined): number {
   return n;
 }
 
+/**
+ * Cada tornado ruge a su propio ritmo al azar (el primero, al aparecer), solo para los jugadores que lo
+ * tienen entre sus más cercanos, y nunca a menos de ROAR_MIN_GAP de otro rugido que ya oyeron.
+ */
 function roar(t: Tornado, base: Vector3, now: number, players: readonly Player[]): void {
   for (const p of players) {
+    if (!roarers.get(p.id)?.has(t.id)) continue;
     if ((t.nextRoar.get(p.id) ?? 0) > now) continue;
-    t.nextRoar.set(p.id, now + ROAR_INTERVAL);
+    if (!roarGateOpen(lastRoarHeard.get(p.id), now)) continue;
+    t.nextRoar.set(p.id, now + nextRoarDelay(mathRng));
     const volume = roarVolume(distance(p.location, base));
     if (volume <= 0) continue;
+    lastRoarHeard.set(p.id, now);
     p.playSound(SOUNDS.tornadoRugido, { location: soundAnchor(p, base), volume, pitch: range(mathRng, 0.85, 1.05) });
   }
 }

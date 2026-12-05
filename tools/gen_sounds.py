@@ -433,12 +433,18 @@ def tornado_near() -> np.ndarray:
     return np.stack([loop_edges(c / peak * 0.85, 1.0) for c in out])
 
 
-def touchdown() -> np.ndarray:
+# Cada variante del golpe tiene su tono (Hz al empezar) y su caída: si bajan varios seguidos, no suenan
+# al mismo golpe repetido.
+TOUCHDOWN_PITCH = (75.0, 62.0, 90.0)
+TOUCHDOWN_DECAY = (1.1, 0.85, 1.4)
+
+
+def touchdown(variant: int) -> np.ndarray:
     """Golpe del tornado al tocar el suelo (3D, mono): subgrave que cae, estruendo de escombros y retumbo."""
-    rng = np.random.default_rng(741)
+    rng = np.random.default_rng(741 + variant)
     t = t_axis(4.5)
     n = len(t)
-    freq = 75 * np.exp(-t * 1.1) + 24
+    freq = TOUCHDOWN_PITCH[variant] * np.exp(-t * TOUCHDOWN_DECAY[variant]) + 24
     boom = np.sin(2 * np.pi * np.cumsum(freq) / SR) * env_exp(t, 0.006, 1.3)
     crack = filt(rng.standard_normal(n), low=3500, high=300, order=2) * env_exp(t, 0.002, 0.12)
     crack /= np.max(np.abs(crack)) or 1
@@ -618,9 +624,9 @@ DEFINITIONS: dict[str, tuple[str, float, float | None, list[str], bool]] = {
     "desastres.hojas": ("weather", 100.0, None, ["hojas"], False),
     "desastres.viento.aullido": ("weather", 100.0, None, ["viento_aullido"], False),
     "desastres.viento.huracan": ("weather", 100.0, None, ["viento_huracan"], False),
-    "desastres.tornado.rugido": ("weather", 100.0, None, [f"tornado_rugido{i}" for i in range(1, 4)], True),
+    "desastres.tornado.rugido": ("weather", 100.0, None, [f"tornado_rugido{i}" for i in range(1, 7)], True),
     "desastres.tornado.cerca": ("weather", 100.0, None, ["tornado_cerca"], False),
-    "desastres.tornado.toque": ("weather", 100.0, None, ["tornado_toque"], True),
+    "desastres.tornado.toque": ("weather", 100.0, None, [f"tornado_toque{i}" for i in range(1, 4)], True),
     "desastres.sirena": ("weather", 100.0, None, ["sirena"], False),
     "desastres.escombro": ("block", 2.0, 32.0, [f"escombro{i}" for i in range(1, 4)], True),
     "desastres.calma": ("weather", 100.0, None, ["calma"], False),
@@ -676,10 +682,14 @@ def main() -> None:
         write_ogg(f"trueno_cercano{i}", thunder_close(100 + i))
         write_ogg(f"trueno_lejano{i}", thunder_far(200 + i))
         write_ogg(f"chispa{i}", spark(300 + i))
-        write_ogg(f"tornado_rugido{i}", tornado_roar(860 + i))
         write_ogg(f"escombro{i}", debris_hit(770 + i))
         write_ogg(f"crujido{i}", creak(880 + i))
         write_ogg(f"transformador{i}", transformer(910 + i))
+    # Seis rugidos y tres golpes: los tornados de un brote no suenan al mismo audio a la vez.
+    for i in range(1, 7):
+        write_ogg(f"tornado_rugido{i}", tornado_roar(860 + i))
+    for i in range(3):
+        write_ogg(f"tornado_toque{i + 1}", touchdown(i))
     write_ogg("zumbido", charge_hum())
     write_ogg("centella", ball_buzz())
     for i in range(1, 3):
@@ -694,7 +704,6 @@ def main() -> None:
     write_ogg("viento_aullido", stereo(wind_howl, 730))
     write_ogg("viento_huracan", hurricane_wind())
     write_ogg("tornado_cerca", tornado_near())
-    write_ogg("tornado_toque", touchdown())
     write_ogg("sirena", siren())
     write_ogg("calma", stereo(eerie_calm, 750))
     write_definitions()

@@ -14,7 +14,9 @@ import {
   PLAYER_LIFT_CAP,
   PUSH_INTERVAL,
   RIP_HEIGHT,
-  ROAR_INTERVAL,
+  ROAR_GAP,
+  ROAR_MIN_GAP,
+  ROAR_NEAREST,
   SCALE_RANGE,
   canBePushed,
   debrisLands,
@@ -44,6 +46,9 @@ import {
   newMotion,
   planWave,
   ripProbability,
+  nearestIndexes,
+  nextRoarDelay,
+  roarGateOpen,
   roarVolume,
   rollActiveTicks,
   samplesPerTick,
@@ -585,8 +590,30 @@ test("the base follows the ground smoothly", () => {
   assert.equal(smoothBaseY(64, 64.05), 64.05, "snaps when close");
 });
 
-test("each player hears the roar every 5 s", () => {
-  assert.equal(ROAR_INTERVAL, 100);
+test("each tornado roars every 4.5-7.5 s, never on a fixed beat", () => {
+  assert.deepEqual(ROAR_GAP, [90, 150]);
+  const rng = createRng(77);
+  const seen = new Set<number>();
+  for (let i = 0; i < 300; i++) {
+    const d = nextRoarDelay(rng);
+    assert.ok(Number.isInteger(d) && d >= 90 && d <= 150, `delay ${d}`);
+    seen.add(d);
+  }
+  assert.ok(seen.size > 20, `only ${seen.size} different delays`);
+});
+
+test("a player never hears two roars less than 1.5 s apart", () => {
+  assert.equal(ROAR_MIN_GAP, 30);
+  assert.equal(roarGateOpen(undefined, 500), true);
+  assert.equal(roarGateOpen(471, 500), false);
+  assert.equal(roarGateOpen(470, 500), true);
+});
+
+test("only the three nearest tornadoes roar for a player", () => {
+  assert.equal(ROAR_NEAREST, 3);
+  assert.deepEqual(nearestIndexes([50, 10, 80, 30, 5]), [4, 1, 3]);
+  assert.deepEqual(nearestIndexes([7]), [0]);
+  assert.deepEqual(nearestIndexes([]), []);
 });
 
 test("the ground trembles a little near a tornado", () => {

@@ -82,6 +82,8 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
   temblor para todos los que estén cerca. Puede haber hasta 12 a la vez.
 - Duran de 35 a 70 segundos en el suelo: rugen, arrancan bloques, los avientan por el aire y atraen
   rayos a su alrededor. **El suelo tiembla un poco** cerca de ellos.
+- **Cada tornado ruge a su ritmo** (seis rugidos y tres golpes distintos) y solo oyes rugir a los 3 más
+  cercanos, así que un brote no suena todo al mismo audio a la vez y el golpe al caer se oye limpio.
 - **No se enciman:** cada oleada baja lejos de los tornados que ya están abajo, cada uno escoge su
   camino lejos de los demás y, si dos se acercan, se esquivan.
 - Los de Máxima tienen embudo de 16 tramos, banda de polvo en la base, escombros de 8 tipos, nube con

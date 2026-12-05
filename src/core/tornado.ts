@@ -796,8 +796,33 @@ export function nearbyStrikePoint(base: VecXZ, rng: Rng): VecXZ {
   return { x: base.x + Math.cos(a) * r, z: base.z + Math.sin(a) * r };
 }
 
-/** Cada jugador oye el rugido de cada tornado cada 5 s. */
-export const ROAR_INTERVAL = 100;
+/**
+ * Cada tornado ruge cada 4.5-7.5 s al azar (ticks): si todos rugieran al mismo ritmo, los que bajan juntos
+ * sonarían juntos para siempre.
+ */
+export const ROAR_GAP: readonly [number, number] = [90, 150];
+/** Entre dos rugidos que oye un mismo jugador pasan al menos 1.5 s (ticks), vengan de donde vengan. */
+export const ROAR_MIN_GAP = 30;
+/** Cada jugador solo oye rugir a los tornados más cercanos. */
+export const ROAR_NEAREST = 3;
+
+export function nextRoarDelay(rng: Rng): number {
+  return int(rng, ROAR_GAP[0], ROAR_GAP[1]);
+}
+
+/** ¿Ya puede oír otro rugido este jugador? `lastHeard` es el tick del último que oyó. */
+export function roarGateOpen(lastHeard: number | undefined, now: number): boolean {
+  return lastHeard === undefined || now - lastHeard >= ROAR_MIN_GAP;
+}
+
+/** Índices de las `max` distancias más chicas, de la más cercana a la más lejana. */
+export function nearestIndexes(distances: readonly number[], max = ROAR_NEAREST): number[] {
+  return distances
+    .map((d, i) => [d, i] as const)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    .slice(0, max)
+    .map(([, i]) => i);
+}
 
 /** Volumen del rugido según la distancia (0 a partir de ~110 bloques). */
 export function roarVolume(distance: number): number {

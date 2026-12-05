@@ -183,6 +183,15 @@
         },
         {
           "name": "sounds/desastres/tornado_rugido3"
+        },
+        {
+          "name": "sounds/desastres/tornado_rugido4"
+        },
+        {
+          "name": "sounds/desastres/tornado_rugido5"
+        },
+        {
+          "name": "sounds/desastres/tornado_rugido6"
         }
       ]
     },
@@ -201,7 +210,13 @@
       "min_distance": 100.0,
       "sounds": [
         {
-          "name": "sounds/desastres/tornado_toque"
+          "name": "sounds/desastres/tornado_toque1"
+        },
+        {
+          "name": "sounds/desastres/tornado_toque2"
+        },
+        {
+          "name": "sounds/desastres/tornado_toque3"
         }
       ]
     },
