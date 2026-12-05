@@ -265,9 +265,9 @@ def main() -> int:
         s = Server(bds, log)
         try:
             s.start()
-            s.wait_for(r"\[Desastres\] cargado v2\.0\.0", 30)
-            print("  ok  scripts cargados (v2.0.0)")
-            # Área siempre cargada que cubre todo el recorrido de los tornados (correa de 56 bloques).
+            s.wait_for(r"\[Desastres\] cargado v3\.0\.0", 30)
+            print("  ok  scripts cargados (v3.0.0)")
+            # Área siempre cargada que cubre todo el recorrido de los tornados (correa de 64 bloques).
             s.send("tickingarea add -64 -64 -64 63 0 63 prueba")
             time.sleep(5)
             s.expect("scriptevent desastres:tormenta estado", r"\[Desastres\] estado: sin tormenta")

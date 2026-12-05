@@ -1,22 +1,26 @@
 # Desastres Naturales: Tormenta Eléctrica (Minecraft Bedrock)
 
-Add-on para Minecraft Bedrock que agrega una **supercelda realista**: nubes grises que llegan poco a
-poco, llovizna con viento y hojas volando, aguacero con nubes negras, **granizo**, rayos en 3D con
-ramas, truenos que llegan con retraso según la distancia, **tornados que bajan de las nubes**,
-escombros volando, **tomas de cine** en creativo y un bloque 3D para controlarla: el **Núcleo de Tormenta**.
+Add-on para Minecraft Bedrock que agrega una **supercelda de fin del mundo**: nubes que llegan poco a
+poco y tapan el cielo, lluvia de huracán con ráfagas, **granizo** (grande en la Extrema), rayos en 3D que
+parpadean, rayos araña bajo las nubes, truenos con retraso según la distancia, **brotes de tornados** que
+bajan de las nubes uno tras otro, temblores, escombros volando, **tomas de cine** en creativo y un
+bloque 3D para controlarla: el **Núcleo de Tormenta**.
 
-Versión 2.0.0. Es el primer desastre de la serie; los demás vendrán después.
+Versión 3.0.0. Es el primer desastre de la serie; los demás vendrán después.
+
+**Aviso:** en survival es **mortal**. Los tornados persiguen, levantan y avientan; el granizo y los rayos
+lastiman de verdad. Bajo tierra es el único lugar seguro.
 
 ## Instalar
 
-1. Abre el archivo `Desastres Naturales - Tormenta Electrica v2.0.0.mcaddon` (en celular: "Abrir con Minecraft").
+1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.0.0.mcaddon` (en celular: "Abrir con Minecraft").
    Se importan dos paquetes: **Comportamiento** y **Recursos**.
 2. En tu mundo: *Editar mundo → Paquetes de comportamiento* → activa
    **Desastres Naturales - Tormenta Eléctrica (Comportamiento)**. El de recursos se activa solo.
 3. No necesita experimentos. Funciona desde Minecraft **1.21.90** en adelante (probado con 1.26.66).
 
-Para actualizar desde la v1, abre el `.mcaddon` nuevo: Minecraft reemplaza la versión anterior y tus
-ajustes se conservan.
+Para actualizar desde la v1 o la v2, abre el `.mcaddon` nuevo: Minecraft reemplaza la versión anterior y
+tus ajustes se conservan. Si tenías la calidad en **Normal** (la de antes por defecto), pasa a **Máxima**.
 
 ## Cómo se usa
 
@@ -41,13 +45,19 @@ al azar (la Débil es la más común). Siempre empiezan con las nubes, así que 
 
 ### Cómo es una tormenta
 
-1. **Se nubla (~1 min y medio):** llegan nubes grises poco a poco, el cielo se oscurece y empieza el
-   viento. Al final se ven los primeros relámpagos entre las nubes.
+1. **Se nubla (~1 min y medio):** llegan nubes grises poco a poco desde el lado del viento y un techo de
+   nubes oscuras tapa el cielo. Al final se ven los primeros relámpagos y rayos araña.
 2. **Llovizna (~1 min):** empieza a chispear y el viento sube: hojas y pasto volando por todos lados.
 3. **Tormenta (2, 3 o 4 min según la fuerza):** aguacero con nubes negras, neblina, truenos y rayos
-   alrededor de cada jugador (a veces varios casi juntos), relámpagos entre las nubes, centellas y:
-   - **Granizo** en la Fuerte y la Extrema: piedritas que rebotan en el suelo.
-   - **Tornados** en la Fuerte (1 o 2) y la Extrema (3 a 5, en dos oleadas).
+   alrededor de cada jugador, y además:
+   - **Lluvia de huracán** en la Fuerte y la Extrema: cada 6-14 s llega una **ráfaga** de 2-4 s con
+     cortinas de lluvia, rocío pegado al suelo y un empujón a quien esté a cielo abierto.
+   - **Rayos** que parpadean 2-3 veces, destellos en el cielo, **rayos araña** larguísimos bajo las
+     nubes y, de vez en cuando, un **rayo gigante**. Donde cae un rayo queda una marca quemada.
+   - **Charcos** con ondas que crecen conforme llueve.
+   - **Granizo** en la Fuerte; **granizo grande** en la Extrema, que rebota fuerte, se queda un rato en
+     el suelo y puede romper vidrios (con *Daño al terreno*).
+   - **Brotes de tornados** en la Fuerte y la Extrema (abajo).
 4. **Se aleja (~1 min):** la lluvia baja, los rayos se van y el cielo se despeja.
 
 Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay granizo o tornados
@@ -55,36 +65,54 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
 
 | | Débil | Fuerte | Extrema |
 |---|---|---|---|
-| Nubes, llovizna, lluvia y rayos | Sí (pocos rayos) | Sí | Todo al máximo |
-| Granizo | No | 1 vez | 2 veces |
-| Tornados | No | 1 o 2 | 3 a 5 |
+| Nubes, llovizna, lluvia y rayos | Sí (pocos rayos) | Sí, con lluvia de huracán | Todo al máximo |
+| Granizo | No | 1 vez | 2 veces, granizo grande |
+| Tornados | No | 3 a 5, en 2 oleadas | 8 a 12, en 3 oleadas |
 | Duración total | ~5 min y medio | ~6 min y medio | ~7 min y medio |
 
 ### Los tornados
 
 - **Aviso:** unos 6 segundos antes suena una sirena, el cielo se pone verdoso y aparece
-  **"¡TORNADO!"**. Es la señal para meterse bajo tierra.
-- **Bajan de las nubes** en unos 2 segundos y pegan contra el suelo: estallido de polvo, golpe y
-  temblor de cámara. En la Extrema caen varios, uno tras otro.
-- Serpentean unos 30 a 55 segundos rugiendo, arrancan bloques y los avientan por el aire.
-  Los **escombros** golpean (un poco más de un corazón) y al caer se despedazan o se quedan como bloque.
-- **Jalan** a los jugadores y animales cercanos y los hacen girar. A un jugador lo suben como máximo
-  unos 8 bloques, para que la caída no sea mortal; en el centro del tornado sí lastima.
-- Al terminar, **suben de regreso a las nubes**.
+  **"¡TORNADO!"** (o **"¡BROTE DE TORNADOS!"** si vienen 3 o más). Es la señal para meterse bajo tierra.
+- **Bajan de las nubes** en un segundo y medio, uno tras otro (0.6 a 1.8 s entre cada uno), en lugares
+  distintos. Al tocar el suelo: onda de polvo, grietas, columna de tierra, un golpe que se oye lejos y
+  temblor para todos los que estén cerca, haya toma de cine o no. Puede haber hasta 12 a la vez.
+- Duran de 35 a 70 segundos en el suelo: rugen, arrancan bloques, los avientan por el aire y atraen
+  rayos a su alrededor. **El suelo tiembla** cerca de ellos.
+- Los de Máxima tienen embudo de 16 tramos, banda de polvo en la base, escombros de 8 tipos, nube con
+  relámpagos adentro y, a veces, mini vórtices.
+- **Al terminar** el embudo adelgaza hasta ser una cuerda, se retuerce y se recoge hacia la nube.
 - **Nunca tocan** cofres, barriles, hornos y demás bloques que guardan cosas, ni puertas, camas,
   obsidiana, bedrock, portales o bloques de comando. Con *Lo que destruyen los tornados* puedes
   limitarlos a la naturaleza o a nada.
-- En creativo y espectador no te empujan ni te lastiman. Si estás a menos de 100 bloques cuando baja
-  el primero, la cámara hace una toma de cine.
+- **Toma de cine del brote** (creativo, a menos de 100 bloques): cortes rápidos a cada tornado justo
+  cuando toca el suelo, con sacudida, y al final una toma aérea.
+
+### Dificultad mortal (survival y aventura)
+
+En creativo y espectador nada te empuja ni te lastima. En survival y aventura:
+
+- **Los tornados te persiguen:** en la Fuerte la mitad de sus cambios de rumbo van hacia el jugador
+  expuesto más cercano (a 64 bloques o menos), y en la Extrema 7 de cada 10, adelantándose a hacia
+  donde corres. Van a 2.4-5.6 bloques por segundo: correr apenas alcanza.
+- **Jalan desde lejos** (5 veces el ancho de su centro), te hacen girar y te suben **hasta 30 bloques**.
+  Si pasas de 18 bloques dentro del tornado, **te avienta hacia afuera** y la caída casi siempre mata.
+- El centro del tornado quita **un corazón cada medio segundo**. Los escombros quitan **3 corazones**.
+- **Rayos:** a cielo abierto, un rayo te puede caer encima (6 %, 13 % o 22 % de los rayos cercanos, según
+  la fuerza). Quita 3 corazones y medio a 3 bloques a la redonda y prende fuego.
+- **Granizo:** medio corazón cada 2 s en la Fuerte; el granizo grande de la Extrema quita un corazón
+  cada segundo y medio y te empuja un poco.
+- **Ráfagas:** durante cada ráfaga el viento te empuja si estás a cielo abierto.
 
 ### Cómo protegerse
 
-- **Bajo tierra** (un sótano o una cueva) es lo más seguro: los tornados no te jalan y no hay granizo,
-  neblina ni lluvia; los truenos se oyen apagados.
-- **Bajo techo estás a salvo** de los rayos directos y del granizo. A cielo abierto (en survival) un rayo
-  te puede caer encima y el granizo quita medio corazón de vez en cuando.
+- **Bajo tierra** (un sótano o una cueva) es **el único lugar seguro**: ahí no te jalan los tornados ni
+  te avientan, y no hay ráfagas, granizo, rayos, neblina ni lluvia; los truenos se oyen apagados.
+- **Bajo techo** no te cae granizo ni un rayo directo y las ráfagas no te empujan, y un tornado no te
+  persigue. Pero **el tornado sí entra a las casas**: las desarma si *Lo que destruyen* está en *Todo*.
 - Los rayos buscan **lo más alto**: árboles, torres, cerros.
-- Un **pararrayos** (cualquier variante de cobre) desvía los rayos que caen a menos de 16 bloques.
+- Un **pararrayos** (cualquier variante de cobre) desvía los rayos que caen a menos de 16 bloques,
+  también los que caen junto a los tornados.
 - El fuego de los rayos solo prende en la naturaleza (pasto, hojas, tierra...). **Tus construcciones no
   se queman** (pero un tornado sí las puede desarmar, según el ajuste).
 - El **agua** se electrifica cuando le cae un rayo: no nades cerca.
@@ -95,11 +123,11 @@ Abajo de la pantalla se ve la fuerza, la fase, el tiempo que falta y si hay gran
 |---|---|---|
 | Tormentas naturales | Si llegan solas en survival | Sí |
 | Frecuencia | Rara (cada 5-9 días), Normal (2.5-5), Frecuente (1-2.5) | Normal |
-| Daño al terreno | Fuego en la naturaleza, pasto quemado, arena que se vuelve vidrio | Sí |
+| Daño al terreno | Fuego en la naturaleza, pasto quemado, arena que se vuelve vidrio, vidrios rotos por el granizo grande | Sí |
 | Rayos directos a jugadores | Si un rayo le puede caer a un jugador a cielo abierto | Sí |
-| Calidad de los efectos | Baja (para celular), Normal, Alta | Normal |
+| Calidad de los efectos | Baja (para celular), Normal, Alta, Máxima (todo al máximo: más partículas, tornados con el modelo más detallado y más escombros) | Máxima |
 | Lo que destruyen los tornados | Todo (también casas), Solo naturaleza (árboles, pasto y tierra), Nada (solo empujan) | Todo |
-| El granizo lastima | Medio corazón de vez en cuando a cielo abierto, en survival | Sí |
+| El granizo lastima | Si el granizo quita vida a cielo abierto, en survival | Sí |
 | Tomas de cine | Movimientos de cámara en creativo al colocar el Núcleo y cuando bajan los tornados | Sí |
 | Mostrar la barra de la tormenta | La línea de abajo con la fuerza, la fase y el tiempo | Sí |
 
@@ -115,7 +143,7 @@ Necesitan trucos activados (o permisos de operador):
 /scriptevent desastres:tormenta extrema
 /scriptevent desastres:tormenta adelantar   (pasa a la siguiente fase)
 /scriptevent desastres:tormenta saltar      (salta directo a la tormenta)
-/scriptevent desastres:tormenta oleada      (aviso y oleada de tornados ya)
+/scriptevent desastres:tormenta oleada      (aviso y la siguiente oleada de tornados ya)
 /scriptevent desastres:tormenta detener
 /scriptevent desastres:tormenta estado
 /scriptevent desastres:tornado              (un tornado frente a ti; o con coordenadas: x y z)
@@ -129,7 +157,7 @@ Necesitan trucos activados (o permisos de operador):
 
 - **No aparece el bloque o no pasa nada al colocarlo:** revisa que el paquete de **comportamiento** esté
   activado en el mundo (no basta con el de recursos).
-- **Se ve "lagueado" en el celular:** pon *Calidad de los efectos* en **Baja** (menos partículas,
+- **Se ve "lagueado":** baja *Calidad de los efectos* a **Alta**, **Normal** o **Baja** (menos partículas,
   tornados con menos detalle y menos escombros).
 - **Se quedó la neblina** (no debería): `/fog @s remove desastres_tormenta`.
 - **La cámara no regresó después de una toma** (no debería): sal y vuelve a entrar al mundo; se arregla sola.

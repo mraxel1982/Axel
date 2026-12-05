@@ -5,7 +5,7 @@
     "description": "Supercelda realista: nubes que llegan, llovizna, granizo, rayos 3D, tornados con escombros, tomas de cine y el Núcleo de Tormenta.",
     "uuid": "fbcdf35a-16e0-4a90-a1bd-d02107636cef",
     "version": [
-      2,
+      3,
       0,
       0
     ],
@@ -20,7 +20,7 @@
       "type": "data",
       "uuid": "f403d4aa-65eb-400a-a343-14c504a88c0f",
       "version": [
-        2,
+        3,
         0,
         0
       ]
@@ -30,7 +30,7 @@
       "language": "javascript",
       "uuid": "175be9dc-7431-403b-87af-66cee1890ce6",
       "version": [
-        2,
+        3,
         0,
         0
       ],
@@ -41,7 +41,7 @@
     {
       "uuid": "0d44b8cc-64f6-4131-b95a-7a2911cda0e7",
       "version": [
-        2,
+        3,
         0,
         0
       ]
