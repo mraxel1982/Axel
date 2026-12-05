@@ -5,7 +5,7 @@ Todas son procedurales y deterministas (semillas fijas).
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 # Distribución del embudo (la usa también gen_entities.py para los UV).
 FUNNEL_W, FUNNEL_H = 256, 512
@@ -379,6 +379,55 @@ def chunks() -> Image.Image:
     return rgba(out)
 
 
+def cracks() -> Image.Image:
+    """128×128: 4 grietas (2×2) que salen del centro del golpe; oscuras con orilla de tierra clara y
+    fondo transparente. Se desvanecen antes de la orilla de cada celda (no se nota el cuadro)."""
+    rng = np.random.default_rng(910)
+    cell = 64
+    out = np.zeros((cell * 2, cell * 2, 4))
+    yy, xx = np.mgrid[0:cell, 0:cell]
+    r = np.hypot(xx - cell / 2 + 0.5, yy - cell / 2 + 0.5)
+    edge = smoothstep(31, 22, r)
+    for c in range(4):
+        rim = Image.new("L", (cell, cell), 0)
+        dark = Image.new("L", (cell, cell), 0)
+        dr, dd = ImageDraw.Draw(rim), ImageDraw.Draw(dark)
+
+        def walk(x: float, y: float, a: float, length: float, width: float, branches: bool) -> None:
+            # Tramos rectos con quiebres marcados: así se ve tierra partida y no raíces.
+            steps = 5
+            pts = [(x, y)]
+            heading = a
+            for k in range(steps):
+                a = heading + rng.uniform(-0.75, 0.75)
+                x += np.cos(a) * length / steps
+                y += np.sin(a) * length / steps
+                pts.append((x, y))
+                if branches and k in (1, 3) and rng.random() < 0.45:
+                    walk(x, y, a + rng.choice([-1, 1]) * rng.uniform(0.7, 1.2), length * rng.uniform(0.25, 0.4), 1, False)
+            for k in range(len(pts) - 1):
+                w = max(1, round(width * (1 - k / len(pts))))
+                dr.line([pts[k], pts[k + 1]], fill=255, width=w + 2)
+                dd.line([pts[k], pts[k + 1]], fill=255, width=w)
+
+        n = int(rng.integers(5, 8))
+        for k in range(n):
+            a = 2 * np.pi * (k + rng.uniform(-0.3, 0.3)) / n
+            walk(cell / 2 + rng.uniform(-2, 2), cell / 2 + rng.uniform(-2, 2), a, rng.uniform(17, 29), 3.2, True)
+        rim_a = np.asarray(rim, dtype=float) / 255
+        dark_a = np.asarray(dark, dtype=float) / 255
+        # Tierra hundida en el centro, muy tenue.
+        pit = smoothstep(9, 2, r) * 0.35
+        alpha = np.clip(np.maximum.reduce([dark_a, rim_a * 0.6, pit]), 0, 1) * edge
+        # Orilla de tierra levantada (clara) y la grieta casi negra.
+        k = np.clip(dark_a + pit, 0, 1)
+        rgb = np.stack([150 - 124 * k, 128 - 108 * k, 100 - 84 * k], axis=-1)
+        y0, x0 = (c // 2) * cell, (c % 2) * cell
+        out[y0 : y0 + cell, x0 : x0 + cell, :3] = rgb
+        out[y0 : y0 + cell, x0 : x0 + cell, 3] = alpha * 255
+    return rgba(out)
+
+
 def all_textures() -> dict[str, Image.Image]:
     """Ruta (sin extensión, relativa al RP) → imagen."""
     tex: dict[str, Image.Image] = {
@@ -397,6 +446,7 @@ def all_textures() -> dict[str, Image.Image]:
         "textures/particle/desastres/hilo": wisp(),
         "textures/particle/desastres/salpicadura": splash(),
         "textures/particle/desastres/escombros": chunks(),
+        "textures/particle/desastres/grietas": cracks(),
     }
     for k in range(DEBRIS_KINDS):
         tex[f"textures/entity/desastres/escombro_{k}"] = debris_tile(k)

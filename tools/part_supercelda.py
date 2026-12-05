@@ -11,7 +11,6 @@ Las usa tools/gen_particles.py. Variables que pone el script (MolangVariableMap.
   nube_brillo: ox, oy, oz, size
   llovizna, granizo: count, radius, wx, wz
   hoja, pasto: r, g, b (color 0-1), wx, wz, power (fuerza del viento 0.3-1.6), count
-  tornado_toque: size (radio final del anillo) · tornado_estallido: count
   escombro_choque: count, k (color de los pedacitos: 0 madera, 1 tierra, 2 piedra, 3 hojas)
   lider: dx, dy, dz, len, alpha, life (igual que rayo_nucleo)
 
@@ -23,7 +22,11 @@ Las usa tools/gen_particles.py. Variables que pone el script (MolangVariableMap.
   Suelo (v3): charco: radius, life · charco_onda: radius, life, rate (ondas por segundo) · vidrio_trozos: count
     granizo: size (1 normal, ~1.8 granizo grande)
   Impacto del rayo (v3):
-    marca: size (medio ancho), life (segundos) · terrones: count, radius, power · vapor: count, wx, wz
+    marca: size (medio ancho), life (segundos) · vapor: count, wx, wz
+    terrones: count, radius, power, mix (1 = también pasto y astillas), ox, oy, oz
+  Toque del tornado (v3), todas con ox, oy, oz (emisor cerca del jugador, efecto donde tocó):
+    onda_polvo: count, power (velocidad), rise (cuánto sube), size, life
+    grietas: count, radius, size, life · columna_polvo: count, size · destello_polvo: size
 
 Las partículas pegadas al tornado (tornado_polvo, tornado_polvo_inicio, tornado_escombros,
 tornado_hilos) no reciben variables: están medidas para un tornado de escala ~1.1 y giran en contra
@@ -423,39 +426,6 @@ def tornado_effects() -> list[tuple[str, dict]]:
             },
         ),
         effect(
-            "tornado_toque",
-            "ring",
-            "particles_blend",
-            {
-                **once("2"),
-                "minecraft:emitter_shape_point": {"offset": [0, 0.3, 0]},
-                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.1, 1.8)"},
-                **facing(
-                    [f"1 + math.pow({AGE}, 0.6) * math.max(variable.size, 10)"] * 2,
-                    uv(64, 64),
-                    "emitter_transform_xz",
-                ),
-                **tint("0.52", "0.47", "0.4", f"0.75 * math.pow(1 - {AGE}, 1.5)"),
-                **LIGHT,
-            },
-        ),
-        effect(
-            "tornado_estallido",
-            "polvo",
-            "particles_blend",
-            {
-                **once("math.max(variable.count, 24)", 0.1),
-                "minecraft:emitter_shape_disc": {"radius": 2.5, "plane_normal": [0, 1, 0], "direction": "outwards"},
-                "minecraft:particle_initial_speed": "math.random(8, 16)",
-                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-40, 40)"},
-                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.4, 4)"},
-                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, 1.2, 0], "linear_drag_coefficient": 1.4},
-                **facing([f"1.0 + {AGE} * 3.2"] * 2, uv(64, 64)),
-                **dust_colors(0.7),
-                **LIGHT,
-            },
-        ),
-        effect(
             "escombro_choque",
             "escombros",
             "particles_alpha",
@@ -669,6 +639,7 @@ def strike_ground_effects() -> list[tuple[str, dict]]:
             {
                 **once("math.max(variable.count, 6)"),
                 "minecraft:emitter_shape_disc": {
+                    "offset": SKY_OFFSET,
                     "radius": "math.max(variable.radius, 0.4)",
                     "plane_normal": [0, 1, 0],
                     "direction": ["math.random(-1, 1)", "math.random(1.2, 2.4)", "math.random(-1, 1)"],
@@ -680,7 +651,13 @@ def strike_ground_effects() -> list[tuple[str, dict]]:
                 "minecraft:particle_motion_collision": {"collision_radius": 0.06, "coefficient_of_restitution": 0.3, "collision_drag": 5},
                 **facing(
                     [f"(0.07 + variable.particle_random_1 * 0.09) * {shrink_at_end(0.2)}"] * 2,
-                    atlas(32, 8, 8, "(1 + math.floor(variable.particle_random_2 * 2)) * 8"),
+                    # Tierra y piedra; con `mix` también astillas y pasto (todo el atlas).
+                    atlas(
+                        32,
+                        8,
+                        8,
+                        "(variable.mix > 0 ? math.floor(variable.particle_random_2 * 4) : 1 + math.floor(variable.particle_random_2 * 2)) * 8",
+                    ),
                 ),
                 **LIGHT,
             },
@@ -704,6 +681,105 @@ def strike_ground_effects() -> list[tuple[str, dict]]:
                 **facing([f"0.3 + {AGE} * 1.1"] * 2, uv(64, 64)),
                 **tint("0.9", "0.92", "0.95", f"0.5 * {fade(0.08, 0.5)}"),
                 **LIGHT,
+            },
+        ),
+    ]
+
+
+# ----------------------------------------------------------------------------- toque del tornado (v3)
+
+
+def touchdown_effects() -> list[tuple[str, dict]]:
+    age = "variable.particle_age"
+    r3 = "variable.particle_random_3"
+    r4 = "variable.particle_random_4"
+    size = "math.max(variable.size, 0.6)"
+    return [
+        effect(
+            # Onda expansiva: anillo de polvo que sale disparado a ras del suelo y se frena de golpe.
+            "onda_polvo",
+            "polvo",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 16)"),
+                "minecraft:emitter_shape_disc": {
+                    "offset": ["variable.ox", "0.4 + variable.oy", "variable.oz"],
+                    "radius": f"1.2 * {size}",
+                    "plane_normal": [0, 1, 0],
+                    "direction": "outwards",
+                },
+                "minecraft:particle_initial_speed": "math.random(28, 38) * math.max(variable.power, 0.3)",
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-50, 50)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 0.6) * math.random(0.8, 1.2)"},
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, "variable.rise", 0], "linear_drag_coefficient": 2.2},
+                **facing([f"(1.2 + {AGE} * 2.6) * {size}"] * 2, uv(64, 64)),
+                **dust_colors(0.72),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Grietas planas en el suelo alrededor del golpe; se borran en los últimos segundos.
+            "grietas",
+            "grietas",
+            "particles_blend",
+            {
+                **once("math.max(variable.count, 3)"),
+                "minecraft:emitter_shape_disc": {
+                    "offset": ["variable.ox", "0.04 + variable.oy", "variable.oz"],
+                    "radius": "math.max(variable.radius, 1)",
+                    "plane_normal": [0, 1, 0],
+                },
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(variable.life, 4) * math.random(0.85, 1.1)"},
+                **facing(
+                    ["math.max(variable.size, 1) * (0.7 + 0.6 * variable.particle_random_1)"] * 2,
+                    {
+                        "texture_width": 128,
+                        "texture_height": 128,
+                        "uv": ["math.floor(variable.particle_random_2 * 2) * 64", f"math.floor({r3} * 2) * 64"],
+                        "uv_size": [64, 64],
+                    },
+                    "emitter_transform_xz",
+                ),
+                **tint("1", "1", "1", fade(0.02, 0.3)),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Columna de polvo que sube en espiral por el embudo justo al pegar.
+            "columna_polvo",
+            "polvo",
+            "particles_blend",
+            {
+                "minecraft:emitter_rate_steady": {"spawn_rate": "math.max(variable.count, 12) * 2", "max_particles": 260},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.5},
+                "minecraft:emitter_shape_point": {},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.8, 2.8)"},
+                "minecraft:particle_motion_parametric": {
+                    "relative_position": [
+                        f"variable.ox + (2.0 + {r3} * 1.6 + {age} * 0.6) * {size} * math.cos({spin_ccw(150, 80)})",
+                        f"variable.oy + {age} * (7 + {r4} * 7) - {age} * {age} * 1.2",
+                        f"variable.oz + (2.0 + {r3} * 1.6 + {age} * 0.6) * {size} * math.sin({spin_ccw(150, 80)})",
+                    ],
+                    "rotation": f"variable.particle_random_2 * 360 + {age} * 30",
+                },
+                **facing([f"(1.0 + {AGE} * 2.5) * {size}"] * 2, uv(64, 64)),
+                **dust_colors(0.66),
+                **LIGHT,
+            },
+        ),
+        effect(
+            # Destello de polvo en la base: se abre de golpe y se apaga en medio segundo.
+            "destello_polvo",
+            "polvo",
+            "particles_blend",
+            {
+                **once("3"),
+                "minecraft:emitter_shape_point": {"offset": ["variable.ox", "1.2 + variable.oy", "variable.oz"]},
+                "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-30, 30)"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.45, 0.6)"},
+                **facing([f"math.max(variable.size, 3) * (0.35 + 0.65 * math.pow({AGE}, 0.4))"] * 2, uv(64, 64)),
+                **tint("0.78", "0.7", "0.58", f"0.85 * math.pow(1 - {AGE}, 1.6)"),
             },
         ),
     ]
@@ -806,6 +882,7 @@ def all_effects() -> list[tuple[str, dict]]:
         *deck_effects(),
         *ground_effects(),
         *strike_ground_effects(),
+        *touchdown_effects(),
         *hurricane_effects(),
         leader_effect(),
     ]

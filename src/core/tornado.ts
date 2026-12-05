@@ -562,10 +562,30 @@ export function detailLevel(q: Quality): 0 | 1 | 2 {
 
 // ----------------------------------------------------------------------------- sensaciones
 
-/** Temblor de cámara al tocar el suelo según la distancia (0 a partir de 90 bloques). */
-export function touchdownShake(distance: number): number {
-  if (distance >= 90) return 0;
-  return Math.min(0.8, 0.8 * (1 - Math.max(0, distance - 12) / 78));
+/** Al tocar el suelo arranca de golpe: tantas veces las muestras de un tick y tantos escombros. */
+export const TOUCHDOWN_BURST = 6;
+
+/** Bajo tierra los temblores se sienten a la mitad. */
+export const UNDERGROUND_SHAKE = 0.5;
+const SHAKE_MAX = 1.2;
+const SHAKE_NEAR = 12;
+const SHAKE_FAR = 120;
+
+/** Temblor de cámara al tocar el suelo: 1.2 hasta 12 bloques, baja parejo y nada desde 120. */
+export function touchdownShake(distance: number, underground = false): number {
+  if (distance >= SHAKE_FAR) return 0;
+  const near = Math.min(1, 1 - (distance - SHAKE_NEAR) / (SHAKE_FAR - SHAKE_NEAR));
+  return SHAKE_MAX * near * (underground ? UNDERGROUND_SHAKE : 1);
+}
+
+const BOOM_MAX = 1.6;
+const BOOM_FULL = 32;
+const BOOM_FAR = 160;
+
+/** Volumen del golpe grave del toque: completo hasta 32 bloques y se apaga hasta 160. */
+export function impactVolume(distance: number): number {
+  if (distance >= BOOM_FAR) return 0;
+  return BOOM_MAX * Math.min(1, (BOOM_FAR - distance) / (BOOM_FAR - BOOM_FULL));
 }
 
 /** Cada jugador oye el rugido de cada tornado cada 5 s. */

@@ -35,6 +35,7 @@
         "nube_giro": "animation.desastres.tornado.nube_giro",
         "oculto": "animation.desastres.tornado.oculto",
         "bajar": "animation.desastres.tornado.bajar",
+        "toque": "animation.desastres.tornado.toque",
         "subir": "animation.desastres.tornado.subir",
         "fase": "controller.animation.desastres.tornado.fase"
       },

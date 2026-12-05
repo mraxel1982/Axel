@@ -1,6 +1,6 @@
 import { EntityDamageCause, MolangVariableMap, system, world, type Dimension, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { outbreakShot, tornadoShot, wantsShot, type OutbreakDrop } from "../core/cinema.ts";
-import { MAX_EMITTER_DISTANCE } from "../core/clouds.ts";
+import { MAX_EMITTER_DISTANCE, splitForEmitter } from "../core/clouds.ts";
 import { int, mathRng, range } from "../core/random.ts";
 import { QUALITY_MULTIPLIER, type Settings } from "../core/settings.ts";
 import {
@@ -34,6 +34,8 @@ import {
   smoothBaseY,
   stageCode,
   stepMotion,
+  TOUCHDOWN_BURST,
+  impactVolume,
   touchdownShake,
   tornadoStage,
   windForce,
@@ -42,7 +44,7 @@ import {
   type VecXZ,
   type WaveDrop,
 } from "../core/tornado.ts";
-import { playShot, viewerOf } from "./cinema.ts";
+import { isFilming, playShot, viewerOf } from "./cinema.ts";
 import { ENTITIES, ENTITY_PROPS, IGNORED_ENTITIES, OVERWORLD_ID, PARTICLES, SOUNDS } from "./constants.ts";
 import { launchDebris, shatterAt } from "./debris.ts";
 import { shake, soundAnchor } from "./feedback.ts";
@@ -56,15 +58,12 @@ import { distance, isVulnerable, overworld, shelterOf, topBlockY } from "./playe
  * Viven solo en memoria: si se recarga el mundo, los que queden se borran al cargar.
  */
 
-/** Al tocar el suelo arranca de golpe: varias veces las muestras de un tick y más escombros. */
-const TOUCHDOWN_BURST = 4;
 /** Escombros que puede lanzar cada tornado por tick (fuera del toque). */
 const DEBRIS_PER_TICK = 1;
-/** Partículas del toque: tamaño del anillo por unidad de escala y polvo con calidad normal. */
-const TOUCHDOWN_RING = 13;
-const TOUCHDOWN_DUST = 40;
 /** Temblor del toque (s). */
 const TOUCHDOWN_SHAKE_SECONDS = 1.2;
+/** Hasta aquí se ve el impacto del toque (bloques). */
+const IMPACT_VIEW = 140;
 /** El crujido de lo que arranca suena como mucho cada medio segundo por tornado. */
 const RIP_SOUND_EVERY = 10;
 /** Hasta cuántos bloques hacia abajo se busca el suelo (árboles gigantes). */
@@ -127,18 +126,6 @@ function groundAt(dim: Dimension, x: number, z: number): number | undefined {
     if (!isGroundSkippable(block.typeId)) return y + 1;
   }
   return bottom + 1;
-}
-
-/** Partícula para todos, solo si hay alguien lo bastante cerca para verla. */
-function spawnNear(dim: Dimension, players: readonly Player[], effect: string, at: Vector3, values: Record<string, number>): void {
-  if (!players.some((p) => Math.hypot(p.location.x - at.x, p.location.z - at.z) <= MAX_EMITTER_DISTANCE)) return;
-  try {
-    const vars = new MolangVariableMap();
-    for (const [k, v] of Object.entries(values)) vars.setFloat(`variable.${k}`, v);
-    dim.spawnParticle(effect, at, vars);
-  } catch {
-    // Zona sin cargar.
-  }
 }
 
 // ----------------------------------------------------------------------------- nacer
@@ -369,17 +356,55 @@ function move(t: Tornado, now: number, players: readonly Player[]): void {
 
 // ----------------------------------------------------------------------------- efectos
 
+/**
+ * Partícula que ve solo `player`: si el punto está lejos, el emisor queda cerca de él y el efecto se
+ * corre el resto (variables ox, oz); si no, no se vería.
+ */
+function spawnFor(player: Player, effect: string, at: Vector3, values: Record<string, number>): void {
+  const p = player.location;
+  const split = splitForEmitter(at.x - p.x, at.z - p.z);
+  const vars = new MolangVariableMap();
+  for (const [k, v] of Object.entries(values)) vars.setFloat(`variable.${k}`, v);
+  vars.setFloat("variable.ox", split.ox);
+  vars.setFloat("variable.oy", 0);
+  vars.setFloat("variable.oz", split.oz);
+  try {
+    player.spawnParticle(effect, { x: p.x + split.ex, y: at.y, z: p.z + split.ez }, vars);
+  } catch {
+    // Zona sin cargar.
+  }
+}
+
+/** Lo que se ve al pegar: destello, dos ondas de polvo, terrones, grietas y la columna que sube. */
+function impactEffects(t: Tornado, settings: Settings): [string, Record<string, number>][] {
+  const mul = QUALITY_MULTIPLIER[settings.calidad];
+  const s = t.scale;
+  return [
+    [PARTICLES.destelloPolvo, { size: 7 * s }],
+    // Una onda veloz a ras del suelo y otra más lenta que sube.
+    [PARTICLES.ondaPolvo, { count: Math.round(70 * mul), power: 1, rise: 0.5, size: 1.1 * s, life: 1.3 }],
+    [PARTICLES.ondaPolvo, { count: Math.round(45 * mul), power: 0.55, rise: 6, size: 1.7 * s, life: 2 }],
+    [PARTICLES.terrones, { count: Math.round(40 * mul), radius: 2.2 * s, power: 1.9, mix: 1 }],
+    [PARTICLES.grietas, { count: Math.round(7 * Math.min(mul, 1.5)), radius: 3 * s, size: 2.4 * s, life: 10 }],
+    [PARTICLES.columnaPolvo, { count: Math.round(36 * mul), size: s }],
+  ];
+}
+
+/**
+ * El toque: el impacto para cada jugador a la vista (también lejos), el golpe grave hasta 160 bloques
+ * desde el lado del tornado, el temblor según la distancia (a la mitad bajo tierra; quien está en una
+ * toma de cine ya tiembla con la toma) y el arranque de golpe.
+ */
 function touchdown(t: Tornado, base: Vector3, now: number, settings: Settings, players: readonly Player[]): void {
-  spawnNear(t.dim, players, PARTICLES.tornadoToque, base, { size: TOUCHDOWN_RING * t.scale });
-  spawnNear(t.dim, players, PARTICLES.tornadoEstallido, base, {
-    count: Math.round(TOUCHDOWN_DUST * QUALITY_MULTIPLIER[settings.calidad]),
-  });
+  const fx = impactEffects(t, settings);
   for (const p of players) {
     const d = distance(p.location, base);
-    const volume = roarVolume(d);
+    if (d <= IMPACT_VIEW) for (const [effect, values] of fx) spawnFor(p, effect, base, values);
+    const volume = impactVolume(d);
     if (volume > 0) p.playSound(SOUNDS.tornadoToque, { location: soundAnchor(p, base), volume, pitch: range(mathRng, 0.9, 1.05) });
-    const strength = touchdownShake(d);
-    if (strength > 0 && !shelterOf(p, now).shelter.underground) shake(p, strength, TOUCHDOWN_SHAKE_SECONDS);
+    if (isFilming(p.id)) continue;
+    const strength = touchdownShake(d, shelterOf(p, now).shelter.underground);
+    if (strength > 0) shake(p, strength, TOUCHDOWN_SHAKE_SECONDS);
   }
   destroy(t, base, now, settings, players, samplesPerTick(settings.calidad) * TOUCHDOWN_BURST, TOUCHDOWN_BURST);
 }

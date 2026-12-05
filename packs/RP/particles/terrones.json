@@ -16,6 +16,11 @@
         "active_time": 0.05
       },
       "minecraft:emitter_shape_disc": {
+        "offset": [
+          "variable.ox",
+          "variable.oy",
+          "variable.oz"
+        ],
         "radius": "math.max(variable.radius, 0.4)",
         "plane_normal": [
           0,
@@ -59,7 +64,7 @@
           "texture_width": 32,
           "texture_height": 8,
           "uv": [
-            "(1 + math.floor(variable.particle_random_2 * 2)) * 8",
+            "(variable.mix > 0 ? math.floor(variable.particle_random_2 * 4) : 1 + math.floor(variable.particle_random_2 * 2)) * 8",
             "0"
           ],
           "uv_size": [

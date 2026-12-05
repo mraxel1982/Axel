@@ -218,6 +218,16 @@ def aura_geometry() -> dict:
 def tornado_animations() -> dict:
     spin, sway = {}, {}
     last = SEGMENTS - 1
+    squash: dict = {}
+    for j, peak in enumerate((1.8, 1.4, 1.2)):
+        keys = {
+            "0.0": [1.0, 1.0, 1.0],
+            f"{0.1 + j * 0.03:.2f}": [peak, 1.0, peak],
+            "0.32": [r3(1 - (peak - 1) * 0.1), 1.0, r3(1 - (peak - 1) * 0.1)],
+            "0.6": [1.0, 1.0, 1.0],
+        }
+        squash[f"g{j}"] = {"scale": keys}
+        squash[f"gi{j}"] = {"scale": keys}
     for j in range(SEGMENTS):
         w = 420 - (420 - 90) * (j / last)
         spin[f"g{j}"] = {"rotation": [0, f"-q.life_time * {w:.0f} - v.semilla * {7 + j}", 0]}
@@ -244,22 +254,26 @@ def tornado_animations() -> dict:
                 },
             },
             "animation.desastres.tornado.oculto": {"loop": True, "bones": {"embudo": {"scale": [0.55, 0.02, 0.55]}}},
+            # Baja en 1.5 s (DESCEND_TICKS del servidor).
             "animation.desastres.tornado.bajar": {
-                "animation_length": 2.0,
+                "animation_length": 1.5,
                 "loop": "hold_on_last_frame",
                 "bones": {
                     "embudo": {
                         "scale": {
                             "0.0": [0.55, 0.02, 0.55],
-                            "0.7": [0.62, 0.12, 0.62],
-                            "1.3": [0.78, 0.4, 0.78],
-                            "1.75": [0.94, 0.8, 0.94],
-                            "2.0": [1.0, 1.0, 1.0],
+                            "0.5": [0.62, 0.12, 0.62],
+                            "1.0": [0.78, 0.4, 0.78],
+                            "1.3": [0.94, 0.8, 0.94],
+                            "1.5": [1.0, 1.0, 1.0],
                         }
                     },
-                    "nube": {"scale": {"0.0": [0.75, 0.75, 0.75], "1.0": [0.95, 0.95, 0.95], "2.0": [1.0, 1.0, 1.0]}},
+                    "nube": {"scale": {"0.0": [0.75, 0.75, 0.75], "0.75": [0.95, 0.95, 0.95], "1.5": [1.0, 1.0, 1.0]}},
                 },
             },
+            # Al pegar en el suelo la parte de abajo se aplasta hacia afuera y se acomoda (0.6 s).
+            # Se escalan los anillos visibles (g, gi) y no la cadena (s): la escala de s pasaría a todo lo de arriba.
+            "animation.desastres.tornado.toque": {"animation_length": 0.6, "loop": False, "bones": squash},
             "animation.desastres.tornado.subir": {
                 "animation_length": 2.5,
                 "loop": "hold_on_last_frame",
@@ -298,6 +312,7 @@ def tornado_controller() -> dict:
                         "blend_transition": 0.15,
                     },
                     "activo": {
+                        "animations": ["toque"],
                         "particle_effects": [{"effect": "polvo"}, {"effect": "escombros"}, {"effect": "hilos"}],
                         "transitions": [{"subiendo": f"{fase} == 2"}],
                         "blend_transition": 0.2,
@@ -439,6 +454,7 @@ def client_entities() -> dict[str, dict]:
                     "nube_giro": "animation.desastres.tornado.nube_giro",
                     "oculto": "animation.desastres.tornado.oculto",
                     "bajar": "animation.desastres.tornado.bajar",
+                    "toque": "animation.desastres.tornado.toque",
                     "subir": "animation.desastres.tornado.subir",
                     "fase": "controller.animation.desastres.tornado.fase",
                 },

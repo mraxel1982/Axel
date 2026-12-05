@@ -44,6 +44,9 @@ import {
   stageCode,
   stepMotion,
   touchdownShake,
+  TOUCHDOWN_BURST,
+  UNDERGROUND_SHAKE,
+  impactVolume,
   tornadoStage,
   waveSpawnPoints,
   windForce,
@@ -301,12 +304,27 @@ test("debris is flung outward, around and up", () => {
   }
 });
 
-test("touchdown shake and roar fade with distance", () => {
-  assert.ok(touchdownShake(10) > touchdownShake(50));
-  assert.equal(touchdownShake(100), 0);
-  assert.ok(touchdownShake(10) <= 0.8);
+test("touchdown shake and boom fade with distance", () => {
+  assert.equal(touchdownShake(0), 1.2);
+  assert.equal(touchdownShake(12), 1.2);
+  assert.ok(Math.abs(touchdownShake(66) - 0.6) < 1e-9, `mid ${touchdownShake(66)}`);
+  assert.equal(touchdownShake(120), 0);
+  assert.equal(touchdownShake(300), 0);
+  for (let d = 0; d < 130; d += 2) assert.ok(touchdownShake(d + 2) <= touchdownShake(d), `rises at ${d}`);
+  assert.ok(impactVolume(10) >= impactVolume(80) && impactVolume(80) > impactVolume(150));
+  assert.ok(impactVolume(150) > 0, "still heard at 150");
+  assert.equal(impactVolume(160), 0);
+  assert.equal(impactVolume(400), 0);
+  assert.equal(TOUCHDOWN_BURST, 6);
+  // El rugido no cambia.
   assert.ok(roarVolume(10) > roarVolume(60));
   assert.equal(roarVolume(200), 0);
+});
+
+test("underground feels half", () => {
+  assert.equal(UNDERGROUND_SHAKE, 0.5);
+  for (const d of [0, 12, 40, 90, 119]) assert.ok(Math.abs(touchdownShake(d, true) - touchdownShake(d) * 0.5) < 1e-12, `d ${d}`);
+  assert.equal(touchdownShake(130, true), 0);
 });
 
 test("tornadoes are born at a scale the attached particles are calibrated for", () => {

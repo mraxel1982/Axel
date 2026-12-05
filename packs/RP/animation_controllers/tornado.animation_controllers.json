@@ -40,6 +40,9 @@
           "blend_transition": 0.15
         },
         "activo": {
+          "animations": [
+            "toque"
+          ],
           "particle_effects": [
             {
               "effect": "polvo"
