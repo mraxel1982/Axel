@@ -2,8 +2,9 @@
 
 La voz y los susurros salen de espeak-ng (síntesis de voz libre, en español) y se procesan hasta que no
 suenan a robot: más lentos y graves, con una octava abajo, modulación en anillo, saturación, eco y una
-copia al revés debajo. Los tiempos van sincronizados con `INTRO` de `src/core/blackout.ts`:
-- corte: huecos a 0 / 0.35 / 0.7 s (los parpadeos) y el clac a 1.3 s (el negro);
+copia al revés debajo; la voz, además, como por un radio roto. Los tiempos van sincronizados con `INTRO` de
+`src/core/blackout.ts` (y tools/check_apagon_sounds.py revisa la sincronía y el volumen):
+- corte: huecos a 0 / 0.35 / 0.7 s (los parpadeos) y el clac a 1.3 s (el negro); acaba antes de la voz;
 - voz: la segunda frase empieza a los 2.4 s exactos;
 - risa: un «ja» en cada `laughBeats` (ticks / 20);
 - alarma: 11 gritos de 0.55 s (6.05 s = ALARM_EVERY), cada uno con su pico a los 0.42 s.
@@ -147,19 +148,39 @@ def place(buf: np.ndarray, x: np.ndarray, at: float, gain: float = 1.0) -> None:
         buf[i : i + m] += x[:m] * gain
 
 
+def radio(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Como por un radio roto: solo la banda de 280 a 3400 Hz, 5 bits, un tercio de las muestras (muestra y
+    retén), siseo y crujidos que suben y bajan con la voz, y saturado. No mueve los tiempos."""
+    y = filt(x, low=3400, high=280, order=3)
+    y = y / (np.max(np.abs(y)) or 1)
+    y = np.round(y * 16) / 16
+    y = np.repeat(y[::3], 3)[: len(y)]
+    env = np.sqrt(filt(x * x, low=20, order=1).clip(0))
+    env = env / (np.max(env) or 1)
+    hiss = filt(rng.standard_normal(len(y)), low=6500, high=1800)
+    hiss = hiss / (np.max(np.abs(hiss)) or 1)
+    crackle = droplets(len(y), rng, 35, 0.002, 1200, 7000)
+    crackle = crackle / (np.max(np.abs(crackle)) or 1)
+    return np.tanh((y + (hiss * 0.18 + crackle * 0.4) * env) * 3)
+
+
 def voice() -> np.ndarray:
-    """«La tormenta se fue...» y, a los 2.4 s exactos, «...pero yo no.» (4.2 s, estéreo)."""
+    """«La tormenta se fue...» y, a los 2.4 s exactos, «...pero yo no.» (4.2 s, estéreo), como por radio."""
     rng = np.random.default_rng(1101)
-    part1 = demon(espeak("La tormenta se fue...", "croak", 150, 8), rng, 0.8)
-    part2 = demon(espeak("pero yo no.", "croak", 115, 4), rng, 0.74)
+    part1 = radio(demon(espeak("La tormenta se fue...", "croak", 150, 8), rng, 0.8), rng)
+    part2 = radio(demon(espeak("pero yo no.", "croak", 115, 4), rng, 0.74), rng)
     buf = np.zeros(int(4.2 * SR))
     place(buf, part1, 0.05)
     place(buf, part2, VOICE_PART2, 1.1)
     return haunted(buf, 4.2, 1102, wet=0.3, backwards=0.12)
 
 
+JA_LENGTH = 0.8  # cada «ja» dura esta parte del tiempo que falta para el siguiente: el siguiente entra limpio
+
+
 def laugh() -> np.ndarray:
-    """Risa: un «ja» en cada golpe de LAUGH_BEATS, los fuertes más fuerte, y el último que se arrastra (3.2 s)."""
+    """Risa: un «ja» en cada golpe de LAUGH_BEATS, cada uno resbalando hacia abajo de tono y callado antes del
+    siguiente, los fuertes más fuerte, y el último que se arrastra (3.2 s)."""
     rng = np.random.default_rng(1111)
     buf = np.zeros(int(3.2 * SR))
     pitches = (14, 10, 16, 9, 13, 8, 11, 2)
@@ -171,12 +192,13 @@ def laugh() -> np.ndarray:
             rate = np.linspace(0.78, 0.5, int(len(ja) / 0.6))
             syl = demon(varispeed(ja, rate), rng, 1.0)
         else:
-            syl = demon(ja, rng, 0.82)
+            # Empieza un poco agudo y acaba grave: resbala hacia abajo (la velocidad media es 0.99).
+            syl = demon(varispeed(ja, np.linspace(1.12, 0.86, int(len(ja) / 0.99) + 1)), rng, 0.82)
         # El golpe de cada «ja» es su vocal, no la «j» que suena antes: la vocal cae justo en el tiempo.
         vowel = vowel_onset(syl)
         if not last:
-            syl = syl[: vowel + int((LAUGH_BEATS[i + 1] - at) * SR * 1.1)]
-            syl = fade_out(syl, min(0.05, len(syl) / SR / 3))
+            syl = syl[: vowel + int((LAUGH_BEATS[i + 1] - at) * SR * JA_LENGTH)]
+            syl = fade_out(syl, min(0.04, len(syl) / SR / 3))
         start = int(round(at * SR)) - vowel
         if start < 0:
             syl = syl[-start:].copy()
@@ -188,12 +210,16 @@ def laugh() -> np.ndarray:
 
 
 def vowel_onset(x: np.ndarray) -> int:
-    """Muestra donde empieza la vocal: la subida de volumen más brusca (en 20 ms) que llega cerca del máximo."""
+    """Muestra donde empieza la vocal: la subida de volumen más brusca (en 20 ms) que llega cerca del máximo.
+
+    Solo busca antes de que la sílaba se ponga fuerte por primera vez (a 6 dB de su máximo): una vocal larga y
+    rasposa (el último «jaaa») tiene huecos por dentro, y la subida al salir de uno no es el principio."""
     step = int(0.005 * SR)
     env = np.array([np.sqrt(np.mean(x[i : i + step] ** 2)) for i in range(0, max(1, len(x) - step), step)])
     level = 20 * np.log10(np.maximum(env, 1e-6))
+    loud = int(np.argmax(level >= level.max() - 6))
     best, at = -np.inf, 0
-    for i in range(len(level) - 4):
+    for i in range(min(len(level) - 4, loud + 1)):
         if level[i + 4] < level.max() - 12:
             continue
         rise = level[i + 4] - level[i]
@@ -233,10 +259,31 @@ def zap(n: int, rng: np.random.Generator) -> np.ndarray:
     return filt(rng.standard_normal(n), low=7000, high=900) * np.exp(-k / (n / 5))
 
 
+CUT_LENGTH = 2.9  # s: acaba antes de la voz, que entra 3 s después del corte (INTRO.voice = 60 ticks)
+CUT_CHORD = (98.0, 103.8, 146.8, 155.6)  # Hz: dos segundas menores a una quinta (chocan y "baten")
+CUT_SWEEPS = (1.55, 2.15)  # s: los dos barridos que suben
+CUT_HUSH = 0.03  # s: el retumbo se calla justo antes del clac, para que el clac se oiga como golpe
+
+
+def rising_sweep(t: np.ndarray, at: float, rng: np.random.Generator, seconds: float = 0.5) -> np.ndarray:
+    """Barrido que sube de 250 a 1800 Hz en `seconds`: crece mientras sube y se corta arriba."""
+    u = np.clip((t - at) / seconds, 0, 1)
+    inside = (t >= at) & (t < at + seconds)
+    freq = 250 * (1800 / 250) ** u
+    phase = 2 * np.pi * np.cumsum(freq * inside) / SR
+    tone = np.sin(phase) + 0.4 * np.sin(2 * phase) + 0.2 * np.sin(3 * phase)
+    # Un soplido angosto que sigue al tono: ruido grave multiplicado por él (banda de ±150 Hz).
+    air = filt(rng.standard_normal(len(t)), low=150, order=2)
+    air = air / (np.max(np.abs(air)) or 1) * np.sin(phase)
+    shape = u**1.5 * np.clip((1 - u) / 0.15, 0, 1)
+    return (tone * 0.6 + air * 0.8) * shape * inside
+
+
 def power_cut() -> np.ndarray:
-    """Se va la luz (2.2 s, estéreo): zumbido con tres huecos (los parpadeos), se muere y ¡clac! a los 1.3 s."""
+    """Se va la luz (2.9 s, estéreo): zumbido con tres huecos (los parpadeos) y un retumbo grave que crece hasta
+    que ¡clac! a los 1.3 s se corta todo; queda un acorde que choca y suben dos barridos."""
     rng = np.random.default_rng(1121)
-    dur = 2.2
+    dur = CUT_LENGTH
     t = t_axis(dur)
     n = len(t)
     sag = np.clip((t - 0.75) / (CLACK - 0.75), 0, 1) ** 1.5
@@ -245,6 +292,8 @@ def power_cut() -> np.ndarray:
     for g in FLICKERS:
         on *= 1 - 0.92 * np.clip(np.minimum((t - g) / 0.005, (g + 0.11 - t) / 0.005), 0, 1)
     on = filt(on, low=400, order=1)
+    after = t >= CLACK
+    tt = np.maximum(t - CLACK, 0)
     out = []
     for ch in range(2):
         hum = mains_hum(t, freq * (1 + 0.003 * ch), rng) * on * (1 - 0.5 * sag)
@@ -258,10 +307,19 @@ def power_cut() -> np.ndarray:
         for j, gain in ((0, 1.0), (int(0.008 * SR), 0.6)):
             c = zap(int(0.012 * SR), rng) * gain
             clack[i + j : i + j + len(c)] += c
-        tt = np.maximum(t - CLACK, 0)
-        thump = np.sin(2 * np.pi * np.cumsum(45 * np.exp(-tt * 3) + 25) / SR) * env_exp(tt, 0.003, 0.25) * (t >= CLACK)
-        x = hum + sparks * 0.9 + clack * 1.3 + thump * 0.9
-        tail = reverb(x * (t >= CLACK), 1.2, rng) * 0.25
+        thump = np.sin(2 * np.pi * np.cumsum(45 * np.exp(-tt * 3) + 25) / SR) * env_exp(tt, 0.003, 0.25) * after
+        rumble = filt(brown(n, rng), low=180, order=3)
+        hush = np.clip((CLACK - CUT_HUSH - t) / 0.01, 0, 1)
+        rumble = rumble / (np.max(np.abs(rumble)) or 1) * (np.minimum(t, CLACK) / CLACK) ** 2 * hush
+        chord = sum(
+            np.sin(2 * np.pi * k * f * t + rng.random() * 6.28) / k for f in CUT_CHORD for k in range(1, 7)
+        )
+        chord = filt(chord, low=2500)
+        chord = chord / (np.max(np.abs(chord)) or 1)
+        chord *= np.sin(np.pi / 2 * np.clip(tt / 0.15, 0, 1)) ** 2 * np.clip((dur - t) / (dur - CLACK - 0.15), 0, 1) * after
+        sweeps = sum(rising_sweep(t, at, rng) for at in CUT_SWEEPS)
+        x = hum + sparks * 0.9 + clack * 1.3 + thump * 0.9 + rumble * 0.55 + chord * 0.45 + sweeps * 0.35
+        tail = reverb(x * after, 1.2, rng) * 0.25
         out.append(np.tanh((x + tail) * 1.2))
     peak = max(np.max(np.abs(c)) for c in out) or 1
     return np.stack([fade_out(c / peak * 0.9, 0.3) for c in out])
@@ -298,10 +356,12 @@ def power_back() -> np.ndarray:
 
 
 def alarm() -> np.ndarray:
-    """Sirena rápida (6.05 s, estéreo): 11 gritos de 0.55 s que suben hasta su pico a los 0.42 s y caen."""
+    """Sirena rápida y fuertísima (6.05 s, estéreo): 11 gritos de 0.55 s que suben hasta su pico a los 0.42 s y
+    caen; con todos los armónicos, otra voz una octava abajo y un soplido áspero, todo saturado."""
     rng = np.random.default_rng(1131)
     dur = YELPS * YELP
     t = t_axis(dur)
+    n = len(t)
     c = np.mod(t, YELP)
     rise = np.clip(c / YELP_PEAK, 0, 1)
     fall = np.clip((c - YELP_PEAK) / (YELP - YELP_PEAK), 0, 1)
@@ -313,9 +373,13 @@ def alarm() -> np.ndarray:
         horns = 0
         for detune in (1.0, 1.013):
             phase = 2 * np.pi * np.cumsum(freq * detune) / SR + rng.random() * 6.28
-            horns = horns + sum(np.sin(k * phase) / k for k in (1, 3, 5, 7, 9))
-        x = filt(horns * amp, low=4500, high=350)
-        x = np.tanh(x * 1.4)
+            horns = horns + sum(np.sin(k * phase) / k for k in range(1, 11))
+            horns = horns + 0.35 * sum(np.sin(k * phase / 2) / k for k in range(1, 11))
+        horns = filt(horns, low=6000, high=250)
+        # El soplido va a 0.35 del volumen de la sirena (los dos medidos en RMS).
+        hiss = filt(rng.standard_normal(n), low=4000, high=800)
+        hiss *= 0.35 * np.sqrt(np.mean(horns**2)) / (np.sqrt(np.mean(hiss**2)) or 1)
+        x = np.tanh((horns + hiss) * amp * 2.6)
         shift = int(SR * (0.0 if ch == 0 else 0.007))
         x = np.roll(x, shift)
         echo = np.roll(x, int(0.23 * SR)) * 0.25
@@ -326,7 +390,7 @@ def alarm() -> np.ndarray:
     ramp = np.linspace(0, 1, edge)
     res = []
     for ch in out:
-        y = ch / peak * 0.85
+        y = ch / peak * 0.95
         y[:edge] *= ramp
         y[-edge:] *= ramp[::-1]
         res.append(y)
@@ -369,8 +433,12 @@ def heartbeat() -> np.ndarray:
 # ----------------------------------------------------------------------------- la criatura
 
 
+HUM_PEAK = 0.28  # pico del zumbido: con él queda entre −22 y −18 dB de volumen (lo revisa check_apagon_sounds.py)
+
+
 def hum() -> np.ndarray:
-    """La normal (8.5 s, mono, 3D, bajito): zumbido grave que ronronea y un siseo cada 4 s."""
+    """La normal (8.5 s, mono, 3D, bajito): zumbido grave que ronronea, un chillido fino encima y dos
+    respiraciones (siseos a 1 y 5 s)."""
     rng = np.random.default_rng(1171)
     dur = 8.5
     t = t_axis(dur)
@@ -384,12 +452,15 @@ def hum() -> np.ndarray:
         tt = t - at
         shape = np.exp(-(tt**2) / (2 * 0.3**2))
         hiss += filt(rng.standard_normal(n), low=9000, high=2800) * shape
-    x = base + growl + hiss * 0.45
-    return normalize(loop_edges(np.tanh(x * 1.2), 0.5), 0.5)
+    whine_phase = 2 * np.pi * np.cumsum(1480 * (1 + 0.003 * np.sin(2 * np.pi * 5 * t))) / SR
+    whine = np.sin(whine_phase) + 0.3 * np.sin(2 * whine_phase)
+    x = base + growl + hiss * 0.45 + whine * 0.25
+    return normalize(loop_edges(np.tanh(x * 1.2), 0.5), HUM_PEAK)
 
 
 def roar() -> np.ndarray:
-    """La enojada (6.5 s, mono, 3D, fuertísimo): gruñido distorsionado sin parar con dos rugidos encima."""
+    """La enojada (6.5 s, mono, 3D, fuertísimo): una pared saturada de ruido, la sierra grave y una garganta, que
+    entra de golpe (0.04 s) y sale en medio segundo, lo que se encima con la siguiente."""
     rng = np.random.default_rng(1181)
     dur = 6.5
     t = t_axis(dur)
@@ -397,22 +468,16 @@ def roar() -> np.ndarray:
     f0 = 52 + 10 * swells(t, 4, rng, 0.2, 6.0) + 2 * np.sin(2 * np.pi * 5.5 * t)
     phase = 2 * np.pi * np.cumsum(f0) / SR
     saw = sum(np.sin(k * phase) / k for k in range(1, 22))
-    noise = filt(rng.standard_normal(n), low=2600, high=140)
-    noise /= np.max(np.abs(noise)) or 1
-    swell = np.zeros(n)
-    center = np.full(n, 450.0)
-    for at in (0.4, 3.4):
-        tt = t - at
-        e = np.clip(tt / 0.25, 0, 1) * np.exp(-np.maximum(tt - 0.25, 0) / 0.9) * (tt >= 0)
-        swell = np.maximum(swell, e)
-        center += e * (450 * np.exp(-((tt - 0.6) ** 2) / 0.3))
-    throat = sweep_band(rng.standard_normal(n), center, 0.35)
-    breathing = 0.8 + 0.2 * np.sin(2 * np.pi * 0.33 * t)
-    bed = (saw * 0.45 + noise * 0.2) * breathing
-    howl = throat * 1.4 * swell + saw * 0.4 * swell
-    x = np.tanh((bed + howl) * 2.5)
-    x = np.round(x * 24) / 24  # un poco "roto"
-    return normalize(loop_edges(x, 0.5), 0.98)
+    saw = saw / (np.max(np.abs(saw)) or 1)
+    wall = filt(rng.standard_normal(n), low=8000, high=60)
+    wall = wall / (np.max(np.abs(wall)) or 1)
+    throat = sweep_band(rng.standard_normal(n), 520 + 60 * np.sin(2 * np.pi * 0.6 * t), 0.3)
+    x = np.tanh((saw * 0.5 + wall * 0.5 + throat * 0.6) * 4)
+    x = normalize(np.clip(x, -0.9, 0.9), 0.98)
+    attack, release = int(0.04 * SR), int(0.5 * SR)
+    x[:attack] *= np.sin(np.linspace(0, np.pi / 2, attack)) ** 2
+    x[-release:] *= np.cos(np.linspace(0, np.pi / 2, release)) ** 2
+    return x
 
 
 def scream() -> np.ndarray:

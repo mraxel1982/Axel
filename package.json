@@ -8,7 +8,7 @@
     "build": "node tools/build.mjs",
     "package": "node tools/build.mjs --package",
     "typecheck": "tsc -p tsconfig.json",
-    "check": "tsc -p tsconfig.json && python3 tools/check_packs.py",
+    "check": "tsc -p tsconfig.json && python3 tools/check_packs.py && python3 tools/check_apagon_sounds.py",
     "test": "node --test \"test/**/*.test.ts\""
   },
   "devDependencies": {
