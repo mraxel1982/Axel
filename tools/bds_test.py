@@ -24,6 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEVEL = "desastres_prueba"
+# La versión que deben anunciar los scripts al cargar (la de package.json, que el build les pone).
+VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
 LOG_FILE = ROOT / "build" / "bds_test.log"
 # Avisos del servidor que no tienen que ver con el add-on.
 BENIGN = (
@@ -265,8 +267,8 @@ def main() -> int:
         s = Server(bds, log)
         try:
             s.start()
-            s.wait_for(r"\[Desastres\] cargado v3\.2\.0", 30)
-            print("  ok  scripts cargados (v3.2.0)")
+            s.wait_for(rf"\[Desastres\] cargado v{re.escape(VERSION)}", 30)
+            print(f"  ok  scripts cargados (v{VERSION})")
             # Sin mobs naturales: los zombis que salen con la lluvia o la noche del Apagón matarían a los
             # jugadores simulados (que no se mueven) antes de que la prueba vea lo que busca.
             s.expect("gamerule domobspawning false", r"(?i)domobspawning")

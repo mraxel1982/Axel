@@ -7,14 +7,14 @@ bajan de las nubes uno tras otro, temblores, escombros volando, una **toma de ci
 bloque 3D para controlarla: el **Núcleo de Tormenta**. Y cuando la tormenta termina, **se va la luz**:
 llega **El Apagón**.
 
-Versión 3.2.0. Es el primer desastre de la serie; los demás vendrán después.
+Versión 3.3.0. Es el primer desastre de la serie; los demás vendrán después.
 
 **Aviso:** en survival es **mortal**. Los tornados persiguen, levantan y avientan; el granizo y los rayos
 lastiman de verdad. Bajo tierra es el único lugar seguro.
 
 ## Instalar
 
-1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.1.0.mcaddon` (en celular: "Abrir con Minecraft").
+1. Abre el archivo `Desastres Naturales - Tormenta Electrica v3.3.0.mcaddon` (en celular: "Abrir con Minecraft").
    Se importan dos paquetes: **Comportamiento** y **Recursos**.
 2. En tu mundo: *Editar mundo → Paquetes de comportamiento* → activa
    **Desastres Naturales - Tormenta Eléctrica (Comportamiento)**. El de recursos se activa solo.
@@ -138,21 +138,22 @@ la luz**:
 2. Una voz dice *«La tormenta se fue... pero yo no.»* y frente a ti **se abren dos ojos**. Luego se ríe:
    con cada carcajada los ojos destellan y la pantalla se pone roja un instante.
 3. Suena una **alarma** y aparece **EL APAGÓN — Corre.**
-4. **Persecución de 2 minutos:** una sombra de humo negro de unos 5 bloques, con ojos que brillan,
-   aparece a unos 55 bloques y va directo hacia ti en línea recta: **atraviesa cerros y casas** y avienta
-   los bloques. Si te alejas demasiado, desaparece y reaparece cerca de ti. Abajo se ve la cuenta
-   *Sobrevive 1:47* (que falla cuando la tienes cerca).
-   - Se oye de dónde viene (un zumbido; la enojada ruge), tu corazón late más rápido entre más cerca
-     está, hay susurros a tu alrededor, relámpagos secos, ceniza en el aire y, a veces, **ojos falsos**
-     que se abren en otra dirección.
+4. **Persecución de 2 minutos:** una sombra de humo negro de unos 5 bloques aparece a unos 55 bloques y
+   va directo hacia ti en línea recta: **atraviesa cerros y casas** y avienta los bloques. Es un **dibujo
+   2D que siempre te mira**, con ojos que brillan, y si te atrapa, su cara se te pega a la pantalla. Si te
+   alejas demasiado, desaparece y reaparece cerca de ti. Abajo se ve la cuenta *Sobrevive 1:47* (que
+   falla cuando la tienes cerca).
+   - Se oye de dónde viene (un zumbido con un chillido fino; la enojada ruge sin parar), tu corazón late
+     más rápido entre más cerca está, hay susurros a tu alrededor, relámpagos secos, ceniza en el aire y,
+     a veces, **ojos falsos** que se abren en otra dirección.
 5. **Si aguantas los 2 minutos,** la sombra grita y se deshace en humo, y vuelven la luz y la hora que
    era: *Sobreviviste al Apagón... por ahora*.
 6. **Si te atrapa:** se te aparece en la cara, grita y todo se pone negro. En survival y aventura
    **mueres**; en creativo solo es el susto. El Apagón se acaba para todos.
 
-- **La enojada** sale 1 de cada 10 veces: ojos rojos, 30 % más grande, más rápida que tú corriendo y
-  rompe más. Su niebla es roja muy oscura. La normal es un poco más lenta que correr. Las dos dan
-  arranques de golpe cada pocos segundos.
+- **La enojada** sale 1 de cada 10 veces: ojos rojos y una sonrisa de dientes que brilla, 30 % más
+  grande, más rápida que tú corriendo y rompe más. Su niebla es roja muy oscura. La normal es un poco más
+  lenta que correr. Las dos dan arranques de golpe cada pocos segundos.
 - **Bajo tierra no te salvas:** excava hasta donde estés.
 - Persigue al jugador más cercano del mundo normal (no a los espectadores). Quien está en el Nether o en
   el End no lo vive, pero al final también le vuelve la hora.
@@ -228,10 +229,10 @@ Texturas, sonidos, modelos, animaciones y partículas se generan con los scripts
 ```
 npm install
 npm test                 # pruebas de la lógica (node --test)
-npm run check            # tipos + revisión de los paquetes
+npm run check            # tipos + revisión de los paquetes y de los sonidos del Apagón
 npm run package          # dist/*.mcaddon
 python3 tools/bds_test.py /ruta/a/bedrock-server   # prueba en el servidor oficial
 ```
 
 Regenerar recursos: `python3 tools/gen_textures.py`, `gen_sounds.py`, `gen_models.py`, `gen_particles.py`
-(necesitan Pillow, numpy y ffmpeg). Antes de publicar una versión nueva, sube `version` en `package.json`.
+(necesitan Pillow, numpy y ffmpeg, igual que `npm run check`). Antes de publicar una versión nueva, sube `version` en `package.json`.
