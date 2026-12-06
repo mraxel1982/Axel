@@ -150,31 +150,57 @@
           "*": false
         },
         {
-          "c0": true
-        },
-        {
-          "c1": true
-        },
-        {
-          "c2": true
-        },
-        {
-          "c3": true
-        },
-        {
-          "c4": true
+          "cuerpo": "!q.property('desastres:susto')"
         }
       ],
       "uv_anim": {
         "offset": [
-          0.0,
-          "q.life_time * -0.18"
+          "math.mod(math.floor(q.life_time * 8), 4) * 0.25",
+          0.0
         ],
         "scale": [
           1.0,
           1.0
         ]
       }
+    },
+    "controller.render.desastres.apagon_halo": {
+      "arrays": {
+        "textures": {
+          "Array.brillos": [
+            "Texture.brillo_normal",
+            "Texture.brillo_enojado"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.brillo"
+        }
+      ],
+      "textures": [
+        "Array.brillos[q.property('desastres:enojado')]"
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "halo": "!q.property('desastres:susto')"
+        }
+      ],
+      "uv_anim": {
+        "offset": [
+          "math.mod(math.floor(q.life_time * 8), 4) * 0.25",
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0
+        ]
+      },
+      "ignore_lighting": true
     },
     "controller.render.desastres.apagon_cara": {
       "geometry": "Geometry.default",
@@ -184,14 +210,14 @@
         }
       ],
       "textures": [
-        "Texture.cara"
+        "Texture.cuerpo"
       ],
       "part_visibility": [
         {
           "*": false
         },
         {
-          "cara": true
+          "cara": "q.property('desastres:susto')"
         }
       ]
     },
@@ -218,25 +244,10 @@
           "*": false
         },
         {
-          "h0": true
+          "ojos": "!q.property('desastres:susto')"
         },
         {
-          "h1": true
-        },
-        {
-          "h2": true
-        },
-        {
-          "h3": true
-        },
-        {
-          "h4": true
-        },
-        {
-          "ojos": true
-        },
-        {
-          "boca": "q.property('desastres:susto')"
+          "cara_brillo": "q.property('desastres:susto')"
         }
       ],
       "ignore_lighting": true

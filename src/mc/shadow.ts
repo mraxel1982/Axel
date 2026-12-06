@@ -54,13 +54,14 @@ export interface Shadow {
   scaring: boolean;
 }
 
-// Medidas del modelo (tools/gen_entities.py), en bloques con escala 1 (16 unidades = 1 bloque).
-/** Altura de los ojos sobre los pies, y cuánto van enfrente del eje. */
+// Medidas del modelo (tools/gen_entities.py), en bloques con escala 1 (16 unidades = 1 bloque). Es un dibujo
+// plano en su eje que gira hacia la cámara; tools/check_packs.py revisa que estas medidas cuadren con él.
+/** Altura de los ojos sobre los pies, y cuánto van sus destellos enfrente del dibujo (del lado de quien mira). */
 const EYES_HEIGHT = 70 / 16;
-const EYES_FORWARD = 17 / 16;
-/** En el susto la cabeza crece 1.35 veces: el centro entre ojos y sonrisa queda a esta altura, y la cara así de enfrente. */
+const EYES_FORWARD = 2 / 16;
+/** La cara del susto: su centro va a esta altura y en el eje (el dibujo está en el eje). */
 const SCARE_FACE_HEIGHT = 63 / 16;
-const SCARE_FACE_FORWARD = 16.7 / 16;
+const SCARE_FACE_FORWARD = 0;
 /** En el susto, hasta qué tanto (seno del ángulo) sigue la cara a la mirada hacia arriba o abajo. */
 const SCARE_MAX_TILT = 0.5;
 /** Centro de lo que rompe, sobre sus pies (la parte de abajo del cuerpo). */

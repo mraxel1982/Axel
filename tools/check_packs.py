@@ -556,6 +556,46 @@ if consts:
         if not png(icon).exists():
             err(f"falta el ícono {icon}.png")
 
+
+def shadow_measure(name: str, text: str) -> float | None:
+    """`const NOMBRE = a / 16;` o `const NOMBRE = a;` (en bloques) → unidades de modelo (×16)."""
+    m = re.search(rf"\bconst {name} = (-?[\d.]+)(?: / ([\d.]+))?;", text)
+    if not m:
+        return None
+    return float(m.group(1)) / (float(m.group(2)) if m.group(2) else 1.0) * 16
+
+
+# La criatura del Apagón: dónde cree el script que están sus ojos y la cara del susto contra lo que dibuja
+# el modelo (si no cuadran, los ojos lejanos y el susto quedan chuecos).
+shadow_src = (SRC / "shadow.ts").read_text(encoding="utf-8") if (SRC / "shadow.ts").exists() else ""
+shadow_geo = geometries.get("geometry.desastres.apagon")
+if shadow_src and shadow_geo:
+    measures = {n: shadow_measure(n, shadow_src) for n in ("EYES_HEIGHT", "EYES_FORWARD", "SCARE_FACE_HEIGHT", "SCARE_FACE_FORWARD")}
+    for n, v in measures.items():
+        if v is None:
+            err(f"src/mc/shadow.ts: no encontré la medida {n}")
+    bones = shadow_geo["bones"]
+    locs = {k: (v["offset"] if isinstance(v, dict) else v) for b in bones.values() for k, v in b.get("locators", {}).items()}
+    # (qué, valor en el modelo, signo con que va en el modelo, medida del script): la z va negativa (el frente es -Z).
+    pairs: list[tuple[str, float, int, str]] = []
+    for bone in ("ojos", "cara"):
+        if bone not in bones:
+            err(f"apagon.geo.json: falta el hueso {bone}")
+    for loc in ("ojo_izq", "ojo_der"):
+        if loc not in locs:
+            err(f"apagon.geo.json: falta el locator {loc}")
+        else:
+            pairs += [(f"la altura de {loc}", locs[loc][1], 1, "EYES_HEIGHT"), (f"la z de {loc}", locs[loc][2], -1, "EYES_FORWARD")]
+    if "ojos" in bones:
+        pairs.append(("la altura de ojos.pivot", bones["ojos"]["pivot"][1], 1, "EYES_HEIGHT"))
+    if "cara" in bones:
+        pairs += [("la altura de cara.pivot", bones["cara"]["pivot"][1], 1, "SCARE_FACE_HEIGHT"),
+                  ("la z de cara.pivot", bones["cara"]["pivot"][2], -1, "SCARE_FACE_FORWARD")]
+    for what, model, sign, name in pairs:
+        script = measures[name]
+        if script is not None and abs(model - sign * script) > 1e-6:
+            err(f"apagon.geo.json: {what} es {model:g} y src/mc/shadow.ts dice {sign * script + 0:g} ({name})")
+
 if errors:
     print("PROBLEMAS:")
     for e in errors:

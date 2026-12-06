@@ -9,7 +9,6 @@
       },
       "textures": {
         "cuerpo": "textures/entity/desastres/apagon_cuerpo",
-        "cara": "textures/entity/desastres/apagon_cara",
         "brillo_normal": "textures/entity/desastres/apagon_brillo_normal",
         "brillo_enojado": "textures/entity/desastres/apagon_brillo_enojado"
       },
@@ -19,6 +18,7 @@
       "scripts": {
         "scale": "q.property('desastres:enojado') ? 1.3 : 1.0",
         "animate": [
+          "mirar",
           "flotar",
           "retorcer",
           "temblor",
@@ -28,6 +28,7 @@
         "should_update_effects_offscreen": "1.0"
       },
       "animations": {
+        "mirar": "animation.desastres.apagon.mirar",
         "flotar": "animation.desastres.apagon.flotar",
         "retorcer": "animation.desastres.apagon.retorcer",
         "temblor": "animation.desastres.apagon.temblor",
@@ -43,6 +44,7 @@
       },
       "render_controllers": [
         "controller.render.desastres.apagon_cuerpo",
+        "controller.render.desastres.apagon_halo",
         "controller.render.desastres.apagon_cara",
         "controller.render.desastres.apagon_brillo"
       ]

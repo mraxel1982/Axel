@@ -73,8 +73,8 @@ const DARKEN_AT = INTRO.cut + 2;
 /** Los ojos del intro se abren a esta distancia frente a cada jugador, un poco arriba de sus ojos. */
 const INTRO_EYES_AHEAD = 7;
 const INTRO_EYES_UP = 0.8;
-/** Medio ancho del par de ojos del modelo (24 px = 1.5 bloques) con escala 1. */
-const EYES_HALF_WIDTH = 0.75;
+/** Medio ancho de la partícula de ojos con escala 1: así sus ojos quedan a ±0.3 bloques, como en el dibujo. */
+const EYES_HALF_WIDTH = 0.6;
 /** Las partículas de ojos se lanzan cada 2 ticks y duran 0.18 s: se encadenan sin parpadeo (part_apagon.py). */
 const EYES_EVERY = 2;
 const EYES_LIFE = 0.18;

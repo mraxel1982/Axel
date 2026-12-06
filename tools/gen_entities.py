@@ -309,76 +309,74 @@ def aura_geometry() -> dict:
 
 # ----------------------------------------------------------------------------- el Apagón
 
-# Columna de humo de unos 5 bloques: (base, alto, ancho) de cada tramo, en unidades de modelo
-# (16 = 1 bloque). Cada tramo son 3 planos cruzados de dos caras; el halo repite los planos un poco
-# más anchos con el contorno que brilla (aditivo), para que la silueta se vea en la niebla negra.
-SHADOW_SEGMENTS = ((0, 20, 12), (14, 22, 22), (30, 22, 32), (46, 20, 32), (60, 22, 26))
-SHADOW_HALO_GROW = 1.15
+# La criatura es un dibujo plano (tools/tex_apagon.py) que gira hacia la cámara de cada jugador. Todos sus
+# planos miran al norte (-Z), como todo modelo de Bedrock, y tienen una sola cara. 16 unidades = 1 bloque.
+SHADOW_U = 16 / AP.PX_PER_BLOCK  # unidades por px del cuadro del cuerpo
+SHADOW_FACE_U = AP.FACE_BLOCKS * 16 / AP.FACE_UV[2]  # unidades por px de la cara del susto
+# Las mismas medidas que EYES_HEIGHT y SCARE_FACE_HEIGHT de src/mc/shadow.ts (check_packs.py lo revisa).
+SHADOW_EYES_Y = 70
+SHADOW_FACE_Y = 63
+# Cada capa va un poquito más adelante que la de atrás (no se pelean por la profundidad); los destellos de los
+# ojos, 2 unidades al frente (EYES_FORWARD en el script).
+SHADOW_HALO_Z, SHADOW_EYES_Z, SHADOW_FACE_GLOW_Z, SHADOW_LOCATOR_Z = -0.3, -0.4, -0.3, -2
+SHADOW_SCARE = "q.property('desastres:susto')"
+# Desplazamiento del atlas (en fracción del ancho) del cuadro que toca: 8 por segundo, en ciclo de 4.
+SHADOW_FRAME = f"math.mod(math.floor(q.life_time * 8), {AP.FRAMES}) * {AP.FRAME_W / AP.ATLAS}"
 
 
-def two_sided(uv: list, uv_size: list) -> dict:
-    face = {"uv": uv, "uv_size": uv_size}
-    return {"north": face, "south": face}
-
-
-def shadow_plane(y: float, h: float, w: float, angle: float, v: int) -> dict:
-    return {
-        "origin": [r3(-w / 2), y, 0],
-        "size": [r3(w), h, 0],
-        "pivot": [0, y, 0],
-        "rotation": [0, r3(angle), 0],
-        "uv": two_sided([0, v], [AP.BODY_UV_W, int(h * 2)]),
-    }
+def front_quad(x0: float, y0: float, w: float, h: float, z: float, uv: list, uv_size: list) -> dict:
+    """Un plano parado que mira al norte, con su textura solo de ese lado."""
+    return {"origin": [r3(x0), r3(y0), z], "size": [r3(w), r3(h), 0], "uv": {"north": {"uv": uv, "uv_size": uv_size}}}
 
 
 def shadow_geometry() -> dict:
-    bones: list[dict] = [
-        {"name": "raiz", "pivot": [0, 0, 0]},
-        {"name": "cuerpo", "parent": "raiz", "pivot": [0, 0, 0]},
-        {"name": "halo", "parent": "raiz", "pivot": [0, 0, 0]},
-    ]
-    for k, (y, h, w) in enumerate(SHADOW_SEGMENTS):
-        span = AP.SIZE - 2 * h
-        body, rim = [], []
-        for i in range(3):
-            angle = i * 60 + k * 20
-            v = (k * 37 + i * 23) % span
-            body.append(shadow_plane(y, h, w, angle, v))
-            rim.append(shadow_plane(y, h, w * SHADOW_HALO_GROW, angle, (v + 11) % span))
-        bones.append({"name": f"c{k}", "parent": "cuerpo", "pivot": [0, y, 0], "cubes": body})
-        bones.append({"name": f"h{k}", "parent": "halo", "pivot": [0, y, 0], "cubes": rim})
-    # La cara mira al norte (-Z), como todo modelo de Bedrock; los ojos y la boca van apenas enfrente.
-    fx, fy, fw, fh = AP.FACE_UV
+    fw, fh = AP.FRAME_W * SHADOW_U, AP.FRAME_H * SHADOW_U
+    body_uv = ([0, 0], [AP.FRAME_W, AP.FRAME_H])
     ex, ey, ew, eh = AP.EYES_UV
-    mx, my, mw, mh = AP.MOUTH_UV
-    bones += [
-        {"name": "cabeza", "parent": "raiz", "pivot": [0, 66, -16]},
+    fx, fy, fs, _ = AP.FACE_UV
+    face = AP.FACE_BLOCKS * 16
+    eye_dx = r3(AP.EYE_SPACING_PX * SHADOW_U)
+
+    def face_point(px: tuple[float, float]) -> list:
+        u, v = px
+        return [r3((u - fs / 2) * SHADOW_FACE_U), r3(SHADOW_FACE_Y + (fs / 2 - v) * SHADOW_FACE_U), SHADOW_LOCATOR_Z]
+
+    def face_quad(z: float) -> dict:
+        return front_quad(-face / 2, SHADOW_FACE_Y - face / 2, face, face, z, [fx, fy], [fs, fs])
+
+    bones: list[dict] = [
+        # raiz gira hacia la cámara; figura flota, se balancea y tiembla (la cara del susto no).
+        {"name": "raiz", "pivot": [0, 0, 0]},
+        {"name": "figura", "parent": "raiz", "pivot": [0, 0, 0]},
+        {"name": "cuerpo", "parent": "figura", "pivot": [0, 0, 0], "cubes": [front_quad(-fw / 2, 0, fw, fh, 0, *body_uv)]},
+        {
+            "name": "halo",
+            "parent": "figura",
+            "pivot": [0, 0, SHADOW_HALO_Z],
+            "cubes": [front_quad(-fw / 2, 0, fw, fh, SHADOW_HALO_Z, *body_uv)],
+        },
+        {
+            # Los ojos en su propio plano (con el pivote en ellos) para poder parpadear.
+            "name": "ojos",
+            "parent": "figura",
+            "pivot": [0, SHADOW_EYES_Y, SHADOW_EYES_Z],
+            "cubes": [front_quad(-ew * SHADOW_U / 2, SHADOW_EYES_Y - eh * SHADOW_U / 2, ew * SHADOW_U, eh * SHADOW_U, SHADOW_EYES_Z, [ex, ey], [ew, eh])],
+            "locators": {"ojo_izq": [-eye_dx, SHADOW_EYES_Y, SHADOW_LOCATOR_Z], "ojo_der": [eye_dx, SHADOW_EYES_Y, SHADOW_LOCATOR_Z]},
+        },
         {
             "name": "cara",
-            "parent": "cabeza",
-            "pivot": [0, 65, -16.5],
-            "cubes": [{"origin": [-12, 50, -16.5], "size": [24, 30, 0], "uv": two_sided([fx, fy], [fw, fh])}],
+            "parent": "raiz",
+            "pivot": [0, SHADOW_FACE_Y, 0],
+            "cubes": [face_quad(0)],
+            "locators": {"susto_ojo_izq": face_point(AP.FACE_EYES_PX[0]), "susto_ojo_der": face_point(AP.FACE_EYES_PX[1])},
         },
-        {
-            "name": "ojos",
-            "parent": "cabeza",
-            "pivot": [0, 70, -16.8],
-            "cubes": [{"origin": [-12, 64, -16.8], "size": [24, 12, 0], "uv": two_sided([ex, ey], [ew, eh])}],
-            # En el centro de cada ojo de la textura (u 16 y 48 de 64, v 16 de 32).
-            "locators": {"ojo_izq": [-6, 70, -17.2], "ojo_der": [6, 70, -17.2]},
-        },
-        {
-            "name": "boca",
-            "parent": "cabeza",
-            "pivot": [0, 57.5, -17],
-            "cubes": [{"origin": [-11, 52, -17], "size": [22, 11, 0], "uv": two_sided([mx, my], [mw, mh])}],
-        },
+        {"name": "cara_brillo", "parent": "raiz", "pivot": [0, SHADOW_FACE_Y, SHADOW_FACE_GLOW_Z], "cubes": [face_quad(SHADOW_FACE_GLOW_Z)]},
     ]
     return {
         "description": {
             "identifier": "geometry.desastres.apagon",
-            "texture_width": AP.SIZE,
-            "texture_height": AP.SIZE,
+            "texture_width": AP.ATLAS,
+            "texture_height": AP.ATLAS,
             "visible_bounds_width": 8,
             "visible_bounds_height": 9,
             "visible_bounds_offset": [0, 3.5, 0],
@@ -388,35 +386,35 @@ def shadow_geometry() -> dict:
 
 
 def shadow_animations() -> dict:
-    # Cada tramo gira a su ritmo y para su lado, y respira: el humo se retuerce. El halo, igual que su tramo.
-    twist: dict = {}
-    for k, speed in enumerate((48, -34, 42, -30, 38)):
-        breathe = f"1 + 0.07 * math.sin(q.life_time * {150 + k * 23} + {k * 70})"
-        move = {"rotation": [0, f"q.life_time * {speed} + {k * 40}", 0], "scale": [breathe, 1, breathe]}
-        twist[f"c{k}"] = move
-        twist[f"h{k}"] = move
+    pop = {"0.0": [0.6, 0.6, 0.6], "0.08": [1.15, 1.15, 1.15], "0.25": [1.0, 1.0, 1.0], "0.5": [1.05, 1.05, 1.05]}
     return {
         "format_version": "1.8.0",
         "animations": {
+            # Siempre de frente a la cámara de quien la ve, girando solo de lado. q.rotation_to_camera(1) es el
+            # giro (absoluto) que mira a la cámara, y el giro de un hueso se suma al del cuerpo: se le quita.
+            "animation.desastres.apagon.mirar": {
+                "loop": True,
+                "bones": {"raiz": {"rotation": [0, "q.rotation_to_camera(1) - q.body_y_rotation", 0]}},
+            },
             "animation.desastres.apagon.flotar": {
                 "loop": True,
                 "bones": {
-                    "raiz": {
+                    "figura": {
                         "position": [0, "2.5 + math.sin(q.life_time * 95) * 2.5", 0],
-                        "rotation": ["math.sin(q.life_time * 70) * 2", 0, "math.cos(q.life_time * 55) * 3"],
+                        "rotation": [0, 0, "math.cos(q.life_time * 55) * 2"],
                     }
                 },
             },
-            "animation.desastres.apagon.retorcer": {"loop": True, "bones": twist},
-            # La cabeza tiembla poquito y se ladea despacio.
-            "animation.desastres.apagon.temblor": {
+            # Respira: se estira y se encoge poquito.
+            "animation.desastres.apagon.retorcer": {
                 "loop": True,
                 "bones": {
-                    "cabeza": {
-                        "position": ["math.sin(q.life_time * 2400) * 0.3", "math.cos(q.life_time * 1900) * 0.25", 0],
-                        "rotation": [0, 0, "math.sin(q.life_time * 37) * 8 + math.sin(q.life_time * 1300) * 1.2"],
-                    }
+                    "figura": {"scale": ["1 + 0.025 * math.sin(q.life_time * 150)", "1 + 0.015 * math.sin(q.life_time * 115 + 60)", 1]}
                 },
+            },
+            "animation.desastres.apagon.temblor": {
+                "loop": True,
+                "bones": {"figura": {"position": ["math.sin(q.life_time * 2400) * 0.25", "math.cos(q.life_time * 1900) * 0.2", 0]}},
             },
             # Parpadea cada 3.7 s (el brillo de los ojos, apagon_ojo, se apaga en el mismo momento).
             "animation.desastres.apagon.parpadeo": {
@@ -435,15 +433,11 @@ def shadow_animations() -> dict:
                     }
                 },
             },
-            # El susto: la cabeza se agranda de golpe, los ojos se abren de más y sale la sonrisa.
+            # El susto: su cara aparece de golpe pegada a la pantalla.
             "animation.desastres.apagon.susto": {
                 "loop": "hold_on_last_frame",
                 "animation_length": 0.5,
-                "bones": {
-                    "cabeza": {"scale": {"0.0": [1, 1, 1], "0.12": [1.45, 1.45, 1.45], "0.3": [1.3, 1.3, 1.3], "0.5": [1.35, 1.35, 1.35]}},
-                    "ojos": {"scale": {"0.0": [1, 1, 1], "0.1": [1.25, 1.6, 1], "0.5": [1.2, 1.45, 1]}},
-                    "boca": {"scale": {"0.0": [0.6, 0.1, 1], "0.12": [1.1, 1.5, 1], "0.5": [1.05, 1.35, 1]}},
-                },
+                "bones": {"cara": {"scale": pop}, "cara_brillo": {"scale": pop}},
             },
         },
     }
@@ -459,8 +453,6 @@ def shadow_controller() -> dict:
             e["locator"] = locator
         return e
 
-    eyes = [fx("ojo", "ojo_izq"), fx("ojo", "ojo_der")]
-    scare = "q.property('desastres:susto')"
     return {
         "format_version": "1.10.0",
         "animation_controllers": {
@@ -469,11 +461,15 @@ def shadow_controller() -> dict:
                 "states": {
                     "normal": {
                         "animations": ["parpadeo"],
-                        "particle_effects": [fx("cuerpo"), fx("estela"), fx("chispas"), *eyes],
-                        "transitions": [{"susto": scare}],
+                        "particle_effects": [fx("cuerpo"), fx("estela"), fx("chispas"), fx("ojo", "ojo_izq"), fx("ojo", "ojo_der")],
+                        "transitions": [{"susto": SHADOW_SCARE}],
                     },
-                    # Pegada a la cara del jugador: sin humo enfrente, solo los ojos.
-                    "susto": {"animations": ["susto"], "particle_effects": eyes, "transitions": [{"normal": f"!{scare}"}]},
+                    # Pegada a la cara del jugador: sin humo enfrente, solo los destellos de los ojos de la cara.
+                    "susto": {
+                        "animations": ["susto"],
+                        "particle_effects": [fx("ojo", "susto_ojo_izq"), fx("ojo", "susto_ojo_der")],
+                        "transitions": [{"normal": f"!{SHADOW_SCARE}"}],
+                    },
                 },
             }
         },
@@ -833,17 +829,17 @@ def client_entities() -> dict[str, dict]:
                 "materials": {"default": "entity_alphablend", "brillo": "entity_beam_additive"},
                 "textures": {
                     "cuerpo": "textures/entity/desastres/apagon_cuerpo",
-                    "cara": "textures/entity/desastres/apagon_cara",
                     "brillo_normal": "textures/entity/desastres/apagon_brillo_normal",
                     "brillo_enojado": "textures/entity/desastres/apagon_brillo_enojado",
                 },
                 "geometry": {"default": "geometry.desastres.apagon"},
                 "scripts": {
                     "scale": "q.property('desastres:enojado') ? 1.3 : 1.0",
-                    "animate": ["flotar", "retorcer", "temblor", "efectos"],
+                    "animate": ["mirar", "flotar", "retorcer", "temblor", "efectos"],
                     **offscreen,
                 },
                 "animations": {
+                    "mirar": "animation.desastres.apagon.mirar",
                     "flotar": "animation.desastres.apagon.flotar",
                     "retorcer": "animation.desastres.apagon.retorcer",
                     "temblor": "animation.desastres.apagon.temblor",
@@ -859,6 +855,7 @@ def client_entities() -> dict[str, dict]:
                 },
                 "render_controllers": [
                     "controller.render.desastres.apagon_cuerpo",
+                    "controller.render.desastres.apagon_halo",
                     "controller.render.desastres.apagon_cara",
                     "controller.render.desastres.apagon_brillo",
                 ],
@@ -911,33 +908,38 @@ def render_controllers() -> dict:
                 "textures": ["Texture.default"],
                 "ignore_lighting": True,
             },
-            # El Apagón: las tres comparten geometría y mapa; cada una pinta solo sus huesos (la visibilidad
-            # no pasa de padre a hijo, por eso van uno por uno). El humo sube (su textura se repite en vertical).
+            # El Apagón: todas comparten geometría y atlas; cada una pinta solo sus huesos (la visibilidad no pasa
+            # de padre a hijo). El cuerpo y su contorno cambian de cuadro 8 veces por segundo (el humo hierve);
+            # en el susto se esconden y sale la cara.
             "controller.render.desastres.apagon_cuerpo": {
                 "geometry": "Geometry.default",
                 "materials": [{"*": "Material.default"}],
                 "textures": ["Texture.cuerpo"],
-                "part_visibility": [{"*": False}, *({f"c{k}": True} for k in range(len(SHADOW_SEGMENTS)))],
-                "uv_anim": {"offset": [0.0, "q.life_time * -0.18"], "scale": [1.0, 1.0]},
+                "part_visibility": [{"*": False}, {"cuerpo": f"!{SHADOW_SCARE}"}],
+                "uv_anim": {"offset": [SHADOW_FRAME, 0.0], "scale": [1.0, 1.0]},
+            },
+            # Contorno, ojos y sonrisas: aditivos y sin luz del mundo (brillan en lo oscuro).
+            "controller.render.desastres.apagon_halo": {
+                "arrays": {"textures": {"Array.brillos": ["Texture.brillo_normal", "Texture.brillo_enojado"]}},
+                "geometry": "Geometry.default",
+                "materials": [{"*": "Material.brillo"}],
+                "textures": ["Array.brillos[q.property('desastres:enojado')]"],
+                "part_visibility": [{"*": False}, {"halo": f"!{SHADOW_SCARE}"}],
+                "uv_anim": {"offset": [SHADOW_FRAME, 0.0], "scale": [1.0, 1.0]},
+                "ignore_lighting": True,
             },
             "controller.render.desastres.apagon_cara": {
                 "geometry": "Geometry.default",
                 "materials": [{"*": "Material.default"}],
-                "textures": ["Texture.cara"],
-                "part_visibility": [{"*": False}, {"cara": True}],
+                "textures": ["Texture.cuerpo"],
+                "part_visibility": [{"*": False}, {"cara": SHADOW_SCARE}],
             },
-            # Contorno, ojos y sonrisa: aditivos y sin luz del mundo (brillan en lo oscuro). La sonrisa, solo en el susto.
             "controller.render.desastres.apagon_brillo": {
                 "arrays": {"textures": {"Array.brillos": ["Texture.brillo_normal", "Texture.brillo_enojado"]}},
                 "geometry": "Geometry.default",
                 "materials": [{"*": "Material.brillo"}],
                 "textures": ["Array.brillos[q.property('desastres:enojado')]"],
-                "part_visibility": [
-                    {"*": False},
-                    *({f"h{k}": True} for k in range(len(SHADOW_SEGMENTS))),
-                    {"ojos": True},
-                    {"boca": "q.property('desastres:susto')"},
-                ],
+                "part_visibility": [{"*": False}, {"ojos": f"!{SHADOW_SCARE}"}, {"cara_brillo": SHADOW_SCARE}],
                 "ignore_lighting": True,
             },
         },
