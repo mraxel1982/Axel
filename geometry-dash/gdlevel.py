@@ -34,11 +34,16 @@ SPAWN_TRIGGERED, SPAWN_DELAY = 62, 63
 DEGREES, TIMES_360, LOCK_OBJ_ROT, CENTER = 68, 69, 70, 71
 STRENGTH, INTERVAL, EASING_RATE, EXCLUSIVE, MULTI_TRIGGER = 75, 84, 85, 86, 87
 SCALE_X, SCALE_Y = 128, 129
-OBJ_FLAG_155 = 155  # aparece en todos los objetos de los niveles guardados en 2.2
+DONT_FADE, DONT_ENTER = 64, 67
+MOVE_MOD_X, MOVE_MOD_Y = 143, 144   # multiplicador del "lock to player" del move trigger (2.2)
 ZOOM = 371
+# OJO: la llave 155 es "color_1_index" (2.2). La versión 1 la ponía en todos los objetos
+# (copiada de un nivel de ejemplo) y eso hacía que el juego pintara la deco grande con un solo
+# color plano y sin transparencia. Los niveles reales no la traen; aquí nunca se escribe.
+FORBIDDEN_KEYS = {155, 156}
 
 # --- Capas Z ---------------------------------------------------------------------------------
-B4, B3, B2, B1, T1, T2, T3 = -3, -1, 1, 3, 5, 7, 9
+B5, B4, B3, B2, B1, T1, T2, T3, T4 = -5, -3, -1, 1, 3, 5, 7, 9, 11
 
 # --- Easing ----------------------------------------------------------------------------------
 EASE_NONE = 0
@@ -113,10 +118,12 @@ class Channel:
     blending: bool = False
 
     def to_string(self, channel_id: int) -> str:
+        """Mismo orden y llaves que escribe el juego (comparado con niveles reales guardados en 2.2):
+        1_r_2_g_3_b_11_255_12_255_13_255_4_-1_6_id[_5_1]_7_opacidad_15_1_18_0_8_1"""
         parts = [1, self.r, 2, self.g, 3, self.b, 11, 255, 12, 255, 13, 255, 4, -1, 6, channel_id]
         if self.blending:
             parts += [5, 1]
-        parts += [7, self.opacity, 15, self.opacity, 18, 0, 8, 1]
+        parts += [7, round(float(self.opacity), 2), 15, 1, 18, 0, 8, 1]
         return "_".join(fmt(p) for p in parts)
 
 
@@ -156,6 +163,9 @@ class Level:
     # --- serialización ------------------------------------------------------------------
     @staticmethod
     def object_string(obj: dict) -> str:
+        bad = FORBIDDEN_KEYS.intersection(obj)
+        if bad:
+            raise ValueError(f"llave prohibida {bad} en objeto {obj.get(ID)}")
         keys = [ID, X, Y] + sorted(k for k in obj if k not in (ID, X, Y))
         parts = []
         for key in keys:
@@ -163,15 +173,20 @@ class Level:
             if value is None:
                 continue
             parts.append(f"{key},{fmt(value)}")
-        if obj[ID] not in TRIGGER_IDS:
-            parts.append(f"{OBJ_FLAG_155},1")
         return ",".join(parts)
+
+    # ajustes del nivel (mismo orden que los niveles reales); se pueden cambiar antes de guardar
+    bg_texture: int = 0
+    ground_texture: int = 0
+    ground_line: int = 0
+    font: int = 0
 
     def header(self) -> str:
         colors = "|".join(ch.to_string(cid) for cid, ch in sorted(self.channels.items())) + "|"
-        settings = ["kA13", 0, "kA15", 0, "kA16", 0, "kA6", 0, "kA7", 0, "kA17", 0, "kA18", 0,
-                    "kA2", 0, "kA3", 0, "kA8", 0, "kA4", 0, "kA9", 0, "kA10", 0, "kA11", 0,
-                    "kA22", 0, "kA25", 0]
+        settings = ["kA13", 0, "kA15", 0, "kA16", 0, "kA14", "", "kA6", self.bg_texture,
+                    "kA7", self.ground_texture, "kA17", self.ground_line, "kA18", self.font,
+                    "kS39", 0, "kA2", 0, "kA3", 0, "kA8", 0, "kA4", 0, "kA9", 0, "kA10", 0,
+                    "kA11", 0, "kA22", 0]
         return "kS38," + colors + "," + ",".join(str(s) for s in settings)
 
     def level_string(self) -> str:

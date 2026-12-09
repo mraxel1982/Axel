@@ -15,6 +15,59 @@ TARGET_KEYS = {"901": ["51"], "1346": ["51", "71"], "1007": ["51"], "1268": ["51
                "1347": ["51", "71"], "1616": ["51"]}
 
 
+# tamaño base (ancho, alto) en unidades de las piezas "sólidas" más usadas; los brillos radiales
+# cuentan al 30% porque se desvanecen hacia el borde
+SOLID_SIZE = {"211": (30, 30), "1011": (30, 30), "503": (30, 20), "917": (7.5, 7.5),
+              "916": (15, 15), "693": (30, 30), "694": (60, 30)}
+GLOW_SIZE = {"1888": (59, 59), "1886": (40, 40), "1887": (20, 20)}
+SCREEN_AREA = 711 * 320
+
+
+def channel_brightness(head, objs):
+    """canal -> brillo máximo que llega a tener (luma 0-255 x opacidad), según la cabecera y los
+    triggers de color."""
+    best = {}
+    for entry in head.split(",")[1].split("|"):
+        p = entry.split("_")
+        kv = dict(zip(p[0::2], p[1::2]))
+        if "6" not in kv:
+            continue
+        luma = 0.3 * float(kv.get("1", 255)) + 0.59 * float(kv.get("2", 255)) + 0.11 * float(kv.get("3", 255))
+        best[kv["6"]] = luma * float(kv.get("7", 1))
+    for o in objs:
+        if o.get("1") == "899":
+            luma = 0.3 * float(o.get("7", 255)) + 0.59 * float(o.get("8", 255)) + 0.11 * float(o.get("9", 255))
+            ch = o.get("23", "1")
+            best[ch] = max(best.get(ch, 0), luma * float(o.get("35", 1)))
+    return best
+
+
+def big_bright(head, objs, limit=0.08, min_bright=100):
+    """Busca figuras grandes y brillantes (lo que en la v1 tapaba media pantalla)."""
+    bright = channel_brightness(head, objs)
+    found = []
+    for o in objs:
+        oid = o.get("1")
+        if oid in SOLID_SIZE:
+            w, h = SOLID_SIZE[oid]
+            weight = 1.0
+        elif oid in GLOW_SIZE:
+            w, h = GLOW_SIZE[oid]
+            weight = 0.3
+        else:
+            continue
+        s = float(o.get("32", 1))
+        # lo que cabe en una pantalla (711 x 320): una tira larga y delgada no tapa la pantalla
+        ww = min(w * s * float(o.get("128", 1)), 711)
+        hh = min(h * s * float(o.get("129", 1)), 320)
+        area = ww * hh * weight
+        ch = o.get("22", o.get("21", "1004"))
+        b = bright.get(ch, 255)
+        if (area / SCREEN_AREA > limit and b > min_bright) or area / SCREEN_AREA > 0.3:
+            found.append((area / SCREEN_AREA, b, oid, ch, o.get("2"), o.get("3")))
+    return sorted(found, reverse=True)
+
+
 def check(path, ref_path=None):
     text = open(path, encoding="utf-8").read()
     errors, warns = [], []
@@ -36,6 +89,9 @@ def check(path, ref_path=None):
     head = d["header"]
     if not head.startswith("kS38,"):
         errors.append("la cabecera no empieza con kS38")
+    for entry in head.split(",")[1].split("|"):
+        if entry and "_15_1_18_0_8_1" not in entry:
+            errors.append(f"canal con formato distinto al del juego: {entry}")
     channels = set(re.findall(r"(?:^|_)6_(\d+)", head.split(",")[1]))
     objs = d["objects"]
     groups_defined = collections.Counter()
@@ -54,6 +110,8 @@ def check(path, ref_path=None):
             if v in ("nan", "inf", "-inf", ""):
                 errors.append(f"objeto {i}: valor raro {k}={v!r}")
         ids[o["1"]] += 1
+        if "155" in o or "156" in o:
+            errors.append(f"objeto {i} (id {o['1']}) trae la llave 155/156 (color index): rompe los colores")
         x = float(o["2"])
         max_x, min_x = max(max_x, x), min(min_x, x)
         for g in o.get("57", "").split("."):
@@ -95,6 +153,12 @@ def check(path, ref_path=None):
         print("  AVISO:", w)
     for e in errors[:30]:
         print("  ERROR:", e)
+    bb = big_bright(head, objs)
+    print(f"  figuras grandes y brillantes (>8% de pantalla): {len(bb)}")
+    for frac, b, oid, ch, x, y in bb[:8]:
+        print(f"    id {oid} canal {ch} en ({x},{y}): {frac * 100:.0f}% de pantalla, brillo {b:.0f}")
+    if bb:
+        errors.append(f"{len(bb)} figuras grandes y brillantes")
     print("  resultado:", "OK" if not errors else f"{len(errors)} errores")
     return not errors
 
