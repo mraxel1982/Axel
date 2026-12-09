@@ -161,13 +161,18 @@ def check(path, ref_path=None):
         errors.append(f"{len(bb)} figuras grandes y brillantes")
     # Las líneas 467/468/1202 son sólidas en el juego: como deco deben llevar Passable (134),
     # si no, el jugador se estrella contra ellas.
-    solid_lines = [o for o in objs if o.get("1") in ("467", "468", "1202") and o.get("134") != "1"]
-    n_solid = sum(1 for o in objs if o.get("1") in ("1", "8") and o.get("134") != "1")
-    print(f"  líneas sólidas sin Passable: {len(solid_lines)}   bloques/picos que chocan: {n_solid}")
-    for o in solid_lines[:5]:
+    # Muchas piezas "deco" (cuadros 211/917, puntos...) también son sólidas: toda la deco
+    # debe llevar Passable. Solo el gameplay puede quedar sin ella.
+    gameplay_ids = {"1", "8", "10", "11", "12", "13", "35", "36", "47", "67", "84", "111", "140",
+                    "141", "660", "1022", "1330", "1331", "1332", "1333", "1594", "1704", "1751"}
+    deco_solid = [o for o in objs if o.get("36") != "1" and o.get("1") not in gameplay_ids
+                  and o.get("134") != "1"]
+    n_play = sum(1 for o in objs if o.get("1") in ("1", "8") and o.get("134") != "1")
+    print(f"  deco sin Passable: {len(deco_solid)}   bloques/picos que chocan: {n_play}")
+    for o in deco_solid[:5]:
         print(f"    id {o['1']} en ({o.get('2')},{o.get('3')})")
-    if solid_lines:
-        errors.append(f"{len(solid_lines)} líneas de deco sólidas")
+    if deco_solid:
+        errors.append(f"{len(deco_solid)} objetos de deco que pueden chocar")
     print("  resultado:", "OK" if not errors else f"{len(errors)} errores")
     return not errors
 

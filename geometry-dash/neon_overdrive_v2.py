@@ -115,10 +115,9 @@ def section_of(k):
 def put(oid, x, y, ch=None, ch2=None, sx=1.0, sy=1.0, rot=0.0, layer=None, z=None, groups=None,
         fx=False, fy=False, fixed=False, extra=None, solid=False):
     o = {1: oid, 2: round(x, 2), 3: round(y, 2)}
-    if oid in COLLIDING_IDS and not solid:   # deco: que el jugador la atraviese
+    if not solid:   # TODA la deco: que el jugador la atraviese (varias piezas "deco" son sólidas en el juego)
         o[PASSABLE] = 1
-        if oid == 8:
-            o[NO_TOUCH] = 1
+        o[NO_TOUCH] = 1
     if ch is not None:
         o[21] = ch
         o[22] = ch if ch2 is None else ch2
@@ -1216,14 +1215,13 @@ def build():
 
 
 def check_collisions(g):
-    """Lo único que puede chocar con el jugador debe ser el gameplay (bloques y picos).
+    """Lo único sin Passable debe ser el gameplay (bloques, picos, aros, portales).
 
-    Las líneas 467/468/1202 y el cuadro 1 son sólidos en el juego: si se usan como
-    deco sin la opción Passable, el cubo se estrella contra ellas."""
-    want = {(1 if it["kind"] == "block" else 8, round(it["x"], 2), round(it["y"], 2))
-            for it in g.items if it["kind"] in ("block", "spike")}
-    got = [(o[1], o[2], o[3]) for o in L.objects
-           if o.get(1) in COLLIDING_IDS and not o.get(PASSABLE)]
+    Muchas piezas que parecen deco (líneas 467/468/1202, cuadros como 211/917...) son
+    sólidas en el juego: sin Passable el jugador choca o se apoya en ellas."""
+    want = {(1 if it["kind"] == "block" else 8 if it["kind"] == "spike" else it["id"],
+             round(it["x"], 2), round(it["y"], 2)) for it in g.items}
+    got = [(o[1], o[2], o[3]) for o in L.objects if o.get(36) != 1 and not o.get(PASSABLE)]
     extra = [t for t in got if t not in want]
     if extra or len(got) != len(want):
         raise SystemExit(f"deco que choca con el jugador: {len(extra)} objetos, p. ej. {extra[:5]}")

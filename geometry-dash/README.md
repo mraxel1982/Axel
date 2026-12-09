@@ -21,9 +21,11 @@ transparencia, tapando media pantalla. La causa:
 Ahora `gdlevel.py` escribe igual que los niveles reales y se niega a escribir la llave 155.
 
 **Muerte al inicio de la V2 (corregido):** las líneas de la deco (`467`, `468`, `1202`) son
-objetos **sólidos** en el juego, y el cubo chocaba con una línea vertical al empezar. Ahora toda
-la deco que usa objetos sólidos lleva la opción **Passable** (llave `134`), así que solo los
-bloques y picos del gameplay chocan. El generador se detiene si alguna deco puede chocar.
+objetos **sólidos** en el juego, y el cubo chocaba con una línea vertical al empezar. Otras piezas
+de deco (cuadros 211/917 de los edificios que se mueven contigo, etc.) también son sólidas, y la
+bola se apoyaba en ellas como si hubiera bloques invisibles. Ahora **toda** la deco lleva
+**Passable** (llave `134`) y No Touch (`121`): solo bloques, picos, aros y portales del gameplay
+tocan al jugador. El generador y `check_gmd.py` fallan si alguna deco queda sin Passable.
 `check_gmd.py` detecta ambos problemas y además avisa si hay figuras grandes y brillantes que
 puedan tapar la pantalla. Tampoco hay giro de cámara.
 
@@ -54,7 +56,7 @@ Requiere Python 3.
 
 ```
 python3 neon_overdrive_v2.py               # genera NEON_OVERDRIVE_V2.gmd
-python3 check_gmd.py NEON_OVERDRIVE_V2.gmd # revisa formato, llave 155, figuras que tapen y deco sólida
+python3 check_gmd.py NEON_OVERDRIVE_V2.gmd # revisa formato, llave 155, figuras que tapen y deco que choque
 python3 sim.py                             # simula la física y confirma que todo se puede pasar
 ```
 
