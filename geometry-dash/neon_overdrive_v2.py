@@ -26,7 +26,8 @@ import gameplay as gp
 from gameplay import X, BEAT
 from gdlevel import (Level, b64_text, B5, B4, B3, B2, B1, T1, BG, GROUND, GROUND2, LINE, OBJ,
                      T_COLOR, T_MOVE, T_PULSE, T_ALPHA, T_SPAWN, T_ROTATE, T_SHAKE, T_ZOOM,
-                     EASE_NONE, EASE_IN_OUT, EASE_IN, EASE_OUT, SINE_IN_OUT)
+                     EASE_NONE, EASE_IN_OUT, EASE_IN, EASE_OUT, SINE_IN_OUT,
+                     COLLIDING_IDS, PASSABLE, NO_TOUCH)
 
 OUT = Path(__file__).with_name("NEON_OVERDRIVE_V2.gmd")
 rng = random.Random(2202)
@@ -112,8 +113,12 @@ def section_of(k):
 
 # ============================== ayudantes de objetos ==============================
 def put(oid, x, y, ch=None, ch2=None, sx=1.0, sy=1.0, rot=0.0, layer=None, z=None, groups=None,
-        fx=False, fy=False, fixed=False, extra=None):
+        fx=False, fy=False, fixed=False, extra=None, solid=False):
     o = {1: oid, 2: round(x, 2), 3: round(y, 2)}
+    if oid in COLLIDING_IDS and not solid:   # deco: que el jugador la atraviese
+        o[PASSABLE] = 1
+        if oid == 8:
+            o[NO_TOUCH] = 1
     if ch is not None:
         o[21] = ch
         o[22] = ch if ch2 is None else ch2
@@ -345,9 +350,9 @@ def text(x, y, s, ch, scale, layer=B1, z=0, groups=None, fixed=False):
 def place_gameplay(g):
     for it in g.items:
         if it["kind"] == "block":
-            put(1, it["x"], it["y"], C_BFILL, layer=B1, z=0)
+            put(1, it["x"], it["y"], C_BFILL, layer=B1, z=0, solid=True)
         elif it["kind"] == "spike":
-            put(8, it["x"], it["y"], C_SPIKE, layer=B1, z=2, fy=bool(it.get("flip")))
+            put(8, it["x"], it["y"], C_SPIKE, layer=B1, z=2, fy=bool(it.get("flip")), solid=True)
         else:
             L.add_obj({1: it["id"], 2: it["x"], 3: it["y"]})
 
@@ -1210,8 +1215,23 @@ def build():
     return g, stats
 
 
+def check_collisions(g):
+    """Lo único que puede chocar con el jugador debe ser el gameplay (bloques y picos).
+
+    Las líneas 467/468/1202 y el cuadro 1 son sólidos en el juego: si se usan como
+    deco sin la opción Passable, el cubo se estrella contra ellas."""
+    want = {(1 if it["kind"] == "block" else 8, round(it["x"], 2), round(it["y"], 2))
+            for it in g.items if it["kind"] in ("block", "spike")}
+    got = [(o[1], o[2], o[3]) for o in L.objects
+           if o.get(1) in COLLIDING_IDS and not o.get(PASSABLE)]
+    extra = [t for t in got if t not in want]
+    if extra or len(got) != len(want):
+        raise SystemExit(f"deco que choca con el jugador: {len(extra)} objetos, p. ej. {extra[:5]}")
+
+
 def main():
     g, stats = build()
+    check_collisions(g)
     OUT.write_text(L.to_gmd(), encoding="utf-8")
     ntrig = sum(1 for o in L.objects if o.get(36) == 1)
     print(f"objetos: {len(L.objects)}  (triggers: {ntrig}, gameplay: {len(g.items)}, "

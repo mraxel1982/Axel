@@ -41,6 +41,11 @@ ZOOM = 371
 # (copiada de un nivel de ejemplo) y eso hacía que el juego pintara la deco grande con un solo
 # color plano y sin transparencia. Los niveles reales no la traen; aquí nunca se escribe.
 FORBIDDEN_KEYS = {155, 156}
+# Opciones de colisión (2.2): Passable = el jugador atraviesa el objeto; No Touch = un pico no mata.
+PASSABLE, NO_TOUCH = 134, 121
+# Objetos que usamos y que chocan con el jugador: cuadro 1 y las líneas 467/468/1202 son SÓLIDOS
+# en el juego (aunque parezcan deco); el 8 es un pico.
+COLLIDING_IDS = {1, 467, 468, 1202, 8}
 
 # --- Capas Z ---------------------------------------------------------------------------------
 B5, B4, B3, B2, B1, T1, T2, T3, T4 = -5, -3, -1, 1, 3, 5, 7, 9, 11

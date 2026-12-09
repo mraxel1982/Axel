@@ -159,6 +159,15 @@ def check(path, ref_path=None):
         print(f"    id {oid} canal {ch} en ({x},{y}): {frac * 100:.0f}% de pantalla, brillo {b:.0f}")
     if bb:
         errors.append(f"{len(bb)} figuras grandes y brillantes")
+    # Las líneas 467/468/1202 son sólidas en el juego: como deco deben llevar Passable (134),
+    # si no, el jugador se estrella contra ellas.
+    solid_lines = [o for o in objs if o.get("1") in ("467", "468", "1202") and o.get("134") != "1"]
+    n_solid = sum(1 for o in objs if o.get("1") in ("1", "8") and o.get("134") != "1")
+    print(f"  líneas sólidas sin Passable: {len(solid_lines)}   bloques/picos que chocan: {n_solid}")
+    for o in solid_lines[:5]:
+        print(f"    id {o['1']} en ({o.get('2')},{o.get('3')})")
+    if solid_lines:
+        errors.append(f"{len(solid_lines)} líneas de deco sólidas")
     print("  resultado:", "OK" if not errors else f"{len(errors)} errores")
     return not errors
 
