@@ -121,14 +121,21 @@ class Channel:
     b: int
     opacity: float = 1.0
     blending: bool = False
+    copy: int = 0          # canal del que copia el color (0 = no copia)
+    hsv: str | None = None  # ajuste HSV de la copia: "tono a sat a valor a sumaSat a sumaValor"
 
     def to_string(self, channel_id: int) -> str:
         """Mismo orden y llaves que escribe el juego (comparado con niveles reales guardados en 2.2):
-        1_r_2_g_3_b_11_255_12_255_13_255_4_-1_6_id[_5_1]_7_opacidad_15_1_18_0_8_1"""
+        1_r_2_g_3_b_11_255_12_255_13_255_4_-1_6_id[_5_1]_7_opacidad_15_1[_9_copia[_10_hsv]]_18_0_8_1"""
         parts = [1, self.r, 2, self.g, 3, self.b, 11, 255, 12, 255, 13, 255, 4, -1, 6, channel_id]
         if self.blending:
             parts += [5, 1]
-        parts += [7, round(float(self.opacity), 2), 15, 1, 18, 0, 8, 1]
+        parts += [7, round(float(self.opacity), 2), 15, 1]
+        if self.copy:
+            parts += [9, self.copy]
+            if self.hsv:
+                parts += [10, self.hsv]
+        parts += [18, 0, 8, 1]
         return "_".join(fmt(p) for p in parts)
 
 
@@ -149,9 +156,14 @@ class Level:
             raise RuntimeError("se acabaron los grupos")
         return group
 
-    def set_channel(self, channel_id: int, rgb, opacity: float = 1.0, blending: bool = False):
+    def set_channel(self, channel_id: int, rgb, opacity: float = 1.0, blending: bool = False,
+                    copy: int = 0, hsv: str | None = None):
+        """copy/hsv: el canal sigue al canal 'copy' (con ese ajuste HSV) aunque éste cambie."""
         r, g, b = rgb
-        self.channels[channel_id] = Channel(int(r), int(g), int(b), float(opacity), blending)
+        if hsv is not None and not re.fullmatch(r"-?[\d.]+a[\d.]+a[\d.]+a[01]a[01]", hsv):
+            raise ValueError(f"HSV mal escrito: {hsv!r}")
+        self.channels[channel_id] = Channel(int(r), int(g), int(b), float(opacity), blending,
+                                            int(copy), hsv)
 
     # --- objetos ------------------------------------------------------------------------
     def add(self, obj_id: int, x: float, y: float, **props) -> dict:

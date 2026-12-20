@@ -5,12 +5,13 @@ Uso:  python3 check_gmd.py NEON_OVERDRIVE.gmd [referencia.gmd]
 from __future__ import annotations
 
 import collections
+import colorsys
 import re
 import sys
 
 from gdlevel import decode_gmd
 
-NUMERIC_OK_EXCEPT = {"31", "49", "57", "145", "442"}   # texto, HSV, grupos, partículas
+NUMERIC_OK_EXCEPT = {"31", "43", "44", "49", "57", "145", "442"}   # texto, HSV, grupos, partículas
 TARGET_KEYS = {"901": ["51"], "1346": ["51", "71"], "1007": ["51"], "1268": ["51"], "1049": ["51"],
                "1347": ["51", "71"], "1616": ["51"]}
 
@@ -23,22 +24,60 @@ GLOW_SIZE = {"1888": (59, 59), "1886": (40, 40), "1887": (20, 20)}
 SCREEN_AREA = 711 * 320
 
 
-def channel_brightness(head, objs):
-    """canal -> brillo máximo que llega a tener (luma 0-255 x opacidad), según la cabecera y los
-    triggers de color."""
-    best = {}
+def _luma(rgb):
+    return 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]
+
+
+def apply_hsv(rgb, hsv_text):
+    """Ajuste HSV del juego ("tono a sat a valor a sumaSat a sumaValor") sobre un color."""
+    if not hsv_text:
+        return rgb
+    h, s_, v, s_add, v_add = hsv_text.split("a")
+    hh, ss, vv = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
+    hh = (hh + float(h) / 360) % 1
+    ss = ss + float(s_) if s_add == "1" else ss * float(s_)
+    vv = vv + float(v) if v_add == "1" else vv * float(v)
+    r, g, b = colorsys.hsv_to_rgb(hh, min(max(ss, 0), 1), min(max(vv, 0), 1))
+    return (r * 255, g * 255, b * 255)
+
+
+def channel_info(head):
+    """canal -> dict con rgb, opacidad, blending, copia (canal fuente) y HSV de la copia."""
+    info = {}
     for entry in head.split(",")[1].split("|"):
         p = entry.split("_")
         kv = dict(zip(p[0::2], p[1::2]))
         if "6" not in kv:
             continue
-        luma = 0.3 * float(kv.get("1", 255)) + 0.59 * float(kv.get("2", 255)) + 0.11 * float(kv.get("3", 255))
-        best[kv["6"]] = luma * float(kv.get("7", 1))
+        info[kv["6"]] = {"rgb": (float(kv.get("1", 255)), float(kv.get("2", 255)), float(kv.get("3", 255))),
+                         "op": float(kv.get("7", 1)), "copy": kv.get("9"), "hsv": kv.get("10")}
+    return info
+
+
+def channel_brightness(head, objs):
+    """canal -> brillo máximo que llega a tener (luma 0-255 x opacidad), según la cabecera y los
+    triggers de color. Los canales que copian otro se calculan con todos los colores que llega a
+    tener su fuente (con el ajuste HSV de la copia)."""
+    info = channel_info(head)
+    colors = collections.defaultdict(list)   # canal -> colores que llega a tener
+    for ch, c in info.items():
+        if not c["copy"]:
+            colors[ch].append(c["rgb"])
     for o in objs:
         if o.get("1") == "899":
-            luma = 0.3 * float(o.get("7", 255)) + 0.59 * float(o.get("8", 255)) + 0.11 * float(o.get("9", 255))
-            ch = o.get("23", "1")
-            best[ch] = max(best.get(ch, 0), luma * float(o.get("35", 1)))
+            colors[o.get("23", "1")].append((float(o.get("7", 255)), float(o.get("8", 255)),
+                                             float(o.get("9", 255))))
+
+    def possible(ch, depth=0):
+        c = info.get(ch)
+        if c and c["copy"] and depth < 8:
+            return [apply_hsv(rgb, c["hsv"]) for rgb in possible(c["copy"], depth + 1)]
+        return colors.get(ch) or [(255, 255, 255)]
+
+    best = {}
+    for ch in set(info) | set(colors):
+        op = info[ch]["op"] if ch in info else 1.0
+        best[ch] = max(_luma(rgb) for rgb in possible(ch)) * op
     return best
 
 
@@ -89,8 +128,12 @@ def check(path, ref_path=None):
     head = d["header"]
     if not head.startswith("kS38,"):
         errors.append("la cabecera no empieza con kS38")
+    # formato que escribe el juego (comparado con niveles reales de 2.2); un canal que copia a
+    # otro lleva _9_fuente y, si tiene ajuste, _10_HSV antes del final
+    chan_re = re.compile(r"1_\d+_2_\d+_3_\d+_11_255_12_255_13_255_4_-1_6_\d+(_5_1)?_7_[\d.]+_15_1"
+                         r"(_9_\d+(_10_-?[\d.]+a[\d.]+a[\d.]+a[01]a[01])?)?_18_0_8_1")
     for entry in head.split(",")[1].split("|"):
-        if entry and "_15_1_18_0_8_1" not in entry:
+        if entry and not chan_re.fullmatch(entry):
             errors.append(f"canal con formato distinto al del juego: {entry}")
     channels = set(re.findall(r"(?:^|_)6_(\d+)", head.split(",")[1]))
     objs = d["objects"]
@@ -173,6 +216,27 @@ def check(path, ref_path=None):
         print(f"    id {o['1']} en ({o.get('2')},{o.get('3')})")
     if deco_solid:
         errors.append(f"{len(deco_solid)} objetos de deco que pueden chocar")
+    # En el juego, una pieza estirada (escala X distinta de Y) o volteada que gira con un trigger
+    # pierde su ángulo (en la v2 los aros de los portales salían como rayitas horizontales).
+    rotated = {o["51"] for o in objs if o.get("1") == "1346" and o.get("51")}
+    bad_rot = []
+    for o in objs:
+        if o.get("36") == "1" or not rotated.intersection(o.get("57", "").split(".")):
+            continue
+        if o.get("128", "1") != o.get("129", "1") or o.get("4") == "1" or o.get("5") == "1":
+            bad_rot.append(o)
+    print(f"  piezas estiradas o volteadas en grupos que giran: {len(bad_rot)}")
+    for o in bad_rot[:5]:
+        print(f"    id {o['1']} en ({o.get('2')},{o.get('3')}) escala {o.get('128')}x{o.get('129')}")
+    if bad_rot:
+        errors.append(f"{len(bad_rot)} piezas estiradas que giran (el juego les quita el ángulo)")
+    # Un objeto en dos grupos que cambian de opacidad da un resultado incierto
+    faded = {o["51"] for o in objs if o.get("1") == "1007" and o.get("51")}
+    two_alpha = [o for o in objs if o.get("36") != "1"
+                 and len(faded.intersection(o.get("57", "").split("."))) > 1]
+    if two_alpha:
+        warns.append(f"{len(two_alpha)} objetos en dos grupos con alpha")
+        print(f"  AVISO: {len(two_alpha)} objetos en dos grupos con alpha")
     print("  resultado:", "OK" if not errors else f"{len(errors)} errores")
     return not errors
 
