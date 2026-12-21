@@ -6,7 +6,8 @@ Nivel nuevo hecho desde cero para importarlo con **Geode + GDShare**.
 
 - **Archivo para importar: `NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd`** (impórtalo directo, **no**
   dentro de un .zip). Sale como un nivel aparte; no reemplaza la V3.
-- **Música:** está hecho para "Close to Me" (my!lane), pero trae Electroman Adventures. Cámbiala con
+- **Música:** está hecho para "Close to Me" (my!lane), pero trae la canción de
+  Newgrounds 80273 (Animation Warrior Theme). Cámbiala con
   el mod **Jukebox** por el mismo MP3, desde el segundo 0 y sin offset.
 - Dura 2:32 a velocidad 1x. Modos: cubo, nave, bola, ovni, robot, ola, araña y swing.
 - Dificultad pensada como Normal/Difícil.

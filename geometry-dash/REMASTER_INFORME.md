@@ -6,7 +6,7 @@ Archivo: `NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd`
 |---|---|
 | Duración | 2:32, velocidad 1x en todo el nivel |
 | Canción para la que está hecho | "Close to Me" (my!lane), 126 BPM |
-| Canción que trae el archivo | Electroman Adventures (se cambia con Jukebox) |
+| Canción que trae el archivo | Newgrounds 80273, Animation Warrior Theme (se reemplaza por Close to Me) |
 | Objetos | 29,917 |
 | Triggers | 2,843 |
 | Grupos / canales de color | 927 / 67 |
@@ -18,7 +18,7 @@ Archivo: `NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd`
 1. Importa el `.gmd` con GDShare. Sale como un nivel aparte, **NEON OVERDRIVE V3 UR**: tu V3 no se
    toca. (UR = Ultimate Remaster; el juego solo admite 20 letras en el nombre.)
 2. Con **Jukebox**, cambia la canción por el mismo MP3 de "Close to Me" que mandaste,
-   **desde el segundo 0, sin offset**. Con Electroman no va a coincidir con la música.
+   **desde el segundo 0, sin offset**. Con la canción 80273 no va a coincidir con la música.
 3. Si tu celular se traba, activa **Low Detail Mode** en las opciones del nivel.
 
 ---

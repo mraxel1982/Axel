@@ -2,7 +2,7 @@
 
 Corre:  python3 neon_overdrive_remaster.py   -> escribe NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd
 
-El .gmd trae Electroman Adventures como canción (oficial 12). Con el mod Jukebox se cambia por
+El .gmd trae Animation Warrior Theme como canción (Newgrounds 80273). Con el mod Jukebox se cambia por
 Close to Me desde el segundo 0, sin offset: así todo queda en ritmo.
 
 Archivos:

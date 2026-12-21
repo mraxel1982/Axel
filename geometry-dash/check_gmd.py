@@ -122,7 +122,7 @@ def check(path, ref_path=None):
         errors.append("encabezado XML distinto al del juego")
     d = decode_gmd(text)
     keys = d["keys"]
-    for k in ("k4", "k2", "k3", "k16", "k21", "k50", "kCEK", "k8"):
+    for k in ("k4", "k2", "k3", "k16", "k21", "k50", "kCEK", "k45" if "k45" in keys else "k8"):
         if k not in keys:
             errors.append(f"falta la llave {k} en el plist")
     if not re.fullmatch(r"[A-Za-z0-9_\-=]+", keys["k4"]):
@@ -195,7 +195,7 @@ def check(path, ref_path=None):
     gameplay_end = max(float(o["2"]) for o in objs if o.get("36") != "1")
     trig_end = max((float(o["2"]) for o in objs if o.get("36") == "1"), default=0)
     print(f"archivo: {path}")
-    print(f"  nombre: {keys.get('k2')}  canción oficial: {keys.get('k8')}  objetos: {len(objs)}")
+    print(f"  nombre: {keys.get('k2')}  canción: {'Newgrounds ' + keys['k45'] if 'k45' in keys else 'oficial ' + str(keys.get('k8'))}  objetos: {len(objs)}")
     print(f"  canales en cabecera: {len(channels)}  grupos usados: {len(groups_defined)}")
     print(f"  x máximo (objetos): {gameplay_end:.0f}   x máximo (triggers): {trig_end:.0f}")
     print(f"  tiempo aprox. a 1x: {gameplay_end / 311.58:.1f} s")

@@ -147,6 +147,7 @@ class Level:
     objects: list = field(default_factory=list)
     channels: dict = field(default_factory=dict)
     next_group: int = 1
+    custom_song: int = 0           # ID de Newgrounds; si se pone, reemplaza a la canción oficial
 
     # --- grupos y colores ---------------------------------------------------------------
     def new_group(self) -> int:
@@ -215,10 +216,12 @@ class Level:
         desc = base64.urlsafe_b64encode(self.description.encode("utf-8")).decode("ascii")
         if not re.fullmatch(r"[A-Za-z0-9 !\-]+", self.name):
             raise ValueError("el nombre solo debe tener letras, números y espacios")
+        song = (f"<k>k45</k><i>{self.custom_song}</i>" if self.custom_song
+                else f"<k>k8</k><i>{self.official_song}</i>")
         return ('<?xml version="1.0"?><plist version="1.0" gjver="2.0"><dict>'
                 f"<k>k4</k><s>{data}</s><k>k2</k><s>{self.name}</s><k>k3</k><s>{desc}</s>"
                 "<k>k16</k><i>1</i><k>k21</k><i>2</i><k>k50</k><i>40</i><k>kCEK</k><i>4</i>"
-                f"<k>k8</k><i>{self.official_song}</i></dict></plist>")
+                f"{song}</dict></plist>")
 
 
 # --- Lectura (para verificar lo que generamos) -------------------------------------------
