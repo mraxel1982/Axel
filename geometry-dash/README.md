@@ -2,11 +2,41 @@
 
 Nivel nuevo hecho desde cero para importarlo con **Geode + GDShare**.
 
-- **Archivo para importar: `NEON_OVERDRIVE_V3.gmd`** (impórtalo directo, **no** dentro de un .zip).
-- Canción: **Electroman Adventures** (oficial del juego, no hay que descargar nada).
-- Velocidad 1x, unos 83 segundos.
-- Modos: cubo → nave → cubo → bola → cubo → ola → nave → ovni → nave (túnel) → cubo (clímax) → bola → cubo final.
-- Dificultad pensada como Normal/Difícil, para que se pueda verificar.
+## Versión actual: V3 ULTIMATE REMASTER
+
+- **Archivo para importar: `NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd`** (impórtalo directo, **no**
+  dentro de un .zip). Sale como un nivel aparte; no reemplaza la V3.
+- **Música:** está hecho para "Close to Me" (my!lane), pero trae Electroman Adventures. Cámbiala con
+  el mod **Jukebox** por el mismo MP3, desde el segundo 0 y sin offset.
+- Dura 2:32 a velocidad 1x. Modos: cubo, nave, bola, ovni, robot, ola, araña y swing.
+- Dificultad pensada como Normal/Difícil.
+- Si tu celular se traba, activa **Low Detail Mode**.
+
+Documentos:
+- [`REMASTER_INFORME.md`](REMASTER_INFORME.md): qué cambió, informe técnico y estado de pruebas.
+- [`SYNC_TABLE.md`](SYNC_TABLE.md): qué pasa en cada momento de la canción.
+
+### Cómo se generó
+
+```
+python3 neon_overdrive_remaster.py    # genera el .gmd y SYNC_TABLE.md
+python3 check_gmd.py NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd NEON_OVERDRIVE_V3.gmd
+python3 sim_remaster.py               # confirma que todo se puede pasar y mide cada clic
+```
+
+- `close_to_me.py`: mapa de la canción (beats, frases, golpes).
+- `gameplay_r.py`: bloques, picos, orbes y portales. `physics.py`: física de los 8 modos.
+- `remaster_kit.py`: colores, capas, triggers y bucles.
+- `remaster_pieces.py`, `remaster_focals.py`, `remaster_style.py`, `neon_font.py`: edificios, soles,
+  NEON CORE, estilos de bloques y letra neón.
+- `remaster_scenes.py`, `remaster_scenes_mid.py`, `remaster_scenes_end.py`: las 10 escenas.
+
+---
+
+# Versiones anteriores
+
+- `NEON_OVERDRIVE_V3.gmd`: Electroman Adventures, 83 segundos. Modos: cubo → nave → cubo → bola →
+  cubo → ola → nave → ovni → nave (túnel) → cubo (clímax) → bola → cubo final.
 - El gameplay es el mismo en V2 y V3; solo cambia la decoración.
 
 ## Versión 3: decoración profesional

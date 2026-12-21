@@ -13,7 +13,7 @@ from gdlevel import decode_gmd
 
 NUMERIC_OK_EXCEPT = {"31", "43", "44", "49", "57", "145", "442"}   # texto, HSV, grupos, partículas
 TARGET_KEYS = {"901": ["51"], "1346": ["51", "71"], "1007": ["51"], "1268": ["51"], "1049": ["51"],
-               "1347": ["51", "71"], "1616": ["51"]}
+               "1347": ["51", "71"], "1616": ["51"], "2067": ["51", "71"]}   # 2067 = escala (2.2)
 
 
 # tamaño base (ancho, alto) en unidades de las piezas "sólidas" más usadas; los brillos radiales
@@ -81,12 +81,20 @@ def channel_brightness(head, objs):
     return best
 
 
-def big_bright(head, objs, limit=0.08, min_bright=100):
+# Canales de las cortinas del remaster (apagón negro 55 y destello blanco 56): son grandes a
+# propósito, empiezan invisibles (alpha 0) y esperan estacionadas fuera de la pantalla; solo se
+# acercan y se encienden un momento en las transiciones.
+CURTAIN_CHANNELS = {"55", "56"}
+
+
+def big_bright(head, objs, limit=0.08, min_bright=100, skip_channels=CURTAIN_CHANNELS):
     """Busca figuras grandes y brillantes (lo que en la v1 tapaba media pantalla)."""
     bright = channel_brightness(head, objs)
     found = []
     for o in objs:
         oid = o.get("1")
+        if o.get("21") in skip_channels:
+            continue
         if oid in SOLID_SIZE:
             w, h = SOLID_SIZE[oid]
             weight = 1.0
@@ -207,7 +215,8 @@ def check(path, ref_path=None):
     # Muchas piezas "deco" (cuadros 211/917, puntos...) también son sólidas: toda la deco
     # debe llevar Passable. Solo el gameplay puede quedar sin ella.
     gameplay_ids = {"1", "8", "10", "11", "12", "13", "35", "36", "47", "67", "84", "111", "140",
-                    "141", "660", "1022", "1330", "1331", "1332", "1333", "1594", "1704", "1751"}
+                    "141", "660", "745", "1022", "1330", "1331", "1332", "1333", "1594", "1704", "1751",
+                    "1933"}   # 745 robot, 1331 araña, 1933 swing
     deco_solid = [o for o in objs if o.get("36") != "1" and o.get("1") not in gameplay_ids
                   and o.get("134") != "1"]
     n_play = sum(1 for o in objs if o.get("1") in ("1", "8") and o.get("134") != "1")
