@@ -1,22 +1,25 @@
-# NEON OVERDRIVE V3 — ULTIMATE REMASTER: informe
+# CLOSE TO ME (antes NEON OVERDRIVE V3 — ULTIMATE REMASTER): informe
 
-Archivo: `NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd`
+Archivo: `CLOSE_TO_ME.gmd`
+
+El nivel no lleva letreros ni textos: lo único escrito es el título CLOSE TO ME, al inicio y al
+final.
 
 | Dato | Valor |
 |---|---|
 | Duración | 2:32, velocidad 1x en todo el nivel |
 | Canción para la que está hecho | "Close to Me" (my!lane), 126 BPM |
 | Canción que trae el archivo | Newgrounds 80273, Animation Warrior Theme (se reemplaza por Close to Me) |
-| Objetos | 29,917 |
-| Triggers | 2,843 |
-| Grupos / canales de color | 927 / 67 |
-| Objetos que oculta el modo de bajo detalle | 6,728 |
+| Objetos | 24,637 |
+| Triggers | 2,696 |
+| Grupos / canales de color | 893 / 67 |
+| Objetos que oculta el modo de bajo detalle | 5,493 |
 | Dificultad pensada | Normal/Difícil |
 
 ## Cómo usarlo
 
-1. Importa el `.gmd` con GDShare. Sale como un nivel aparte, **NEON OVERDRIVE V3 UR**: tu V3 no se
-   toca. (UR = Ultimate Remaster; el juego solo admite 20 letras en el nombre.)
+1. Importa el `.gmd` con GDShare. Sale como un nivel aparte, **CLOSE TO ME**: tus otros niveles no
+   se tocan.
 2. Con **Jukebox**, cambia la canción por el mismo MP3 de "Close to Me" que mandaste,
    **desde el segundo 0, sin offset**. Con la canción 80273 no va a coincidir con la música.
 3. Si tu celular se traba, activa **Low Detail Mode** en las opciones del nivel.
@@ -44,46 +47,43 @@ uno nuevo de 2:32 para "Close to Me", con los clics en los golpes de la canción
 | 1:55 – 2:02 | DIMENSIONAL OVERDRIVE (invertido) | Swing |
 | 2:02 – 2:10 | FINAL HYPERDRIVE (clímax) | Cubo |
 | 2:10 – 2:17 | FINAL HYPERDRIVE | Nave |
-| 2:17 – 2:32 | NEON OVERDRIVE FINAL | Cubo tranquilo y logo |
+| 2:17 – 2:32 | FINAL | Cubo tranquilo y título |
 
 **La decoración completa.** Son 10 escenas distintas (Neon City tiene dos partes), cada una con su
 paleta y su pieza central:
 
-- **NEON CITY**: logo que se enciende letra por letra, sol synthwave que sale detrás de la
-  ciudad, edificios que suben por filas, autopista con autos de luz, faroles y letreros NEON,
-  24H, DRIVE, NIGHT y TURBO.
+- **NEON CITY**: título que se enciende letra por letra, sol synthwave que sale detrás de la
+  ciudad, edificios que suben por filas, autopista con autos de luz y faroles.
 - **MOON DISTRICT**: luna gigante, base lunar, columnas, satélites y estrellas.
 - **NEON ENTERTAINMENT**: bocina circular gigante con barras que saltan, pantallas con
-  ecualizador, torres de bocinas, reflectores y letreros BASS, BEAT, FLOW y MAX.
+  ecualizador, torres de bocinas y reflectores.
 - **INDUSTRIAL CORE**: pistones, tuberías, turbinas y un reactor por estados: apagado, arranque,
   funcionamiento, sobrecarga (naranja), explosión y apagado. Un anillo mecánico gigante gira y
   se abre como un túnel.
-- **OVERDRIVE WARNING**: señal de advertencia gigante con haces, paneles DANGER y WARNING,
-  rayos y brasas rojas.
+- **OVERDRIVE WARNING**: señal de advertencia gigante con haces, rayos y brasas rojas.
 - **ORBITAL SYSTEM**: nebulosa, planeta con anillos, asteroides, cubos gigantes, estaciones que
   giran y elevadores espaciales.
 - **DIMENSIONAL OVERDRIVE**: túnel en 3D hacia un punto de fuga con cubos en perspectiva; luego
   el mundo se invierte en una rejilla con un portal de rombos.
-- **FINAL HYPERDRIVE**: sol enorme con ondas, ciudad, autopista a toda velocidad, letreros
-  HYPER, MAX, FLOW y TURBO, y líneas de velocidad.
-- **NEON OVERDRIVE FINAL**: atardecer, la ciudad se apaga por partes y aparece el logo
-  NEON OVERDRIVE con "THANKS FOR PLAYING".
+- **FINAL HYPERDRIVE**: sol enorme con ondas, ciudad, autopista a toda velocidad y
+  líneas de velocidad.
+- **FINAL**: atardecer, la ciudad se apaga por partes y aparece el título CLOSE TO ME.
 
 **El NEON CORE** (1:32 – 1:47), en tres fases:
 
 | Fase | Tiempo | Qué pasa |
 |---|---|---|
 | ACTIVATION | 1:32 – 1:39 | Aparece pieza por pieza, una por compás; los anillos empiezan a girar |
-| OVERLOAD | 1:39 – 1:44 | Los anillos se aceleran, letrero OVERLOAD, chispas, late cada vez más rápido |
+| OVERLOAD | 1:39 – 1:44 | Los anillos se aceleran, chispas, late cada vez más rápido |
 | COLLAPSE | 1:44 – 1:47 | Estalla con destello blanco; apagón, y solo queda una chispa que late hasta el drop |
 
 **Una transición distinta en cada cambio:**
 
 | Tiempo | Transición |
 |---|---|
-| 0:30 | Compuertas con el letrero MOON DISTRICT |
+| 0:30 | Compuertas que chocan y se abren |
 | 0:45 | Línea de energía que barre la pantalla y cambia azul por magenta |
-| 1:01 | Persianas metálicas con el letrero INDUSTRIAL CORE |
+| 1:01 | Persianas metálicas |
 | 1:15 | El reactor explota en blanco, apagón y mundo rojo |
 | 1:31 | El mundo rojo se hunde y se abre el espacio |
 | 1:44 | Colapso del NEON CORE, silencio en negro y destello al drop |
@@ -92,7 +92,7 @@ paleta y su pieza central:
 
 ### Qué se conservó de la V3
 
-- La identidad: sol synthwave, ciudad neón, luna, planetas, estrellas, letreros y logo.
+- La identidad: sol synthwave, ciudad neón, luna, planetas, estrellas y título de neón.
 - El sistema de colores que ya se probó en el juego: por escena cambian pocos colores base y los
   demás los copian, así todo combina.
 - Las reglas que arreglaron los errores anteriores (colores que tapaban la pantalla y bloques
@@ -131,17 +131,16 @@ paleta y su pieza central:
 
 | Tipo | Cantidad | Uso |
 |---|---|---|
-| Spawn | 1,275 | Bucles y golpes de la canción |
-| Alpha | 771 | Encendidos, parpadeos, apagones |
+| Spawn | 1,242 | Bucles y golpes de la canción |
+| Alpha | 663 | Encendidos, parpadeos, apagones |
 | Move | 492 | Capas, parallax, puertas, piezas |
 | Color | 133 | Paletas por escena y estados del reactor |
 | Rotate | 77 | Anillos, turbinas, haces |
-| Stop | 29 | Detener bucles al terminar una escena |
+| Stop | 27 | Detener bucles al terminar una escena |
 | Zoom | 25 | Cámara |
 | Scale | 16 | Túnel que avanza, anillos del núcleo, chispa |
 | Shake | 12 | Impactos |
 | Pulse | 9 | Pulsos compartidos |
-| Toggle | 4 | Que los letreros no se asomen antes de su escena |
 
 ### Canales de color
 
@@ -162,9 +161,8 @@ Se crean en orden, por escena. Hay de cinco tipos:
   medio) y salir.
 - **Bucle**: giros, flotación, autos, parpadeos.
 - **Efecto**: se lanza con spawn en los golpes de la canción.
-- **Evento**: cada pieza del NEON CORE, cada letra del logo, cada letrero, cada grupo de
+- **Evento**: cada pieza del NEON CORE, cada letra del título, cada grupo de
   ventanas del final.
-- **Revelado**: letreros que se muestran con toggle cuando empieza su escena.
 
 ### Revisiones automáticas
 
@@ -201,7 +199,7 @@ No pude jugarlo en Geometry Dash. Esto es lo que conviene revisar:
 | Zoom de cámara | No se nota el acercamiento; se sigue pudiendo jugar |
 | Física de robot, araña y swing (mi simulador la aproxima) | Si un salto se siente injusto, dime en qué segundo |
 | Que termine junto con la canción (2:32) | Dime si termina antes o después |
-| Letrero OVERLOAD y bucles de luces en modo práctica | Es solo visual |
+| Bucles de luces en modo práctica | Es solo visual |
 
 **No incluido:** efectos de sonido. No pude confirmar el formato de ese trigger de la 2.2, y un error
 ahí podría dañar el nivel.
@@ -213,5 +211,5 @@ ahí podría dañar el nivel.
 Te mandé el video por el chat. No está en el repo porque lleva tu canción.
 
 Es aproximado: lo que se anima en bucle (anillos que giran, luces que corren, piezas que flotan)
-aparece quieto, y el letrero OVERLOAD y el avance del túnel no se ven moverse. En el juego sí deben
-moverse.
+aparece quieto, y el avance del túnel no se ve. En el juego sí deben moverse. (El video es de antes de quitar los
+letreros y cambiar el título.)

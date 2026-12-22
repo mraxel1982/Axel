@@ -1,17 +1,17 @@
-# Tabla de sincronización — NEON OVERDRIVE V3 ULTIMATE REMASTER
+# Tabla de sincronización — CLOSE TO ME
 
 Canción: Close to Me (my!lane), 126 BPM. Beat k = 0.280 s + k × 0.476 s.
 
 | Tiempo | Beat | Sección | Evento musical | Animación | Efecto | Cámara | Trigger |
 |---|---|---|---|---|---|---|---|
-| 0:00.28 | 0 | Neon City (intro) | Primer beat | El marco del logo NEON OVERDRIVE aparece | Letras encendiéndose una por una con titileo |  | alpha (un grupo por letra) |
-| 0:01.71 | 3 | Neon City (intro) | Golpes de la intro | OVERDRIVE se enciende letra por letra |  |  | alpha |
+| 0:00.28 | 0 | Neon City (intro) | Primer beat | El marco del título CLOSE TO ME aparece | Letras encendiéndose una por una con titileo |  | alpha (un grupo por letra) |
+| 0:02.18 | 4 | Neon City (intro) | Golpes de la intro | TO ME se enciende letra por letra |  |  | alpha |
 | 0:02.18 | 4 | Neon City (intro) | La intro sube de intensidad | El sol synthwave sale despacio detrás de la ciudad | Halo y anillos que giran |  | move (22 beats, suave) + rotate |
 | 0:03.14 | 6 | Neon City (intro) | Golpe fuerte (beat par) | La fila de edificios lejanos sube |  |  | move (EASE_OUT) |
 | 0:05.04 | 10 | Neon City (intro) | Golpe fuerte | La segunda fila de edificios sube |  |  | move |
 | 0:06.95 | 14 | Neon City (intro) | Golpe fuerte | Suben las torres y la autopista | Autos de luz corriendo |  | move + move en bucle |
 | 0:09.80 | 20 | Neon City (intro) | Entra la melodía | Se encienden las ventanas lejanas | Parpadeos |  | alpha (bucles) |
-| 0:11.71 | 24 | Neon City (intro) | Antes del respiro | Se encienden ventanas y anuncios | Titileo de neón |  | alpha |
+| 0:11.71 | 24 | Neon City (intro) | Antes del respiro | Se encienden las ventanas de las torres | Parpadeos |  | alpha |
 | 0:13.61 | 28 | Neon City (intro) | Respiro (sin bajo) | Todo se atenúa |  | Zoom lento hacia adentro (1.06) | zoom + color |
 | 0:15.52 | 32 | Neon City (drop 1) | DROP 1 | Onda expansiva desde el sol; reflectores y ecualizador | Destello del fondo, temblor | Zoom hacia afuera (0.94) | alpha + spawn + shake + zoom |
 | 0:15.52 | 32 | Neon City (drop 1) | Golpes del drop | El ecualizador salta con cada golpe | El cielo late en los beats pares |  | spawn + move + pulse |
@@ -25,7 +25,6 @@ Canción: Close to Me (my!lane), 126 BPM. Beat k = 0.280 s + k × 0.476 s.
 | 0:45.52 | 95 | Transición 2 | Fin de la frase | Una línea de energía barre la pantalla y cambia la paleta | Del azul lunar al magenta |  | move + color |
 | 0:45.99 | 96 | Neon Entertainment | Vuelve el patrón del drop | Bocina gigante con barras que saltan | Confeti |  | alpha en grupos + spawn por golpe |
 | 0:45.99 | 96 | Neon Entertainment | Cada golpe del drop | Ecualizadores en pantallas, bocinas y conos de luz | Pulso del fondo en los golpes fuertes |  | spawn + move + pulse |
-| 0:45.99 | 96 | Neon Entertainment | DROP (otra vez) | Letreros BASS, BEAT y FLOW se encienden con titileo |  |  | alpha |
 | 0:53.61 | 112 | Neon Entertainment | Mitad de la frase | Los reflectores barren más rápido |  |  | rotate |
 | 1:00.64 | 126.75 | Transición 3 | Final del drop | Bajan persianas metálicas sobre el fondo |  |  | move (EASE_IN) |
 | 1:01.23 | 128 | Industrial Core | Parte media (otro color) | Las persianas suben: planta industrial | Temblor al cerrar | Zoom 0.9 | move + shake + zoom |
@@ -47,7 +46,7 @@ Canción: Close to Me (my!lane), 126 BPM. Beat k = 0.280 s + k × 0.476 s.
 | 1:35.52 | 200 | NEON CORE: ACTIVATION | Compás 5 | Líneas de energía corren hacia el núcleo | Luz que avanza (cada beat) |  | spawn + alpha (bucle) |
 | 1:36.47 | 202 | NEON CORE: ACTIVATION | Compás 6 | Llegan los paneles flotantes y se quedan flotando |  |  | move (EASE_OUT) + move (bucle) |
 | 1:37.42 | 204 | NEON CORE: ACTIVATION | Compás 7 | Se enciende el halo; partículas en órbita | El canal del núcleo sube a violeta brillante |  | alpha + color (C_REACT) |
-| 1:39.33 | 208 | NEON CORE: OVERLOAD | Segunda mitad de la melodía | Los anillos se aceleran; letrero OVERLOAD parpadeando; chispas del núcleo | Paleta rosa y amarilla; el núcleo late cada 2 beats | Zoom 0.92 | rotate (bucles extra) + alpha + pulse + color |
+| 1:39.33 | 208 | NEON CORE: OVERLOAD | Segunda mitad de la melodía | Los anillos se aceleran; chispas del núcleo | Paleta rosa y amarilla; el núcleo late cada 2 beats | Zoom 0.92 | rotate (bucles extra) + alpha + pulse + color |
 | 1:42.18 | 214 | NEON CORE: OVERLOAD | La melodía sube | Los anillos giran todavía más rápido |  |  | rotate (bucles extra) |
 | 1:43.14 | 216 | NEON CORE: OVERLOAD | Últimos compases | El núcleo tiembla; los latidos se aceleran | Temblor suave continuo |  | move (bucle) + shake |
 | 1:44.52 | 218.9 | NEON CORE: COLLAPSE | Fin de la melodía | El núcleo estalla: brazos, anillos y paneles salen volando | Destello blanco, temblor fuerte | Zoom hacia afuera (0.8) | move + scale + alpha + shake |
@@ -59,13 +58,12 @@ Canción: Close to Me (my!lane), 126 BPM. Beat k = 0.280 s + k × 0.476 s.
 | 2:00.99 | 253.5 | Transición 7 | Fin del drop 2 | Un anillo gigante aparece y da una vuelta completa |  |  | alpha + rotate (360) |
 | 2:01.99 | 255.6 | Final Hyperdrive | Relleno antes de la última subida | El anillo se parte en dos y revela el hiperimpulso | Destello suave |  | move (EASE_IN) |
 | 2:02.18 | 256 | Final Hyperdrive | Relleno | Sale un sol enorme con rayos de velocidad y espirales | Ciudad lejana brillante |  | move (sube) + rotate (bucles) |
-| 2:03.14 | 258 | Final Hyperdrive | Relleno | Torres con letreros HYPER, MAX, FLOW y TURBO; autopista a toda velocidad | Titileo de neón |  | alpha + move (bucles rápidos) |
+| 2:03.14 | 258 | Final Hyperdrive | Relleno | Torres y autopista a toda velocidad |  |  | move (bucles rápidos) |
 | 2:05.99 | 264 | Final Hyperdrive (clímax) | CLÍMAX | Reflectores, ecualizador y ondas del sol cada 4 beats | Destello, temblor, pulsos del cielo en cada golpe | Zoom 0.95 | spawn + move + pulse + shake |
 | 2:09.80 | 272 | Final Hyperdrive (nave) | Clímax, segunda mitad | La nave entra a toda velocidad: líneas de velocidad | El sol sube con la cámara | Zoom 0.88 | move (bucles) + zoom |
 | 2:17.42 | 288 | Neon Overdrive Final | Outro (medio tiempo) | Atardecer: un sol enorme que se pone despacio | Partículas que se dispersan | Zoom 1.0 | move (28 beats) + color (paleta en 3 beats) |
 | 2:17.90 | 289 | Neon Overdrive Final | Outro | Cada farol se apaga justo después de que pasa el jugador |  |  | alpha (uno por farol) |
 | 2:21.23 | 296 | Neon Overdrive Final | El outro baja | Las ventanas de la ciudad se apagan por grupos | Quedan algunas luces encendidas |  | alpha |
-| 2:23.14 | 300 | Neon Overdrive Final | Frase final | Aparece el marco del logo NEON OVERDRIVE |  | Zoom 0.8: la cámara presenta la ciudad | alpha + zoom |
-| 2:23.61 | 301 | Neon Overdrive Final | Golpes del outro | NEON se enciende letra por letra; luego OVERDRIVE | Titileo de neón |  | alpha (un grupo por letra) |
-| 2:25.99 | 306 | Neon Overdrive Final | Outro | THANKS FOR PLAYING |  |  | alpha |
+| 2:23.14 | 300 | Neon Overdrive Final | Frase final | Aparece el marco del título CLOSE TO ME |  | Zoom 0.8: la cámara presenta la ciudad | alpha + zoom |
+| 2:23.61 | 301 | Neon Overdrive Final | Golpes del outro | CLOSE se enciende letra por letra; luego TO ME | Titileo de neón |  | alpha (un grupo por letra) |
 | 2:30.52 | 315.5 | Neon Overdrive Final | La canción termina | El logo se apaga letra por letra y termina el nivel |  | Zoom 0.75 | alpha |

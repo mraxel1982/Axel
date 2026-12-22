@@ -16,10 +16,6 @@ import math
 from remaster_kit import *  # noqa: F401,F403
 import neon_font as NF
 
-WORDS_CITY = ["NEON", "24H", "DRIVE", "NIGHT"]
-WORDS_FUN = ["BASS", "FLOW", "BEAT", "MAX"]
-WORDS_HYPER = ["HYPER", "MAX", "FLOW", "TURBO"]
-
 
 # ============================== utilidades ==============================
 def center_obj(x, y, pl, cgrp, layer=B5):
@@ -201,24 +197,6 @@ def far_row(lay, style, lights=None, reds=None, smoke=None, hs=1.0, ch=C_FAR, ga
 
 
 # ============================== estructuras medias ==============================
-def billboard(pl, cx, cy, w, word, tube=C_ACCL, flick=None, layer=B4):
-    """Anuncio con marco de neón y palabra en letra de neón."""
-    h = 34.0
-    for px in (cx - w * 0.3, cx + w * 0.3):
-        rect(px - 1.5, cy - h / 2 - 16, px + 1.5, cy - h / 2, C_MID, layer=layer, z=-9, **pl.kw())
-    rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, C_MIDD, layer=layer, z=-9, **pl.kw())
-    put(1011, cx, cy, C_ACCG, sx=(w - 6) / 30, sy=(h - 6) / 29.5, layer=B3, z=-11, **pl.kw())
-    NF.neon_box(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, C_ACCD, cut=5, layer=B3, z=-10,
-                groups=pl.groups + ([flick] if flick else []), fixed=pl.fixed)
-    n = 0
-    if word:
-        size = min(16.0, (w - 14) / max(1.0, NF.text_width(word, 1.0) + 0.2))
-        n += NF.neon_text(word, cx, cy, size, tube=tube, halo=None, thick=0.8, layer=B3, z=-8,
-                          slant=0.15, groups=pl.groups + ([flick] if flick else []), fixed=pl.fixed)
-    glow(cx, cy, w * 1.5, h * 2.4, C_GLOW2, layer=B3, z=-14, hd=True, **pl.kw())
-    return n + 14
-
-
 def antenna(pl, x, yb, h, reds, i, ch=C_MID):
     seg(x, yb, x, yb + h, ch, oid=1202, thick=0.7, layer=B4, z=-9, **pl.kw())
     for t in (0.4, 0.7):
@@ -227,10 +205,10 @@ def antenna(pl, x, yb, h, reds, i, ch=C_MID):
     red_light(pl, x, yb + h + 2, reds, i, layer=B3)
 
 
-def tower3d(pl, x, hs, lights, reds, i, words=None, flick=None, w=None, h=None, depth=None,
+def tower3d(pl, x, hs, lights, reds, i, w=None, h=None, depth=None,
             crown=None):
     """Torre con volumen: frente con ventanas, cara lateral oscura, azotea, aristas de luz y
-    remate (anuncio, antena, aguja o tanque). Devuelve (ancho, espacio)."""
+    remate (antena, aguja o tanque). Devuelve (ancho, espacio)."""
     w = w or rng.choice((60, 72, 86, 100, 116))
     h = (h or rng.choice((110, 135, 160, 185, 210))) * hs
     d = depth or rng.choice((18, 24, 30))
@@ -247,10 +225,7 @@ def tower3d(pl, x, hs, lights, reds, i, words=None, flick=None, w=None, h=None, 
     top = yb + h + 10
     dxy = d * 0.7071
     kind = crown or rng.choice(("board", "antenna", "spire", "tank", "none"))
-    if kind == "board" and words and w >= 70:
-        n_word = words[i % len(words)]
-        billboard(pl, x + w / 2 + dxy / 2, top + dxy + 30, w * 0.9, n_word, flick=flick)
-    elif kind == "antenna":
+    if kind == "antenna":           # ("board" era un anuncio con texto: ahora azotea limpia)
         antenna(pl, x + w * rng.uniform(0.35, 0.65) + dxy / 2, top + dxy / 2,
                 rng.choice((30, 45, 60)) * (0.6 + 0.4 * hs), reds, i)
     elif kind == "spire":
@@ -465,25 +440,6 @@ def hazard_stripes(pl, x0, y0, x1, y1, ch=C_ACCD, step=16.0, layer=B3, z=-8, hd=
             n += 1
         t += step
     return n
-
-
-def warning_panel(pl, cx, cy, w, h, word, flash=None, sub=None):
-    """Panel de emergencia: caja oscura, franjas de peligro arriba y abajo, palabra en neón."""
-    rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, C_MIDD, layer=B4, z=-9, **pl.kw())
-    n = 1
-    for y0, y1 in ((cy + h / 2 - 9, cy + h / 2 - 2), (cy - h / 2 + 2, cy - h / 2 + 9)):
-        n += hazard_stripes(pl, cx - w / 2 + 3, y0, cx + w / 2 - 3, y1, step=12)
-    gl = pl.groups + ([flash] if flash else [])
-    NF.neon_box(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, C_RED, cut=5, layer=B3, z=-10,
-                groups=gl, fixed=pl.fixed)
-    size = min(h * 0.36, (w - 16) / max(1.0, NF.text_width(word, 1.0) + 0.2))
-    n += NF.neon_text(word, cx, cy + (4 if sub else 0), size, tube=C_RED, halo=None, thick=0.8,
-                      layer=B3, z=-8, slant=0.12, groups=gl, fixed=pl.fixed)
-    if sub:
-        n += NF.neon_text(sub, cx, cy - h * 0.25, size * 0.45, tube=C_ACCL, halo=None, thick=0.6,
-                          layer=B3, z=-8, slant=0.1, groups=pl.groups, fixed=pl.fixed)
-    glow(cx, cy, w * 1.4, h * 1.8, C_REDG, layer=B3, z=-14, hd=True, **pl.kw(flash))
-    return n + 18
 
 
 def lightning(pl, x, y0, y1, grp, jag=14.0, ch=C_WHITE):

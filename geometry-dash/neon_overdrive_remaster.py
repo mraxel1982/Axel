@@ -1,6 +1,6 @@
-"""NEON OVERDRIVE V3 — ULTIMATE REMASTER (sincronizado con "Close to Me" de my!lane, 126 BPM).
+"""CLOSE TO ME (antes NEON OVERDRIVE V3 — ULTIMATE REMASTER; sincronizado con "Close to Me" de my!lane, 126 BPM).
 
-Corre:  python3 neon_overdrive_remaster.py   -> escribe NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd
+Corre:  python3 neon_overdrive_remaster.py   -> escribe CLOSE_TO_ME.gmd
 
 El .gmd trae Animation Warrior Theme como canción (Newgrounds 80273). Con el mod Jukebox se cambia por
 Close to Me desde el segundo 0, sin offset: así todo queda en ritmo.
@@ -27,7 +27,7 @@ import remaster_style as ST
 from close_to_me import X
 from remaster_kit import *  # noqa: F401,F403
 
-OUT = Path(__file__).with_name("NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd")
+OUT = Path(__file__).with_name("CLOSE_TO_ME.gmd")
 SYNC_DOC = Path(__file__).with_name("SYNC_TABLE.md")
 
 # ============================== paletas por escena ==============================
@@ -127,7 +127,7 @@ def build():
 
 def write_sync_table():
     rows = sorted(SYNC, key=lambda r: r[0])
-    lines = ["# Tabla de sincronización — NEON OVERDRIVE V3 ULTIMATE REMASTER", "",
+    lines = ["# Tabla de sincronización — CLOSE TO ME", "",
              "Canción: Close to Me (my!lane), 126 BPM. Beat k = 0.280 s + k × 0.476 s.",
              "", "| Tiempo | Beat | Sección | Evento musical | Animación | Efecto | Cámara | Trigger |",
              "|---|---|---|---|---|---|---|---|"]

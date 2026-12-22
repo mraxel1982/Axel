@@ -78,25 +78,6 @@ def street_lamp(x, h, light=None):
     return 11
 
 
-def neon_sign(x, y, word, grp, tube=C_ACCL, posts=True):
-    """Letrero de neón con la letra propia: caja oscura, marco con esquinas cortadas, palabra y
-    halo. 'grp' controla el encendido/parpadeo."""
-    size = 26.0
-    w = NF.text_width(word, size) + 0.18 * size + 30
-    h = size + 22
-    x0, x1, y0, y1 = x - w / 2, x + w / 2, y - h / 2, y + h / 2
-    if posts:
-        for px in (x0 + 12, x1 - 12):
-            rect(px - 2, 0, px + 2, y0, C_NEAR, layer=B3, z=-5)
-    rect(x0, y0, x1, y1, C_NEAR, layer=B3, z=-3)
-    n = 3 + NF.neon_box(x0, y0, x1, y1, tube, cut=7, layer=B2, z=-10, groups=[grp])
-    n += NF.neon_text(word, x, y, size, tube=tube, halo=C_ACCG if tube == C_ACCL else C_GLOW,
-                      thick=1.1, layer=B2, z=-8, groups=[grp])
-    glow(x, y, w * 1.6, h * 2.4, C_ACCG if tube == C_ACCL else C_GLOW, layer=B3, z=-14, groups=[grp])
-    glow(x, 4, w * 1.3, 14, C_ACCG if tube == C_ACCL else C_GLOW, layer=B2, z=-13, groups=[grp], hd=True)
-    return n + 2
-
-
 def pillar(x, w, h, lights):
     rect(x - w / 2, 0, x + w / 2, h, C_NEAR, layer=B3, z=-4)
     seg(x - w / 2, 0, x - w / 2, h, C_LINE2, oid=468, layer=B2, z=-12)
@@ -120,7 +101,7 @@ def arch(x, r):
     return 5
 
 
-def holo_panel(x, y, w, h, grp=None, word=None):
+def holo_panel(x, y, w, h, grp=None):
     """Panel holográfico flotante (detrás del gameplay)."""
     gl = [grp] if grp else None
     put(1011, x, y, C_ACCG, sx=w / 30, sy=h / 29.5, layer=B2, z=-14, groups=gl)
@@ -133,18 +114,14 @@ def holo_panel(x, y, w, h, grp=None, word=None):
         seg(x - w / 2 + 6, yy, x - w / 2 + 6 + (w - 12) * rng.uniform(0.3, 0.9), yy, C_ACCL,
             oid=1754, thick=1.2, layer=B2, z=-11, groups=gl)
         n += 1
-    if word:
-        n += NF.neon_text(word, x, y - h * 0.18, min(10.0, h * 0.3), tube=C_ACCL, halo=None, thick=0.6,
-                          layer=B2, z=-10, groups=gl)
     return n
 
 
-def near_city(occ, k0, k1, words, lights, lamp_light, sign_groups, step=(150, 230), clear_to=None):
-    """Calle de la ciudad (solo donde el cubo va bajo): faroles, letreros, pilares y arcos.
+def near_city(occ, k0, k1, lights, lamp_light, step=(150, 230), clear_to=None):
+    """Calle de la ciudad (solo donde el cubo va bajo): faroles, pilares y arcos (sin letreros).
     clear_to: antes de esa x solo se dejan los arcos (lo alto taparía el logo de la intro)."""
     n = 0
     x = X(k0) + 60
-    wi = 0
     while x < X(k1) - 120:
         r = rng.random()
         mark, x_here, n_here, tall = len(L.objects), x, n, True
@@ -153,9 +130,8 @@ def near_city(occ, k0, k1, words, lights, lamp_light, sign_groups, step=(150, 23
             n += street_lamp(x, rng.choice((112, 128, 142)), lamp_light)
             x += rng.uniform(*step)
         elif r < 0.55 and occ.max_y(x - 95, x + 95) <= 15:
-            word = words[wi % len(words)]
-            n += neon_sign(x, rng.choice((150, 162, 174)), word, sign_groups[wi % len(sign_groups)])
-            wi += 1
+            rng.choice((150, 162, 174))   # aquí iba un letrero: se gasta el mismo azar para que
+                                          # lo demás quede en su lugar
             x += rng.uniform(260, 340)
         elif r < 0.75 and occ.free(x, 40) and low:
             n += pillar(x, rng.choice((24, 30, 36)), rng.choice((90, 115, 140)), lights)
@@ -180,23 +156,21 @@ def scene_city(occ, curtains, shared):
     n = 0
     # ---- logo de entrada (fijo a la pantalla, se enciende letra por letra) ----
     lay_logo = Layer("logo_intro", -1, 8.5, mod=1.0, enter="cut", exit="lift", exit_beats=1.5)
-    frame_g, sub_g = L.new_group(), L.new_group()
-    c, letters = FO.logo(lay_logo.plane(), lay_logo.bx(390), 140, 44, sub="V3 ULTIMATE REMASTER",
-                         frame_g=frame_g, sub_g=sub_g)
+    frame_g = L.new_group()
+    c, letters = FO.logo(lay_logo.plane(), lay_logo.bx(390), 140, 44, frame_g=frame_g)
     n += c
-    for g in letters + [frame_g, sub_g]:
+    for g in letters + [frame_g]:
         alpha(g, 0, 0, x=P0)
     alpha(frame_g, 1, sec(2), x=X(0))
-    for i, g in enumerate(letters[:4]):
+    for i, g in enumerate(letters[:5]):          # CLOSE
         flicker_on(g, X(1 + 0.5 * i))
-    for i, g in enumerate(letters[4:]):
-        flicker_on(g, X(3 + 0.25 * i))
-    alpha(sub_g, 1, sec(1), x=X(5.5))
-    for g in letters + [frame_g, sub_g]:
+    for i, g in enumerate(letters[5:]):          # TO ME
+        flicker_on(g, X(4 + 0.5 * i))
+    for g in letters + [frame_g]:
         alpha(g, 0, sec(1), x=X(8))
-    note(0, "Neon City (intro)", "Primer beat", "El marco del logo NEON OVERDRIVE aparece",
+    note(0, "Neon City (intro)", "Primer beat", "El marco del título CLOSE TO ME aparece",
          "Letras encendiéndose una por una con titileo", "", "alpha (un grupo por letra)")
-    note(3, "Neon City (intro)", "Golpes de la intro", "OVERDRIVE se enciende letra por letra", "", "",
+    note(4, "Neon City (intro)", "Golpes de la intro", "TO ME se enciende letra por letra", "", "",
          "alpha")
 
     # ---- sol (fijo a la pantalla) que sale durante la intro ----
@@ -234,23 +208,19 @@ def scene_city(occ, curtains, shared):
     lanes = [L.new_group(), L.new_group()]
     flow(lanes[0], 60, 0, 0.8, kick_x=X(16))
     flow(lanes[1], -60, 0, 0.55, kick_x=X(16))
-    boards = L.new_group()
-    alpha(boards, 0, 0, x=P0)
     pl = lay_mid.plane(midrise)
     x0, x1 = lay_mid.span()
     n += PI.highway(pl, lay_mid.bx(x0), lay_mid.bx(x1), 92, lanes)
     x = x0 + rng.uniform(0, 40)
     i = 0
     while x < x1:
-        w, gap = PI.tower3d(pl, lay_mid.bx(x), 0.82, lights_mid, reds_mid, i, words=PI.WORDS_CITY,
-                            flick=boards)
+        w, gap = PI.tower3d(pl, lay_mid.bx(x), 0.82, lights_mid, reds_mid, i,)
         x += w + gap
         i += 1
     raise_group(midrise, 360, 14, 3)
-    flicker_on(boards, X(24))
     note(14, "Neon City (intro)", "Golpe fuerte", "Suben las torres y la autopista", "Autos de luz corriendo",
          "", "move + move en bucle")
-    note(24, "Neon City (intro)", "Antes del respiro", "Se encienden ventanas y anuncios", "Titileo de neón",
+    note(24, "Neon City (intro)", "Antes del respiro", "Se encienden las ventanas de las torres", "Parpadeos",
          "", "alpha")
 
     # ---- drop: reflectores y ecualizador ----
@@ -280,15 +250,7 @@ def scene_city(occ, curtains, shared):
     # ---- deco cercana ----
     lamp_light = L.new_group()
     lights = blinkers(3, lo=0.2, periods=(0.6, 0.95, 1.4))
-    signs = [L.new_group() for _ in range(5)]
-    for j, g in enumerate(signs):
-        alpha(g, 0, 0, x=P0)
-    words = ["NEON", "24H", "DRIVE", "NIGHT", "TURBO"]
-    n += near_city(occ, 2, 47, words, lights, lamp_light, signs, clear_to=X(9))   # el logo se va en 9
-    # los letreros se encienden con titileo poco antes de que lleguen a la pantalla
-    for j, g in enumerate(signs):
-        flicker_on(g, X(6 + 3 * j))
-    shared["city_signs"] = signs
+    n += near_city(occ, 2, 47, lights, lamp_light, clear_to=X(9))   # el logo se va en 9
     return n
 
 
@@ -325,15 +287,8 @@ def doors_transition(k_close=62.5, k_shut=63.5, k_open=64.0):
                                layer=B2, z=36)
         seg(edge_x, -140, edge_x, 430, C_LINE, layer=B2, z=37, **pl.kw())
         seg(edge_x, -140, edge_x, 430, C_CORE, oid=1753, layer=B2, z=38, **pl.kw())
-        # medio emblema en cada puerta: N a la izquierda, O a la derecha
-        ex = edge_x + side * 70
+        # medio anillo en cada puerta
         ring(edge_x, 100, 64, C_LINE, parts=((0, 3) if side < 0 else (1, 2)), layer=B2, z=36, **pl.kw())
-        n += NF.neon_text("N" if side < 0 else "O", ex, 100, 50, tube=C_ACCL, halo=C_ACCG, thick=1.5,
-                          layer=B2, z=37, groups=pl.groups, fixed=True)
-        # letrero del distrito al que se entra (mitad en cada puerta)
-        n += NF.neon_text("MOON" if side < 0 else "DISTRICT", edge_x + side * (130 if side < 0 else 190),
-                          250, 26, tube=C_HOTL, halo=C_HOTG, thick=1.1, layer=B2, z=37,
-                          groups=pl.groups, fixed=True)
         n += 6
     close_t = sec(k_shut - k_close)
     move(gl, 600, 0, close_t, x=X(k_close), easing=EASE_IN)

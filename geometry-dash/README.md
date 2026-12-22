@@ -2,9 +2,9 @@
 
 Nivel nuevo hecho desde cero para importarlo con **Geode + GDShare**.
 
-## Versión actual: V3 ULTIMATE REMASTER
+## Versión actual: CLOSE TO ME (antes V3 ULTIMATE REMASTER)
 
-- **Archivo para importar: `NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd`** (impórtalo directo, **no**
+- **Archivo para importar: `CLOSE_TO_ME.gmd`** (impórtalo directo, **no**
   dentro de un .zip). Sale como un nivel aparte; no reemplaza la V3.
 - **Música:** está hecho para "Close to Me" (my!lane), pero trae la canción de
   Newgrounds 80273 (Animation Warrior Theme). Cámbiala con
@@ -21,7 +21,7 @@ Documentos:
 
 ```
 python3 neon_overdrive_remaster.py    # genera el .gmd y SYNC_TABLE.md
-python3 check_gmd.py NEON_OVERDRIVE_V3_ULTIMATE_REMASTER.gmd NEON_OVERDRIVE_V3.gmd
+python3 check_gmd.py CLOSE_TO_ME.gmd NEON_OVERDRIVE_V3.gmd
 python3 sim_remaster.py               # confirma que todo se puede pasar y mide cada clic
 ```
 

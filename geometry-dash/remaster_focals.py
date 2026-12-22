@@ -242,9 +242,9 @@ def warning_sign(pl, ppl, cx, cy, s, flash_g, beams_g, center_g, kick_x=P0):
 def neon_core(pl, cx, cy, R, kick_x=P0, rem_layer=B1):
     """El NEON CORE: reactor de energía original. Partes en grupos separados para sus fases.
     Regresa un dict de grupos: halo, frame, core, r1, r2, r3, lines (lista), panels (lista),
-    arms (lista: los 8 brazos, para que salgan volando), orbit, warn, rem, center.
+    arms (lista: los 8 brazos, para que salgan volando), orbit, rem, center.
     rem_layer: capa de lo que queda del núcleo (arriba de las cortinas del apagón)."""
-    G = {k: L.new_group() for k in ("halo", "frame", "core", "r1", "r2", "r3", "orbit", "warn",
+    G = {k: L.new_group() for k in ("halo", "frame", "core", "r1", "r2", "r3", "orbit",
                                     "rem", "center", "c1", "c2", "c3")}
     center_obj(cx, cy, pl, G["center"])
     for key in ("c1", "c2", "c3"):          # centros propios para los anillos (salen volando)
@@ -321,9 +321,6 @@ def neon_core(pl, cx, cy, R, kick_x=P0, rem_layer=B1):
             z=-34, hd=True, **pl.kw(G["orbit"]))
         n += 1
     spin_loop(G["orbit"], G["center"], 90, 7, kick_x=kick_x)
-    # letrero OVERLOAD (solo en la sobrecarga)
-    n += NF.neon_text("OVERLOAD", cx, cy - 2.05 * R, 0.36 * R, tube=C_RED, halo=C_REDG, thick=1.0,
-                      layer=B5, z=-24, groups=pl.groups + [G["warn"]], fixed=pl.fixed)
     # lo que queda del núcleo (en el silencio antes del drop 2)
     dot(cx, cy, 14, C_WHITE, layer=rem_layer, z=-20, **pl.kw(G["rem"]))
     glow(cx, cy, 130, 130, C_REACTG, layer=rem_layer, z=-21, **pl.kw(G["rem"]))
@@ -335,31 +332,34 @@ def neon_core(pl, cx, cy, R, kick_x=P0, rem_layer=B1):
 
 
 # ============================== logo ==============================
-def logo(pl, cx, cy, size, letter_groups=True, sub=None, frame_g=None, sub_g=None, slant=0.18):
-    """Logo NEON OVERDRIVE con la letra de neón: 'NEON' grande, 'OVERDRIVE' abajo, marco con
+def logo(pl, cx, cy, size, letter_groups=True, frame_g=None, slant=0.18):
+    """Título CLOSE TO ME con la letra de neón: 'CLOSE' arriba, 'TO ME' abajo, marco con
     esquinas cortadas. Si letter_groups, cada letra va en su propio grupo (para encenderlas una
     por una). Regresa (objetos, [grupos de letras en orden])."""
     n = 0
     letters = []
-    top_size, bot_size = size, size * 0.56
-    rows = (("NEON", cy + size * 0.42, top_size, C_ACCL, C_ACCG),
-            ("OVERDRIVE", cy - size * 0.5, bot_size, C_LINE, C_GLOW))
+    row = size * 0.8                # las dos filas miden lo mismo
+    rows = (("CLOSE", cy + size * 0.53, row, C_ACCL, C_ACCG),
+            ("TO ME", cy - size * 0.53, row, C_LINE, C_GLOW))
     for word, y, s, tube, halo in rows:
         wdt = NF.text_width(word, s) + slant * s
         x = cx - wdt / 2
         u = s / NF.H
         for ch_ in word:
+            if ch_ == " ":
+                x += NF.advance(ch_) * u
+                continue
             g = L.new_group() if letter_groups else None
             lw = NF.W * u
             n += NF.neon_text(ch_, x + lw / 2 + slant * s / 2, y, s, tube=tube, halo=halo,
-                              thick=1.6 if s > 40 else 1.2, layer=B2, z=10,
+                              thick=1.5, layer=B2, z=10,
                               slant=slant, groups=pl.groups + ([g] if g else []), fixed=pl.fixed,
                               shadow=C_FG, shadow_off=(s * 0.05, -s * 0.05))
             if g:
                 letters.append(g)
             x += NF.advance(ch_) * u
     # marco
-    fw = NF.text_width("OVERDRIVE", bot_size) + size * 0.9
+    fw = max(NF.text_width(r[0], r[2]) for r in rows) + size * 1.2
     fh = size * 2.35
     fg = pl.groups + ([frame_g] if frame_g else [])
     n += NF.neon_box(cx - fw / 2, cy - fh / 2, cx + fw / 2, cy + fh / 2, C_HOTL, cut=size * 0.22,
@@ -370,10 +370,6 @@ def logo(pl, cx, cy, size, letter_groups=True, sub=None, frame_g=None, sub_g=Non
             z=8, groups=fg, fixed=pl.fixed)
     glow(cx, cy, fw * 1.25, fh * 1.4, C_GLOW2, layer=B2, z=2, groups=fg, fixed=pl.fixed)
     n += 3
-    if sub:
-        sg = pl.groups + ([sub_g] if sub_g else [])
-        n += NF.neon_text(sub, cx, cy - fh / 2 - size * 0.32, size * 0.2, tube=C_HOTL, halo=None,
-                          thick=0.9, layer=B2, z=9, slant=0.12, groups=sg, fixed=pl.fixed)
     return n, letters
 
 

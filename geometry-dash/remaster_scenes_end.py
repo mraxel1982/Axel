@@ -199,7 +199,7 @@ def scene_orbital(occ, curtains, shared):
     for o in L.objects[mark:]:
         if o.get(36) != 1 and o.get(24) == B5:
             o[24], o[25] = B3, o.get(25, 0) + 30
-    parts = ([G[k] for k in ("halo", "frame", "core", "r1", "r2", "r3", "orbit", "warn", "rem")]
+    parts = ([G[k] for k in ("halo", "frame", "core", "r1", "r2", "r3", "orbit", "rem")]
              + G["lines"] + G["panels"] + G["arms"])
     for g in parts:
         alpha(g, 0, 0, x=P0)
@@ -248,9 +248,6 @@ def scene_orbital(occ, curtains, shared):
     loops.append(spin_loop(G["r3"], G["c3"], 90, sec(4.0), kick_x=X(208)))
     loops.append(spin_loop(G["r2"], G["c2"], 90, sec(1.2), kick_x=X(214)))
     loops.append(spin_loop(G["r1"], G["c1"], -90, sec(1.6), kick_x=X(214)))
-    warn_loop = pingpong(sec(0.5), lambda g: alpha(G["warn"], 1, 0.04, group=g),
-                         lambda g: alpha(G["warn"], 0.15, sec(0.4), group=g), kick_x=X(208))
-    loops += list(warn_loop)
     beat = fx_group(lambda g: pulse_hsv(C_REACT, hsv(s=0.55, v=1.8), 0, 0.05, sec(0.8), group=g))
     halo_beat = flash_alpha(G["halo"], 0.75, hold=0.05, fout=sec(0.8))
     heart = [208, 210, 212, 214, 215, 216, 216.5, 217, 217.5, 218, 218.25, 218.5, 218.75]
@@ -277,7 +274,7 @@ def scene_orbital(occ, curtains, shared):
     shake(1.0, 0.3, x=X(208))
     shake(0.6, sec(2.6), x=X(216.2), interval=0.05)
     note(208, "NEON CORE: OVERLOAD", "Segunda mitad de la melodía",
-         "Los anillos se aceleran; letrero OVERLOAD parpadeando; chispas del núcleo",
+         "Los anillos se aceleran; chispas del núcleo",
          "Paleta rosa y amarilla; el núcleo late cada 2 beats", "Zoom 0.92",
          "rotate (bucles extra) + alpha + pulse + color")
     note(214, "NEON CORE: OVERLOAD", "La melodía sube", "Los anillos giran todavía más rápido", "",
@@ -306,7 +303,6 @@ def scene_orbital(occ, curtains, shared):
     for g in G["lines"]:
         alpha(g, 0, 0.2, x=X(kc))
         alpha(g, 0, 0, x=X(kc) + 40)
-    alpha(G["warn"], 0, 0.1, x=X(kc) + 2)
     for sg in spark_groups:
         alpha(sg, 0, 0.2, x=X(kc) + 2)
     alpha(G["orbit"], 0, sec(0.6), x=X(kc))
@@ -549,7 +545,7 @@ def scene_hyper(occ, curtains, shared):
     n += PI.far_row(lay_far, "city", None, None, hs=0.8, ch=C_FAR, lit=False)
     n += PI.far_row(lay_far, "city", lights, reds, hs=0.6, ch=C_FARD, gap=(8, 16, 28))
 
-    # ---- medio: autopista rápida y torres con letreros HYPER / MAX / FLOW / TURBO ----
+    # ---- medio: autopista rápida y torres ----
     lay_mid = Layer("hiper_medio", k_on, k_end, mod=0.65, enter="rise", exit="sink", enter_beats=2.5)
     pl = lay_mid.plane()
     lights_mid = dark_blinkers(3, X(257), lo=0.2, periods=(0.45, 0.7, 1.0))
@@ -557,30 +553,22 @@ def scene_hyper(occ, curtains, shared):
     lanes = [L.new_group(), L.new_group()]
     flow(lanes[0], 60, 0, 0.32, kick_x=X(256))
     flow(lanes[1], -60, 0, 0.24, kick_x=X(256))
-    boards = L.new_group()
-    alpha(boards, 0, 0, x=P0)
     x0, x1 = lay_mid.span()
     n += PI.highway(pl, lay_mid.bx(x0), lay_mid.bx(x1), 92, lanes)
     x = x0 + rng.uniform(0, 30)
     i = 0
     while x < x1:
-        w, gap = PI.tower3d(pl, lay_mid.bx(x), 0.62, lights_mid, reds_mid, i,
-                            words=PI.WORDS_HYPER if i % 3 == 0 else None, flick=boards)
+        w, gap = PI.tower3d(pl, lay_mid.bx(x), 0.62, lights_mid, reds_mid, i)
         x += w + gap
         i += 1
-    flicker_on(boards, X(258))
-    note(258, "Final Hyperdrive", "Relleno", "Torres con letreros HYPER, MAX, FLOW y TURBO; autopista a toda velocidad",
-         "Titileo de neón", "", "alpha + move (bucles rápidos)")
+    note(258, "Final Hyperdrive", "Relleno", "Torres y autopista a toda velocidad",
+         "", "", "move (bucles rápidos)")
 
-    # ---- cerca: calle con letreros (solo en el cubo) ----
+    # ---- cerca: calle (solo en el cubo) ----
     lamp_light = L.new_group()
     near_lights = blinkers(3, lo=0.25, periods=(0.4, 0.6, 0.85), kick_x=X(256))
-    signs = [L.new_group() for _ in range(4)]
-    for g in signs:
-        alpha(g, 0, 0, x=P0)
-        flicker_on(g, X(256.5))
     mark = len(L.objects)
-    n += near_city(occ, 256.5, 271, PI.WORDS_HYPER, near_lights, lamp_light, signs)
+    n += near_city(occ, 256.5, 271, near_lights, lamp_light)
     reveal(mark, X(255.6))       # aparecen con el destello, no antes sobre la rejilla
 
     # ---- clímax: reflectores, ecualizador y partículas (fijos) ----
@@ -686,30 +674,26 @@ def scene_finale(occ, curtains, shared):
 
     # ---- el logo final (fijo) ----
     lay_logo = Layer("logo_final", 299.0, k_end, mod=1.0, enter="cut", exit="stay")
-    frame_g, sub_g = L.new_group(), L.new_group()
-    c, letters = FO.logo(lay_logo.plane(), lay_logo.bx(400), 172, 46, sub="THANKS FOR PLAYING",
-                         frame_g=frame_g, sub_g=sub_g)
+    frame_g = L.new_group()
+    c, letters = FO.logo(lay_logo.plane(), lay_logo.bx(400), 172, 46, frame_g=frame_g)
     n += c
-    for g in letters + [frame_g, sub_g]:
+    for g in letters + [frame_g]:
         alpha(g, 0, 0, x=P0)
     alpha(frame_g, 1, sec(2.0), x=X(300))
-    for i, g in enumerate(letters[:4]):
+    for i, g in enumerate(letters[:5]):
         flicker_on(g, X(301 + 0.5 * i))
-    for i, g in enumerate(letters[4:]):
-        flicker_on(g, X(303 + 0.25 * i))
-    alpha(sub_g, 1, sec(1.5), x=X(306))
+    for i, g in enumerate(letters[5:]):
+        flicker_on(g, X(304 + 0.5 * i))
     glowb = fx_group(lambda g: (alpha(frame_g, 0.6, 0.05, group=g),
                                 spawn(_alpha_to(frame_g, 1, sec(1.2)), 0.06, group=g)))
     fire(glowb, [308, 310, 312, 314])
     for i, g in enumerate(letters[::-1]):
         alpha(g, 0, sec(1.0), x=X(315.5 + 0.12 * i))
-    alpha(sub_g, 0, sec(1.0), x=X(315.5))
     alpha(frame_g, 0, sec(1.5), x=X(317))
-    note(300, "Neon Overdrive Final", "Frase final", "Aparece el marco del logo NEON OVERDRIVE",
+    note(300, "Neon Overdrive Final", "Frase final", "Aparece el marco del título CLOSE TO ME",
          "", "Zoom 0.8: la cámara presenta la ciudad", "alpha + zoom")
-    note(301, "Neon Overdrive Final", "Golpes del outro", "NEON se enciende letra por letra; luego OVERDRIVE",
+    note(301, "Neon Overdrive Final", "Golpes del outro", "CLOSE se enciende letra por letra; luego TO ME",
          "Titileo de neón", "", "alpha (un grupo por letra)")
-    note(306, "Neon Overdrive Final", "Outro", "THANKS FOR PLAYING", "", "", "alpha")
     note(315.5, "Neon Overdrive Final", "La canción termina", "El logo se apaga letra por letra y termina el nivel",
          "", "Zoom 0.75", "alpha")
 

@@ -21,8 +21,8 @@ from gdlevel import (Level, b64_text, B5, B4, B3, B2, B1, T1, T2, BG, GROUND, GR
                      EASE_NONE, EASE_IN_OUT, EASE_IN, EASE_OUT, SINE_IN_OUT, PASSABLE, NO_TOUCH)
 
 L = Level(
-    name="NEON OVERDRIVE V3 UR",      # el juego admite 20 letras (UR = Ultimate Remaster)
-    description=("Remaster sincronizado con Close to Me (my!lane). Viene con la cancion 80273: "
+    name="CLOSE TO ME",               # el juego admite 20 letras
+    description=("Nivel sincronizado con Close to Me (my!lane). Viene con la cancion 80273: "
                  "cambia la musica con Jukebox desde el segundo 0."),
     official_song=0,
     custom_song=80273,  # Animation Warrior Theme (el usuario reemplaza ese archivo por Close to Me)

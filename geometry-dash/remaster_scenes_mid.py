@@ -294,43 +294,16 @@ def scene_fun(occ, curtains, shared):
     note(96, "Neon Entertainment", "Cada golpe del drop", "Ecualizadores en pantallas, bocinas y conos de luz",
          "Pulso del fondo en los golpes fuertes", "", "spawn + move + pulse")
 
-    # ---- cerca: letreros BASS / BEAT y torres de luces ----
-    signs = [L.new_group() for _ in range(3)]
-    for g in signs:
-        alpha(g, 0, 0, x=P0)
-    words = ["BASS", "BEAT", "FLOW", "MAX"]
-    mark = len(L.objects)
+    # (aquí iban los letreros altos: se gasta el mismo azar para que lo demás quede en su lugar)
     x = X(97)
-    wi = 0
     while x < X(126):
         if occ.max_y(x - 90, x + 90) <= 15 and rng.random() < 0.6:
-            n += _fun_sign(x, rng.choice((176, 188)), words[wi % 4], signs[wi % 3])
-            wi += 1
+            rng.choice((176, 188))
             x += rng.uniform(380, 520)
         else:
             x += 120
-    reveal(mark, X(96))          # que no se asomen apagados sobre la luna
-    for j, g in enumerate(signs):
-        flicker_on(g, X(96 + j))
-    note(96, "Neon Entertainment", "DROP (otra vez)", "Letreros BASS, BEAT y FLOW se encienden con titileo",
-         "", "", "alpha")
     note(112, "Neon Entertainment", "Mitad de la frase", "Los reflectores barren más rápido", "", "", "rotate")
     return n
-
-
-def _fun_sign(x, y, word, grp):
-    """Letrero alto del escenario: palabra grande en neón con marco y soporte de viga."""
-    size = 30.0
-    w = NF.text_width(word, size) + 0.18 * size + 34
-    h = size + 24
-    rect(x - 2, 0, x + 2, y - h / 2, C_NEAR, layer=B3, z=-5)
-    rect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, C_NEAR, layer=B3, z=-3)
-    n = 3 + NF.neon_box(x - w / 2, y - h / 2, x + w / 2, y + h / 2, C_LINE, cut=8, layer=B2, z=-10,
-                        groups=[grp])
-    n += NF.neon_text(word, x, y, size, tube=C_ACCL, halo=C_ACCG, thick=1.2, layer=B2, z=-8,
-                      groups=[grp])
-    glow(x, y, w * 1.7, h * 2.6, C_GLOW, layer=B3, z=-14, groups=[grp])
-    return n + 1
 
 
 # ============================== transición 127.6: persianas ==============================
@@ -360,13 +333,6 @@ def shutters_transition(k_down=126.75, k_shut=127.5, k_up=128.0):
     for a in range(-80, 960, 260):
         rect(lay.bx(a), ys[0] - 22, lay.bx(a + 262), ys[0], C_MIDD, layer=B3, z=37, **pl.kw())
         n += 1
-    # letrero del distrito pintado sobre las persianas
-    n += NF.neon_box(lay.bx(250), 118, lay.bx(610), 202, C_HOTL, layer=B2, z=38, groups=pl.groups,
-                     fixed=True)
-    n += NF.neon_text("INDUSTRIAL", lay.bx(430), 175, 30, tube=C_HOTL, halo=C_HOTG, thick=1.2,
-                      layer=B2, z=39, groups=pl.groups, fixed=True)
-    n += NF.neon_text("CORE", lay.bx(430), 138, 22, tube=C_ACCL, halo=C_ACCG, thick=1.0,
-                      layer=B2, z=39, groups=pl.groups, fixed=True)
     lift = 560.0
     move(slats, 0, lift, 0, x=P0)
     move(slats, 0, -lift, sec(k_shut - k_down), x=X(k_down), easing=EASE_IN)
@@ -532,7 +498,6 @@ def scene_warning(occ, curtains, shared):
     n = 0
     hits = groove_hits(160, 188)
     strong = [k for k, s in hits if s]
-    soft = [k for k, s in hits if not s]
     # ---- señal de advertencia gigante (fija) ----
     lay = Layer("alerta", k_on, k_end, mod=1.0, enter="cut", exit="sink", exit_beats=3.0)
     flash_g, beams_g, center_g = L.new_group(), L.new_group(), L.new_group()
@@ -558,27 +523,20 @@ def scene_warning(occ, curtains, shared):
         xb += rng.uniform(380, 560)
         i += 1
 
-    # ---- medio: paneles de emergencia, barreras y rayos ----
+    # ---- medio: torres, barreras y rayos ----
     lay_mid = Layer("alerta_medio", k_on, k_end, mod=0.65, enter="cut", exit="sink", exit_beats=3.0)
     pl = lay_mid.plane()
-    pflash = [L.new_group(), L.new_group()]
     bolts = [L.new_group() for _ in range(3)]
     for g in bolts:
         alpha(g, 0, 0, x=P0)
     x0, x1 = lay_mid.span()
     x = x0 + 30
-    words = [("WARNING", "OVERDRIVE"), ("DANGER", "MAX"), ("OVERDRIVE", "WARNING"), ("MAX", "DANGER")]
     i = 0
     while x < x1:
         r = i % 3
         if r == 0:
             w = rng.choice((170, 200))
-            cy = rng.choice((150, 175, 200))
-            for px in (x + 25, x + w - 25):
-                rect(lay_mid.bx(px) - 3, -10, lay_mid.bx(px) + 3, cy - 30, C_MIDD, layer=B4, z=-10, **pl.kw())
-            wd, sub = words[(i // 3) % len(words)]
-            n += PI.warning_panel(pl, lay_mid.bx(x + w / 2), cy, w, 62, wd, flash=pflash[(i // 3) % 2],
-                                  sub=sub)
+            rng.choice((150, 175, 200))   # aquí iba un panel con texto (mismo azar, mismo lugar)
             x += w + rng.choice((60, 90))
         elif r == 1:
             n += PI.lightning(pl, lay_mid.bx(x + 30), 0, rng.choice((250, 290)), bolts[(i // 3) % 3])
@@ -592,10 +550,6 @@ def scene_warning(occ, curtains, shared):
         i += 1
     for j, k in enumerate(strong):
         spawn(flash_alpha(bolts[j % 3], 0, hold=0.06, fout=0.18), x=X(k))
-    fire(flash_alpha(pflash[0], 0.4, fout=0.25), soft[0::2])
-    fire(flash_alpha(pflash[1], 0.4, fout=0.25), soft[1::2])
-    for g in pflash:
-        alpha(g, 0.4, 0, x=P0)
     fire(bg_pulse(1.7, fout=0.3), strong)
     zoom(0.9, sec(0.5), X(159.8))
     zoom(0.84, sec(0.25), X(176), easing=EASE_OUT)
