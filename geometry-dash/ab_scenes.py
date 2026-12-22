@@ -623,7 +623,7 @@ def scene_fosa():
     alpha(g, 0, 0, x=P0)
     alpha(g, 1, sec(3), x=X(148.5))
     move_at(g, 149, -260, 34, 9)
-    fade("dark", 158.6, 1, 1.0)
+    fade("dark", 158.6, .45, 1.0)                            # se oscurece, pero siempre ves por dónde vas
     fade("dark", 160.05, 0, .5)
 
 
@@ -836,7 +836,7 @@ def scene_ascenso():
     gs = L.new_group()
     pts = [(sup.bx(-230 + 1260 * i / 24), 420 + 9 * math.sin(i * 1.4)) for i in range(25)]
     for p, q in zip(pts, pts[1:]):
-        poly([p, q, (q[0], 640), (p[0], 640)], C_TOP, layer=B5, z=-3, grow=.3, **sup.plane(gs).kw())
+        poly([p, q, (q[0], 1150), (p[0], 1150)], C_TOP, layer=B5, z=-3, grow=.3, **sup.plane(gs).kw())
         seg(p[0], p[1], q[0], q[1], C_WHITE, thick=1.6, layer=B5, z=-2, **sup.plane(gs).kw())
     move_at(gs, 272, 0, -120, 14, EASE_NONE)
     move_at(gs, 286, 0, -330, 2, EASE_IN)
