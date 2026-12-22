@@ -33,6 +33,7 @@ def build(scenes=True):
     if scenes:
         import ab_scenes
         ab_scenes.build_all(c)
+        want |= ab_scenes.coda(c)
     RK.layer_triggers()
     dropped = RK.prune_dead_triggers()
     put(1764, X(318.0), -300, C_HIDE, sx=0.3, sy=0.3, layer=B5, z=-60)     # el nivel termina con la canción

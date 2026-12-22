@@ -1037,8 +1037,11 @@ def scene_ascenso():
     gs = L.new_group()
     pts = [(sup.bx(-230 + 1260 * i / 24), 420 + 9 * math.sin(i * 1.4)) for i in range(25)]
     for p, q in zip(pts, pts[1:]):
-        poly([p, q, (q[0], 1150), (p[0], 1150)], C_TOP, layer=B5, z=-3, grow=.3, **sup.plane(gs).kw())
+        lo, hi = min(p[1], q[1]), max(p[1], q[1])            # luz lisa de la superficie: columnas empalmadas, sin rendijas
+        rect(p[0] - .5, hi - .5, q[0] + .5, 445, C_TOP, layer=B5, z=-3, **sup.plane(gs).kw())
+        tri(p[0] - .5, lo, q[0] + .5, hi, "tr" if q[1] < p[1] else "tl", C_TOP, layer=B5, z=-3, **sup.plane(gs).kw())
         seg(p[0], p[1], q[0], q[1], C_WHITE, thick=1.6, layer=B5, z=-2, **sup.plane(gs).kw())
+    rect(sup.bx(-230), 440, sup.bx(1030), 1150, C_TOP, layer=B5, z=-3, **sup.plane(gs).kw())
     move_at(gs, 272, 0, -120, 14, EASE_NONE)
     move_at(gs, 286, 0, -330, 2, EASE_IN)
     ground_detail(256.5, 272, "sand")
@@ -1115,6 +1118,46 @@ def scene_amanecer():
     ground_detail(288.5, 318, "wave")
     # el título sale del agua
     title(lay, 146, C_TITLE, C_FOAMC, 310.5)
+
+
+def coda(c):
+    """El juego te deja correr un poco más allá del último objeto: aquí el muelle y las olas siguen.
+
+    Un objeto más lejos alargaría el nivel (y se saldría de la canción), así que este tramo se guarda
+    atrás y abajo, y un trigger lo pone en su lugar antes de que se vea."""
+    import ab_look as LK
+    back, k_on, k_last = 900.0, 312.0, 317.9
+    s = max((q for q in c.structs if q["role"] == "pier2"), key=lambda q: q["x1"])
+    x0, y = s["x1"], s["top"] * 30.0
+    g, gw = L.new_group(), L.new_group()
+    i0 = len(L.objects)
+    end, AK.RK.LEVEL_END = AK.RK.LEVEL_END, 1e9               # se dibuja en su lugar final y luego se guarda atrás
+    LK._piers[0] = 0                                         # sin farol ni salvavidas en este tramo
+    LK.look_pier({"x0": x0, "x1": x0 + 830}, y, {})
+    x = X(318) - 20
+    while x < x0 + 800:
+        ww = rng.uniform(56, 98)
+        ell(x, -1, ww * 1.25, 14, C_SEAL, layer=B1, z=11, groups=[gw])
+        ell(x + 30, -6, ww * 1.25, 14, C_SEA, layer=B1, z=12, groups=[gw])
+        x += ww
+    want = set()
+    for i in range(int(830 // 30)):
+        put(1, x0 + 15 + 30 * i, y - 15, C_HIDE, layer=B1, z=-9, solid=True)
+    for o in L.objects[i0:]:
+        if o.get(36) == 1:
+            o[2] = min(o[2], X(k_last))
+            continue
+        o[2], o[3] = round(o[2] - back, 2), round(o[3] - AK.RK.PARK, 2)
+        o[57] = list(o.get(57, [])) + [g]
+        if o[1] == 1:
+            want.add((1, o[2], o[3]))
+    AK.RK.LEVEL_END = end
+    late = [o for o in L.objects[i0:] if o[2] > end]
+    if late:
+        raise SystemExit(f"el tramo final alarga el nivel: {len(late)} objetos")
+    move_at(g, k_on, back, AK.RK.PARK, 0)
+    scene_loop(lambda q: bob(gw, 2, 1.3, dx=16, kick_x=q), 313, 318)
+    return want
 
 
 # ============================== cámara y acentos ==============================

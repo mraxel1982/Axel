@@ -31,7 +31,8 @@ Niveles hechos desde cero para importarlos con **Geode + GDShare**.
   salen del agua, corales que se abren, columnas que suben como teclas, cristales que crecen, tortugas que llegan nadando.
 - **Tortugas y ballena:** las cabezas ya no se atraviesan; la que va pegada a otra se mete en su caparazón.
 - **Tabla colgante de la parte de bola:** el dibujo estaba 30 unidades abajo de donde se toca; ya coinciden.
-- El recorrido no cambió.
+- **Final:** el muelle sigue más allá del último beat, para que no te caigas al agua mientras el juego cierra el nivel.
+- El recorrido no cambió (solo se agregó ese tramo de muelle).
 
 **Archivos:** `ab_song.py` (mapa de la canción), `ab_physics.py` (simulador), `ab_course.py` y `ab_gameplay.py`
 (recorrido), `ab_check.py` (márgenes de cada toque), `ab_kit.py`, `ab_art.py`, `ab_look.py` y `ab_scenes.py` (arte y
