@@ -17,6 +17,39 @@ import math
 from ab_kit import *  # noqa: F401,F403
 from ab_kit import rng
 from gdlevel import ELASTIC_OUT  # noqa: F401
+import ab_kit as AK
+import ab_song
+
+# Los tiempos de las entradas están escritos en beats de la primera canción (0.48 s). Con otra canción se usa un
+# "beat local" que dura casi lo mismo pero cae exacto en su rejilla: 3 octavos de la de 190 BPM (0.47 s).
+R = 1.0 if SONG == "close" else 1.5
+SPB = ab_song.SPB * R
+FINE = 1.0 if SONG == "close" else 4 / 3    # un cuarto de beat pasa a ser un octavo de la canción (1/3 de beat local)
+
+
+def X(k):
+    return ab_song.X(k * R)
+
+
+def K(x):
+    return ab_song.K(x) / R
+
+
+def sec(b):
+    return b * SPB
+
+
+def speed_at(k):
+    return ab_song.speed_at(k * R)
+
+
+def zone(k):
+    """Beat local -> beat de escena: en qué parte del viaje va."""
+    return ab_song.scene_of(k * R)
+
+
+def scene_loop(maker, k0, k1):
+    return AK.scene_loop(maker, k0 * R, k1 * R)
 
 SETTLE = .42                        # segundos que la pieza lleva quieta cuando llegas
 AHEAD = 418.0                       # unidades que se ven delante del jugador (zoom 1)
@@ -26,6 +59,7 @@ W = 1.05                            # empalme
 
 
 def grid(k, step=.25):
+    step *= FINE
     return math.ceil(k / step - 1e-6) * step
 
 
@@ -47,7 +81,7 @@ def under(y):
 def quarter(k):
     """Ancho de un cuarto de beat a la velocidad de ese momento (lo que mide una tabla)."""
     from ab_song import VEL
-    return VEL[speed_at(k)] * SPB / 4
+    return VEL[speed_at(k)] * SPB / 4 * FINE
 
 
 def _news(i0):

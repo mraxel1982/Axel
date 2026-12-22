@@ -51,8 +51,8 @@ def check(path):
     return big, glowing, fading
 
 
-def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else str(pathlib.Path(__file__).with_name("ABISMO.gmd"))
+def main(path=None):
+    path = path or sys.argv[1] if path or len(sys.argv) > 1 else str(pathlib.Path(__file__).with_name("ABISMO.gmd"))
     big, glowing, fading = check(path)
     loose = [b for b in big if b[0] == "suelta"]
     print(f"piezas que el juego puede dejar de dibujar: {len(loose)}")

@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 import ab_physics as ph
-from ab_song import X, T, K, SPB, VEL, speed_at
+from ab_song import X, T, K, SPB, U, VEL, speed_at
 
 C = 30.0
 k_of = K
@@ -231,7 +231,7 @@ class Course:
 
     def jelly(self, k, kind="yellow", role="jelly", wide=0, **kw):
         """Medusa: un pad flotando justo donde cae el jugador en el beat k."""
-        self.to(k - 0.35)
+        self.to(k - 0.35 * U)
         q = self.predict(k=k)
         w, h = ph.BOX[ph.PAD_ID[kind]]
         for dx in [-25 + 26 * j for j in range(3 + wide)]:         # tres pads juntos: la medusa entera rebota, no solo el centro
@@ -274,10 +274,10 @@ class Course:
 
     def follow(self, k0, k1, gap, role="cave", quant=2, **kw):
         """Cueva alrededor de la trayectoria ya simulada: gap = [(beat, espacio)]."""
-        ks, k = [], k0 - 0.3
-        while k <= k1 + 0.3:
-            ks.append((k, sum(self.ys(k - 0.02, k + 0.02)) / 2))
-            k += 0.06
+        ks, k = [], k0 - 0.3 * U
+        while k <= k1 + 0.3 * U:
+            ks.append((k, sum(self.ys(k - 0.02 * U, k + 0.02 * U)) / 2))
+            k += 0.06 * U
         return self.cave(k0, k1, ks, gap, role=role, quant=quant, **kw)
 
     # ------------------------------------------------------------------ terreno para volar

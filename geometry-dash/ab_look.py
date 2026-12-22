@@ -13,7 +13,7 @@ import ab_physics as ph
 from ab_art import *  # noqa: F401,F403
 from ab_kit import *  # noqa: F401,F403
 from ab_kit import rng
-from ab_enter import *  # noqa: F401,F403
+from ab_enter import *  # noqa: F401,F403   (X, K y sec quedan en beats locales: ver ab_enter)
 import ab_enter as EN
 
 EASE_ID = {"in": EASE_IN, "out": SINE_OUT, "io": EASE_IN_OUT, "sine": SINE_IN_OUT}
@@ -42,7 +42,7 @@ def anim_group(anim):
 
 
 def ph_k(t):
-    return (t - 0.280) / SPB
+    return (t - EN.ab_song.T0) / SPB
 
 
 # ============================== choques ==============================
@@ -273,7 +273,7 @@ def look_roof(s, y, kw):
 
 def look_boat(s, y, kw):
     """Bote: sale a flote cabeceando, sube el palo y suelta la vela."""
-    x0, x1, k = s["x0"], s["x1"], K(s["x0"])
+    x0, x1, k = s["x0"], s["x1"], zone(K(s["x0"]))
     ks = slot(x0 - 12)
     with part(120, -(y + 70), ks, 1.25, BACK_OUT, SINE_OUT, what="casco"):
         rowboat(x0, x1, y, C_ROCKM, C_ROCKL, C_ROCKD, layer=B1, z=3, **kw)
@@ -862,11 +862,13 @@ def look_manta(s, y, kw, flap):
     g = kw.get("groups", [])
     k = {"layer": B1}
     mx = (x0 + x1) / 2
+    # entre las medusas el agua es morada: el borde va más claro y la panza no puede ser celeste (parecería el piso)
+    top, belly = (C_ROCKL, C_ROCKM) if zone(K(x0)) < 128 else (C_ROCKM if SONG == "close" else C_ROCKL, C_LIFEL)
     poly([(x0 - 6, y - 16), (x0 + 6, y), (x1 - 6, y), (x1 + 6, y - 16), (x1 - 160, y - 34), (mx + 120, y - 62), (mx - 120, y - 62), (x0 + 160, y - 34)],
          C_ROCKD, z=2, groups=g, **k)
     rect(x0, y - 30, x1, y, C_ROCKD, z=2, groups=g, **k)
-    rect(x0 + 2, y - 5, x1 - 2, y, C_ROCKM, z=4, groups=g, **k)
-    poly([(mx - 118, y - 62.5), (mx + 118, y - 62.5), (mx + 230, y - 44), (mx + 90, y - 40), (mx - 90, y - 40), (mx - 230, y - 44)], C_LIFEL, z=3, groups=g, **k)
+    rect(x0 + 2, y - 5, x1 - 2, y, top, z=4, groups=g, **k)
+    poly([(mx - 118, y - 62.5), (mx + 118, y - 62.5), (mx + 230, y - 44), (mx + 90, y - 40), (mx - 90, y - 40), (mx - 230, y - 44)], belly, z=3, groups=g, **k)
     for i in range(-4, 5):
         oval(mx + i * 104 + 18 * math.sin(i), y - 15, 14 + 6 * (i % 3), 8, C_ROCKM, z=3, groups=g, **k)
         oval(mx + i * 104 + 52 + 9 * math.sin(i * 2), y - 20, 8, 5, C_ROCKB, z=3, groups=g, **k)
@@ -967,7 +969,7 @@ _faces = [0]
 
 def style_jelly(s, y):
     """Medusa trampolín: se hunde al pisarla, rebota y brilla."""
-    k = s["k"]
+    k = s["k"] / EN.R
     ch, chg = JELLY_CH[s["pad"]]
     g, gt = L.new_group(), L.new_group()
     x = (s["x0"] + s["x1"]) / 2
@@ -1062,6 +1064,9 @@ def spike_shape(kind, x, y, up, s, kw):
         tri3((x - 14, base), (x - 4, base), (x + 1, base + d * 29), C_HAZL, z=7, **k)
 
 
+LAVA = (132.9, 137.3) if SONG == "close" else (230.5 / EN.R, 241.7 / EN.R)      # la fila de picos que es un río de lava
+
+
 def lava(x0, x1):
     """Río de lava: el peligro es la superficie completa."""
     pts, i, x = [], 0, x0 - 22
@@ -1075,10 +1080,11 @@ def lava(x0, x1):
         seg(a[0], a[1], b[0], b[1], C_WARML, thick=1.4, layer=B1, z=7)
     gs = [L.new_group() for _ in range(3)]
     for j, g in enumerate(gs):
-        for q in range(4):
-            xx = x0 + (x1 - x0) * (q * 3 + j + rng.uniform(.2, .8)) / 12
+        nq = max(4, round((x1 - x0) / 170))
+        for q in range(nq):
+            xx = x0 + (x1 - x0) * (q * 3 + j + rng.uniform(.2, .8)) / (3 * nq)
             oval(xx, 20, rng.uniform(6, 13), rng.uniform(6, 11), C_WARML, layer=B1, z=7, groups=[g])
-        scene_loop(lambda xk, g=g, j=j: rise_fade(g, 46, .8 + .23 * j, delay=.2 * j, kick_x=xk), 130, 139)
+        scene_loop(lambda xk, g=g, j=j: rise_fade(g, 46, .8 + .23 * j, delay=.2 * j, kick_x=xk), LAVA[0] - 2.9, LAVA[1] + 1.7)
     n = int((x1 - x0) / 150)
     for q in range(n + 1):
         glow(x0 + (x1 - x0) * q / n, 24, 260, 150, C_WARMB, layer=B1, z=8)
@@ -1105,12 +1111,13 @@ def style_spikes(c):
              (96, ("iron",)), (128, ("urchin", "firecoral")), (160, ("obsidian",)), (224, ("urchin", "firecoral", "urchin")), (256, ("gem",)),
              (290, ("urchin", "firecoral", "urchin")), (330, ("fin",))]
     prev, n_sp = None, 0
-    row = [i["x"] for i in c.world.items if i["id"] == ph.SPIKE and 132.9 < K(i["x"]) < 137.3 and not i.get("flip") and not i.get("role")]
+    row = [i["x"] for i in c.world.items if i["id"] == ph.SPIKE and LAVA[0] < K(i["x"]) < LAVA[1] and not i.get("flip") and not i.get("role")]
     lava(min(row), max(row))
     for it in sorted((i for i in c.world.items if i["id"] in (ph.SPIKE, ph.SMALL)), key=lambda i: i["x"]):
         if it.get("role") in TIPPED:
             continue
-        k, x, y = K(it["x"]), it["fx"], it["fy"]
+        lk, x, y = K(it["x"]), it["fx"], it["fy"]
+        k = zone(lk)
         kw = {"groups": it["fg"]} if it["fg"] else {}
         up = not it.get("flip")
         yb = y - (15 if up else -15)
@@ -1118,7 +1125,7 @@ def style_spikes(c):
             with grow(x, y - (6 if up else -6), slot(x) + .75, .45, BACK_OUT, groups=it["fg"], what="percebe"):
                 spike_shape("barnacle", x, y + (9 if up else -9), up, 1, kw)
             continue
-        if 132.9 < k < 137.3 and up:
+        if LAVA[0] < lk < LAVA[1] and up:
             continue                                         # esa fila es un río de lava (ver lava())
         opts = next(v for lim, v in kinds if k < lim)
         kind = rng.choice([o for o in opts if o != prev] or opts) if len(set(opts)) > 1 and rng.random() < .7 else rng.choice(opts)

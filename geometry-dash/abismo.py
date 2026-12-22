@@ -1,18 +1,26 @@
-"""ABISMO: arma el nivel completo y lo guarda como ABISMO.gmd.  Uso: python3 abismo.py"""
+"""ABISMO: arma el nivel completo y lo guarda.
+
+  python3 abismo.py          -> ABISMO.gmd        (sincronizado con Close to Me)
+  python3 abismo.py orbit    -> ABISMO_ORBIT.gmd  (sincronizado con la canción 80273 original)
+"""
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 
-import ab_gameplay as G
+if sys.argv[1:2] and __name__ == "__main__":
+    os.environ["ABISMO_SONG"] = sys.argv.pop(1)      # antes de cargar el mapa de la canción
+
+import ab_level as G
 import ab_visible
 import ab_kit as AK
 import ab_enter as EN
 import ab_look as LK
-from ab_kit import C_HIDE, L, B5, X, put
+from ab_kit import C_HIDE, L, LAST_K, B5, X, put
 import remaster_kit as RK
 
-OUT = pathlib.Path(__file__).with_name("ABISMO.gmd")
+OUT = pathlib.Path(__file__).with_name(G.FILE)
 
 
 def check_solid(want):
@@ -36,7 +44,7 @@ def build(scenes=True):
         want |= ab_scenes.coda(c)
     RK.layer_triggers()
     dropped = RK.prune_dead_triggers()
-    put(1764, X(318.0), -300, C_HIDE, sx=0.3, sy=0.3, layer=B5, z=-60)     # el nivel termina con la canción
+    put(1764, X(LAST_K), -300, C_HIDE, sx=0.3, sy=0.3, layer=B5, z=-60)     # el nivel termina con la canción
     AK.finish_deco()
     return c, want, dropped
 
@@ -57,7 +65,7 @@ def main():
     RK.check_alpha_groups()
     OUT.write_text(L.to_gmd(), encoding="utf-8")
     nt = sum(1 for o in L.objects if o.get(36) == 1)
-    if ab_visible.main():
+    if ab_visible.main(OUT):
         raise SystemExit("hay piezas que el juego no dibujaría bien")
     print(f"objetos {len(L.objects)} (triggers {nt}, jugables {len(want)}), grupos {L.next_group - 1}, "
           f"sin uso quitados {dropped}, {OUT.stat().st_size / 1024:.0f} KB")

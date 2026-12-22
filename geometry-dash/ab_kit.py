@@ -19,7 +19,8 @@ import close_to_me
 # remaster_kit toma el mapa de la canción de close_to_me: aquí se le da el de este nivel
 close_to_me.X, close_to_me.K = ab_song.X, ab_song.K
 import remaster_kit as RK  # noqa: E402
-from ab_song import K, SPB, T, X, sec, speed_at  # noqa: E402,F401
+from ab_song import END_K, K, LAST_K, M, SCENE_SPB, SONG, SPB, T, X, at, sec, speed_at  # noqa: E402,F401
+RK.LEVEL_END = X(END_K)             # nada se coloca más allá: el nivel termina con la canción
 from gdlevel import (B1, B2, B3, B4, B5, BG, EASE_IN, EASE_IN_OUT, EASE_NONE, EASE_OUT, GROUND, GROUND2,  # noqa: E402,F401
                      LINE, SINE_IN_OUT, SINE_OUT, T1, T2, T3, BACK_OUT, BOUNCE_OUT, EXPO_OUT, ELASTIC_OUT)
 from remaster_kit import (BLACK, L, P0, WHITE, _num, alpha, arc, blinkers, bob, cone, disc, dot, ellipse_arc,  # noqa: E402,F401
@@ -27,9 +28,10 @@ from remaster_kit import (BLACK, L, P0, WHITE, _num, alpha, arc, blinkers, bob, 
                           ring, rise_fade, rng, rotate, scale, scale_flow, shake, spawn, spin_loop,
                           stop, toggle, trig, tri, zoom)
 
-L.name = "ABISMO"
-L.description = ("Un viaje al fondo del mar y de regreso. Sincronizado con Close to Me (my!lane): "
-                 "la cancion va en el ID 80273. 3 monedas, 3 caminos.")
+L.name = "ABISMO" if SONG == "close" else "ABISMO ORBIT"
+L.description = ("Un viaje al fondo del mar y de regreso. " + (
+    "Sincronizado con Close to Me (my!lane): la cancion va en el ID 80273." if SONG == "close" else
+    "Sincronizado con la cancion 80273 tal como viene en el juego.") + " 3 monedas, 3 caminos.")
 L.custom_song = 80273
 
 # ============================== canales de color ==============================
@@ -136,7 +138,9 @@ def setup_colors():
     for k, beats, pl in PALETTES[1:]:
         for ch, rgb in pl.items():
             if rgb != prev[ch]:
-                color(ch, rgb, sec(beats), X(k))
+                # el ojo se abre en un golpe de la segunda canción: ahí tiene que estar oscuro antes
+                d = 1.2 if k == 219 and SONG != "close" else beats
+                color(ch, rgb, d * SCENE_SPB, X(M(k)))
         prev = pl
 
 
@@ -394,7 +398,7 @@ class Layer(RK.Layer):
     def triggers(self):
         k0, k1 = K(self.x_on), K(self.x_off)
         eb = self.exit_beats if self.exit in ("sink", "lift") else 0.0
-        dur = sec(330 - k0) if self.exit == "stay" else sec(k1 + eb - k0) + 0.05
+        dur = sec(END_K + 11.4 - k0) if self.exit == "stay" else sec(k1 + eb - k0) + 0.05
         move(self.g, 0, 0, dur, x=self.x_on, lock_x=True, mod_x=None if self.mod >= 0.999 else self.mod)
         if self.enter == "cut":
             move(self.g, 0, self.drop, 0, x=self.x_on)

@@ -16,6 +16,34 @@ from ab_kit import rng
 from ab_enter import part, splash  # noqa: F401
 from gdlevel import T4
 
+# ------------------------------ tiempo: aquí todo está en "beats de escena" (ver ab_song.M) ------------------------------
+CTX: dict = {}                      # el recorrido ya armado: de aquí salen los lugares de géiseres, almeja y muelle final
+
+
+def X(k):
+    return AK.ab_song.X(M(k))
+
+
+def sec(beats):
+    """Duración de un movimiento suelto: lo mismo que en la primera canción."""
+    return beats * SCENE_SPB
+
+
+def mus(beats):
+    """Periodo de un bucle que late con la música: en la de 190 BPM, 1 = dos beats (0.63 s)."""
+    return AK.sec(beats) if SONG == "close" else AK.sec(2 * beats)
+
+
+def scene_loop(maker, k0, k1):
+    return AK.scene_loop(maker, M(k0), M(k1))
+
+
+class Layer(AK.Layer):
+    def __init__(self, name, k0, k1, *a, enter_beats=2.0, exit_beats=1.0, **kw):
+        u = AK.ab_song.U if SONG != "close" else 1.0
+        super().__init__(name, M(k0), M(k1), *a, enter_beats=enter_beats * u, exit_beats=exit_beats * u, **kw)
+
+
 SPARE = 340.0                       # fondo de sobra a la derecha, por si la cámara del juego va un poco distinta
 HD = {"hd": True}                   # detalle que el modo de bajo detalle puede quitar
 
@@ -40,12 +68,16 @@ def fade(name, k, val, beats):
 
 
 def flash(k, val=.5, beats=1.2):
+    if SONG != "close":
+        val *= .6                       # aquí el siguiente salto llega antes: el destello no puede taparte
     fade("flash", k, val, 0)
     fade("flash", k + .06, 0, beats)
 
 
 def move_at(g, k, dx, dy, beats, easing=SINE_IN_OUT):
-    move(g, dx, dy, sec(beats), x=X(k), easing=easing)
+    """Los movimientos cortos duran lo mismo en cualquier canción; los largos, lo que dure su tramo de escena."""
+    dur = sec(beats) if SONG == "close" or beats < 6 else AK.T(M(k + beats)) - AK.T(M(k))
+    move(g, dx, dy, dur, x=X(k), easing=easing)
 
 
 def bubbles(lay, spots, k0, k1, dy=330, n=5, size=(4, 13), layer=B2, z=4, speed=(2.6, 4.2)):
@@ -183,15 +215,16 @@ def bar(a, b, w, ch, **kw):
     put(211, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ch, sx=ln / 30, sy=w / 30, rot=-math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), **kw)
 
 
-def title(lay, y, ch, shade, k0, k1=None):
-    """ABISMO: cada letra sube del agua, se mece como boya y (si k1) se vuelve a hundir."""
-    for i, g in enumerate(letters(lay, "ABISMO", 392, y, 1.45, ch, shade)):
+def title(lay, y, ch, shade, ks_, k1=None):
+    """ABISMO: cada letra sube del agua en su golpe (ks_), se mece como boya y (si k1) se vuelve a hundir."""
+    # con la segunda canción brincas mientras salen las letras: van delante de ti, no encima
+    for i, g in enumerate(letters(lay, "ABISMO", 392 if SONG == "close" else 475, y, 1.45, ch, shade)):
         for o in L.objects:
             if g in o.get(57, ()) and o.get(36) != 1:
                 o[3] = round(o[3] - 260, 2)
-        ks = k0 + .5 * i
+        ks = ks_[i]
         move_at(g, ks, 0, 260, 1.5, BACK_OUT)
-        scene_loop(lambda q, g=g, i=i: bob(g, 5 if i % 2 else -5, sec(1), kick_x=q), ks + 1.75, (k1 + .25 * i) if k1 else 318)
+        scene_loop(lambda q, g=g, i=i: bob(g, 5 if i % 2 else -5, mus(1), kick_x=q), ks + 1.75, (k1 + .25 * i) if k1 else 318)
         if k1:
             move_at(g, k1 + .25 * i + .05, 0, 16, .5, SINE_OUT)
             move_at(g, k1 + .25 * i + .55, 0, -300, 1.6, EASE_IN)
@@ -275,7 +308,8 @@ def scene_muelle():
         cloud(lay, rel, y, s, C_CLD, gc, shade=C_CLDS)
     move_at(gc, .2, -90, 0, 31, EASE_NONE)
     sea_band(lay, 0, 32, shine=470)
-    title(lay, 122, C_WHITE, C_TSH, .25, 7)
+    # con la segunda canción cada letra cae en una nota del riff del inicio
+    title(lay, 122, C_WHITE, C_TSH, [at(.25 + .5 * i, k) for i, k in enumerate((-2.6, 0, 1.4, 2.9, 4.4, 5.4))], at(7, 10.0))
     far = Layer("costa", 0, 32, mod=.93, enter="none", exit="cut", drop=0)
     silhouette(far, 78, 24, C_COAST, step=60, seed=4, layer=B5, z=-20, y0=56)
     town = Layer("pueblo", 0, 32, mod=.82, enter="none", exit="cut", drop=0)
@@ -573,9 +607,9 @@ def scene_medusas():
         core = [(x - 8 + 112 * math.cos(math.radians(a)), y - 112 + 126 * math.sin(math.radians(a))) for a in range(70, -1, -10)]
         poly(rim + core, C_L2, layer=B5, z=-15, grow=.6, **kw)      # sombra que sigue la curva de la campana
         tentacles(x, y - 116, 250, 270, 9, C_L1, thick=5, sway=26, layer=B5, z=-17, **fijo.plane(big, bt).kw())
-    scene_loop(lambda q: bob(big, 26, sec(4), kick_x=q), 96, 127)
-    scene_loop(lambda q: bob(bt, -14, sec(2), kick_x=q), 96, 127)
-    move_at(big, 106, -900, 60, 7, EASE_IN)                   # se va antes de que llegue el pulpo
+    scene_loop(lambda q: bob(big, 26, mus(4), kick_x=q), 96, 127)
+    scene_loop(lambda q: bob(bt, -14, mus(2), kick_x=q), 96, 127)
+    move_at(big, at(106, 176.5), -900, 60, 7, EASE_IN)                   # se va antes de que llegue el pulpo
     for i, (rel, yy, w, ch) in enumerate(((90, 170, 74, C_L1), (250, 300, 50, C_L1), (720, 130, 92, C_L1), (160, 90, 40, C_L2))):
         g, gt = L.new_group(), L.new_group()
         with whole():
@@ -650,7 +684,7 @@ def octo_arm(lay, cx, pts, w0, z, base, gs, w1=7.0):
 
 def scene_pulpo():
     """112-128: los tentáculos del recorrido son de alguien. Se asoma, te mira, sale entero y al final huye en su tinta."""
-    lay = Layer("pulpo", 111.5, 130.5, enter="cut", exit="cut")
+    lay = Layer("pulpo", at(111.5, 190), at(130.5, 226), enter="cut", exit="cut")
     CX = 486
     g, head, lid, pup = (L.new_group() for _ in range(4))
     wave = [[L.new_group() for _ in range(6)] for _ in range(2)]
@@ -667,13 +701,13 @@ def scene_pulpo():
         dx, dy = -sg * 34, -46 - 14 * (i % 3)
         for o in L.objects[i0:]:
             o[2], o[3] = round(o[2] + dx, 2), round(o[3] + dy, 2)
-        kk = 116.0 + .5 * ((i * 3) % 8) / 2
+        kk = at(116.0 + .5 * ((i * 3) % 8) / 2, 197.4 + .5 * ((i * 3) % 8))
         move_at(ga, kk, -dx, 0, 1.6, SINE_OUT)
         move_at(ga, kk, 0, -dy, 1.6, BACK_OUT)
     for w_, gs in enumerate(wave):                           # la onda corre de la raíz a la punta
         for q, gg in enumerate(gs):
             sg = 1 if w_ else -1
-            scene_loop(lambda a, gg=gg, q=q, sg=sg: bob(gg, sg * (1.4, 3.2, 5.2, 7.4, 9.8, 12.4)[q], sec(2), dx=(.5, 1.1, 1.8, 2.6, 3.5, 4.5)[q], delay=sec(.09) * q, kick_x=a), 112, 127.5)
+            scene_loop(lambda a, gg=gg, q=q, sg=sg: bob(gg, sg * (1.4, 3.2, 5.2, 7.4, 9.8, 12.4)[q], mus(2), dx=(.5, 1.1, 1.8, 2.6, 3.5, 4.5)[q], delay=sec(.09) * q, kick_x=a), at(112, 191), at(127.5, 223))
 
     def P(pts):
         return [(x + a, b) for a, b in pts]
@@ -716,24 +750,26 @@ def scene_pulpo():
             o[3] = round(o[3] - 430, 2)
         if lid in gs and o.get(36) != 1:
             o[3] = round(o[3] - 32, 2)                       # empieza con los ojos cerrados
-    move_at(g, 111.8, 0, 235, 3.0, BACK_OUT)                 # primero solo la coronilla
-    move_at(g, 116, 0, 195, 1.8, BACK_OUT)                   # y de pronto sale entero
-    move_at(lid, 118, 0, 32, .35, BACK_OUT)                  # abre los ojos con la frase
-    alpha(with_glow, 1, .2, x=X(118.05))
-    shake(2.5, .3, X(118))
-    for k, dx, dy in ((118.7, -7, -2), (121.0, 12, 0), (122.5, -12, 3), (124.6, 7, -1)):    # te sigue con la mirada
+    move_at(g, at(111.8, 190.5), 0, 235, 3.0 if SONG == "close" else 1.8, BACK_OUT)                 # primero solo la coronilla
+    move_at(g, at(116, 197.4), 0, 195, 1.8, BACK_OUT)                   # y de pronto sale entero
+    abre = at(118, 201.4)
+    move_at(lid, abre, 0, 32, .35, BACK_OUT)                  # abre los ojos con la frase
+    alpha(with_glow, 1, .2, x=X(abre + .05))
+    shake(2.5, .3, X(abre))
+    for k, dx, dy in ((at(118.7, 203), -7, -2), (at(121.0, 206), 12, 0), (at(122.5, 211.4), -12, 3), (at(124.6, 215.4), 7, -1)):    # te sigue con la mirada
         move_at(pup, k, dx, dy, .4, SINE_OUT)
-    for k in (120.5, 124, 124.5):                            # parpadea
+    for k in (at(120.5, 205), at(124, 217.4), at(124.5, 218.4)):                            # parpadea
         move_at(lid, k, 0, -32, .16, EASE_IN)
         move_at(lid, k + .2, 0, 32, .22, SINE_OUT)
     ac = L.new_group()
     put(1764, x, 190 - 430, C_HIDE, sx=.2, sy=.2, layer=B5, z=-59, **lay.plane(g, ac).kw())
-    scene_loop(lambda a: pingpong(sec(1), lambda q: scale(head, ac, 1.045, sec(1), group=q, easing=SINE_IN_OUT),
-                                  lambda q: scale(head, ac, 1 / 1.045, sec(1), group=q, easing=SINE_IN_OUT), kick_x=a), 112, 126)
+    scene_loop(lambda a: pingpong(mus(1), lambda q: scale(head, ac, 1.045, mus(1), group=q, easing=SINE_IN_OUT),
+                                  lambda q: scale(head, ac, 1 / 1.045, mus(1), group=q, easing=SINE_IN_OUT), kick_x=a), at(112, 191), at(126, 219))
     # se encoge, dispara y deja su tinta
-    move_at(lid, 126.0, 0, -14, .3)
-    move_at(g, 126.0, 0, -44, 1.0, SINE_IN_OUT)
-    move_at(g, 127.0, 60, 620, 1.3, EASE_IN)
+    huye = at(127.0, 221.0)
+    move_at(lid, huye - 1.0, 0, -14, .3)
+    move_at(g, huye - 1.0, 0, -44, 1.0, SINE_IN_OUT)
+    move_at(g, huye, 60, 620, 1.3, EASE_IN)
     for i in range(7):
         gi, gc = L.new_group(), L.new_group()
         a = i * .9
@@ -747,10 +783,10 @@ def scene_pulpo():
                 o[2], o[3] = round(ix + (o[2] - ix) * .1, 3), round(iy + (o[3] - iy) * .1, 3)
                 o[128], o[129] = round(o[128] * .1, 4), round(o[129] * .1, 4)
         alpha(gi, 0, 0, x=P0)
-        alpha(gi, 1, .02, x=X(127.15 + .06 * i))
-        scale(gi, gc, 14, .55, x=X(127.15 + .06 * i), easing=EXPO_OUT)
-        move(gi, 50 * math.cos(a), 30 * math.sin(a) - 20, 1.3, x=X(127.2 + .06 * i), easing=SINE_OUT)
-        alpha(gi, 0, .8, x=X(128.3 + .1 * i))
+        alpha(gi, 1, .02, x=X(huye + (.15 + .06 * i)))
+        scale(gi, gc, 14, .55, x=X(huye + (.15 + .06 * i)), easing=EXPO_OUT)
+        move(gi, 50 * math.cos(a), 30 * math.sin(a) - 20, 1.3, x=X(huye + (.2 + .06 * i)), easing=SINE_OUT)
+        alpha(gi, 0, .8, x=X(huye + (1.3 + .1 * i)))
 
 
 # ============================== 128-160: la fosa ==============================
@@ -802,8 +838,9 @@ def scene_fosa():
             vent_plume(medio, rel, y, s, 128, 160, i)
     fijo = Layer("chispas", 128, 160, enter="cut", exit="cut")
     plankton(fijo, 128, 160, n=26, ch=C_WARM, d=(2, 5), groups=3)
-    # chorros que levantan las rocas (beats 131.75 y 135.3)
-    for k, x in ((131.75, X(132)), (135.3, X(135.35))):
+    # chorros que levantan las rocas
+    for k, x in ((131.75, X(132)), (135.3, X(135.35))) if SONG == "close" else [
+            (at(0, s["geyser"]), (s["x0"] + s["x1"]) / 2) for s in CTX["c"].structs if s.get("geyser")]:
         for j in range(4):
             g = L.new_group()
             for _ in range(5):
@@ -871,15 +908,17 @@ def scene_cazador():
     move(body, -300, 0, 0, x=P0)
     move_at(body, 160.1, 250, 0, 3)                          # entra
     move_at(body, 176, 56, 0, 2)                             # acelera: casi te alcanza
-    move_at(body, 190.6, 70, 0, .8, EASE_IN)                 # último mordisco... falla
-    move_at(body, 191.5, -520, -60, 2, EASE_IN)
-    scene_loop(lambda q: bob(body, 14, sec(2), kick_x=q), 163, 190)
-    scene_loop(lambda q: bob(lure, -16, sec(1.5), dx=10, kick_x=q), 160.5, 191)
-    for k in list(range(162, 176, 2)) + list(range(177, 190)):    # muerde
+    ult = at(191.2, 289.3)                                    # último mordisco... falla
+    move_at(body, ult - .6, 70, 0, .8, EASE_IN)
+    move_at(body, ult + .3, -520, -60, 2, EASE_IN)
+    scene_loop(lambda q: bob(body, 14, mus(2), kick_x=q), 163, 190)
+    scene_loop(lambda q: bob(lure, -16, mus(1.5), dx=10, kick_x=q), 160.5, 191)
+    for k in (list(range(162, 176, 2)) + list(range(177, 190)) if SONG == "close" else      # muerde en cada golpe del bombo
+              [at(0, q) for q in (*range(262, 274, 2), *range(276, 284, 2), *range(284, 289))]):
         move(jaw, 0, 52, .1, x=X(k - .22), easing=EASE_IN)
         move(jaw, 0, -52, .24, x=X(k + .08), easing=SINE_OUT)
-    move(jaw, 0, 60, .1, x=X(191.2), easing=EASE_IN)
-    for k, st, d in ((160.1, 4, .5), (176, 5, .5), (191.4, 6, .35)):
+    move(jaw, 0, 60, .1, x=X(ult), easing=EASE_IN)
+    for k, st, d in ((160.1, 4, .5), (176, 5, .5), (ult + .2, 6, .35)):
         shake(st, d, X(k))
     # el agua pasa volando
     for i in range(4):
@@ -910,7 +949,7 @@ def scene_ballenas():
     plankton(fijo, 193, 220, n=34, ch=C_LIFE, d=(2, 4), groups=4)
     bubbles(medio, [(420, 20), (980, 20), (1500, 20)], 194, 219)
     # la almeja del camino de abajo
-    x = X(205.75)
+    x = X(205.75) if SONG == "close" else next(i["x"] for i in CTX["c"].world.items if i.get("event") == "perla") - 4
     kw = {"layer": B2, "z": 1}
     dome(x + 34, 0, 86, 26, C_ROCKM, **kw)
     poly(spline([(x - 8, 6), (x - 6, 34), (x + 22, 58), (x + 58, 60), (x + 78, 36), (x + 76, 10)], 2), C_ROCKD, **{**kw, "z": 0})
@@ -921,7 +960,7 @@ def scene_ballenas():
 
 def scene_ojo():
     """219-224: casi silencio. Algo enorme abre un ojo en la oscuridad y te mira pasar."""
-    lay = Layer("el ojo", 219, 224, enter="cut", exit="cut")
+    lay = Layer("el ojo", at(219, 312.5), 224, enter="cut", exit="cut")
     all_, up, dn, iris = (L.new_group() for _ in range(4))
     x, y = lay.bx(430), 160
     kw = {"layer": B5, **lay.plane(all_).kw()}
@@ -940,17 +979,18 @@ def scene_ojo():
         n = 12
         edge = [(x - 200 + 400 * i / n, y - d * 6 + d * 22 * math.cos((i / n - .5) * math.pi)) for i in range(n + 1)]
         for a, b in zip(edge, edge[1:]):
-            poly([(a[0], y + d * 190), (b[0], y + d * 190), b, a], C_LID, z=-2, grow=.4, **k_)
+            poly([(a[0], y + d * 190), (b[0], y + d * 190), b, a], C_LID, z=-2, grow=.4 if SONG == "close" else 1.6, **k_)
         line(edge, C_L1, w=4, z=-1, **k_)
     alpha(all_, 0, 0, x=P0)
-    alpha(all_, 1, sec(.8), x=X(219.3))
-    move_at(up, 220.3, 0, 76, .8, SINE_OUT)
-    move_at(dn, 220.3, 0, -66, .8, SINE_OUT)
-    move_at(iris, 221.3, -52, 0, .35, SINE_IN_OUT)           # te busca
-    move_at(iris, 222.2, 66, -4, .4, SINE_IN_OUT)
-    move_at(up, 223.25, 0, -76, .35, EASE_IN)
-    move_at(dn, 223.25, 0, 66, .35, EASE_IN)
-    alpha(all_, 0, .08, x=X(223.75))
+    abre, cierra = at(220.3, 314.5), at(223.25, 318.8)        # con la segunda canción se abre en la última nota y todo se calla
+    alpha(all_, 1, sec(.8 if SONG == "close" else .25), x=X(abre - (1.0 if SONG == "close" else .3)))
+    move_at(up, abre, 0, 76, .8, SINE_OUT)
+    move_at(dn, abre, 0, -66, .8, SINE_OUT)
+    move_at(iris, at(221.3, 316), -52, 0, .35, SINE_IN_OUT)    # te busca
+    move_at(iris, at(222.2, 317.4), 66, -4, .4, SINE_IN_OUT)
+    move_at(up, cierra, 0, -76, .35, EASE_IN)
+    move_at(dn, cierra, 0, 66, .35, EASE_IN)
+    alpha(all_, 0, .08, x=X(cierra + .5))
 
 
 # ============================== 224-256: la caverna de cristal ==============================
@@ -980,10 +1020,11 @@ def scene_cristal():
         i += 1
     for i, g in enumerate(lit):
         alpha(g, .25, 0, x=P0)
-    for q in range(225, 256):                                # la luz corre de un racimo a otro
+    notas = list(range(225, 256)) if SONG == "close" else [at(0, p + 1.5 + j) for p in (320, 336) for j in (*range(10), 12.5)]
+    for q, k in enumerate(notas, 225):                       # la luz corre de un racimo a otro, nota por nota
         g = lit[q % 3]
-        alpha(g, 1, .05, x=X(q))
-        alpha(g, .25, sec(1.6), x=X(q + .12))
+        alpha(g, 1, .05, x=X(k))
+        alpha(g, .25, sec(1.6), x=X(k + .12))
     medio = Layer("cristales", 224, 256, mod=.7, enter="wave", enter_beats=2.4, order="center", ease=BACK_OUT, exit="sink", exit_beats=1.5)
     a, b = medio.span()
     x, i = a, 0
@@ -999,8 +1040,8 @@ def scene_cristal():
         sparkle(fijo.bx(rng.uniform(0, 780)), rng.uniform(20, 330), rng.uniform(7, 17), C_WHITE if i % 3 else C_LIFE, layer=B4, z=3, **fijo.plane(gs[i % 4]).kw())
     for i, g in enumerate(gs):
         alpha(g, 0, 0, x=P0)
-        scene_loop(lambda q, g=g, i=i: pingpong(sec(1), lambda a_: alpha(g, 1, .12, group=a_), lambda a_: alpha(g, 0, .4, group=a_), kick_x=q,
-                                                kick_delay=sec(.5) * i), 224, 256)
+        scene_loop(lambda q, g=g, i=i: pingpong(mus(1), lambda a_: alpha(g, 1, .12, group=a_), lambda a_: alpha(g, 0, .4, group=a_), kick_x=q,
+                                                kick_delay=mus(.5) * i), 224, 256)
     ground_detail(224.5, 256, "rock")
 
 
@@ -1030,7 +1071,7 @@ def scene_ascenso():
         d = L.new_group()
         dolphin(fijo.bx(rel - 900), y, s, C_L4, C_L1, rot=rot, layer=B3, z=2, **fijo.plane(d).kw())
         move_at(d, 272.3 + .6 * i, 900, 0, 3.5, SINE_OUT)
-        scene_loop(lambda q, d=d, i=i: bob(d, 44 - 6 * i, sec(1.5) + .06 * i, kick_x=q), 273 + i * .4, 286.5)
+        scene_loop(lambda q, d=d, i=i: bob(d, 44 - 6 * i, mus(1) * (1.5 if SONG == "close" else 1) + .06 * i, kick_x=q), 273 + i * .4, 286.5)
         move_at(d, 286, 300, 260, 2.2, EASE_IN)
     # la superficie, vista desde abajo, se acerca
     sup = Layer("superficie", 270, 288, enter="cut", exit="cut")
@@ -1092,20 +1133,22 @@ def scene_amanecer():
         alpha(g, 0, .3, x=X(289.7))
     # la ballena que te llevó se despide con un salto
     bal, tail = L.new_group(), L.new_group()
-    adios = Layer("ballena que salta", 298, 312, enter="cut", exit="cut")
+    adios = Layer("ballena que salta", at(298, 404), at(312, 418), enter="cut", exit="cut")
     whale(adios.bx(560), -160, .66, C_TOWN, C_TOP, C_COAST, flip=True, tail=tail, fin=None, detail=False, layer=B5, z=-34, **adios.plane(bal).kw())
-    move_at(bal, 303.0, -80, 300, 2.1, SINE_OUT)
-    move_at(bal, 305.1, -80, -340, 2.1, EASE_IN)
+    sale = at(303.0, 407.4)                                   # con la segunda canción cae de panza en el golpe de 414
+    move_at(bal, sale, -80, 300, 2.1, SINE_OUT)
+    move_at(bal, sale + 2.1, -80, -340, 2.1, EASE_IN)
     for i in range(4):
         g = L.new_group()
         for _ in range(5):
             r = rng.uniform(5, 12)
             oval(adios.bx(452 + rng.uniform(-60, 60)), 64 + rng.uniform(-6, 12), r, r, C_FOAM, layer=B5, z=-26, **adios.plane(g).kw())
         alpha(g, 0, 0, x=P0)
-        alpha(g, 1, .03, x=X(306.5))
-        move(g, rng.uniform(-60, 60), rng.uniform(46, 96), .35, x=X(306.5), easing=SINE_OUT)
-        move(g, 0, -110, .5, x=X(307.25), easing=EASE_IN)
-        alpha(g, 0, .2, x=X(308))
+        cae = sale + 3.5
+        alpha(g, 1, .03, x=X(cae))
+        move(g, rng.uniform(-60, 60), rng.uniform(46, 96), .35, x=X(cae), easing=SINE_OUT)
+        move(g, 0, -110, .5, x=X(cae + .75), easing=EASE_IN)
+        alpha(g, 0, .2, x=X(cae + 1.5))
     # olas al frente
     for j, (dy, ch, z, amp) in enumerate(((7, C_SEAL, 11, 18), (2, C_SEA, 12, -22))):
         g = L.new_group()
@@ -1117,7 +1160,8 @@ def scene_amanecer():
         scene_loop(lambda q, g=g, amp=amp, j=j: bob(g, 2, 1.2 + .25 * j, dx=amp, kick_x=q), 288, 318)
     ground_detail(288.5, 318, "wave")
     # el título sale del agua
-    title(lay, 146, C_TITLE, C_FOAMC, 310.5)
+    # con la segunda canción la última letra sale en el último golpe
+    title(lay, 146, C_TITLE, C_FOAMC, [at(310.5 + .5 * i, k) for i, k in enumerate((412.9, 413.9, 414.9, 415.7, 416.5, 417.4))])
 
 
 def coda(c):
@@ -1126,7 +1170,7 @@ def coda(c):
     Un objeto más lejos alargaría el nivel (y se saldría de la canción), así que este tramo se guarda
     atrás y abajo, y un trigger lo pone en su lugar antes de que se vea."""
     import ab_look as LK
-    back, k_on, k_last = 900.0, 312.0, 317.9
+    back, k_on, k_last = 900.0, at(312.0, 422), at(317.9, 429.1)
     s = max((q for q in c.structs if q["role"] == "pier2"), key=lambda q: q["x1"])
     x0, y = s["x1"], s["top"] * 30.0
     g, gw = L.new_group(), L.new_group()
@@ -1166,6 +1210,8 @@ def camera_and_accents():
                         (127.6, 1.08, 2), (143.4, .96, 1), (159.4, 1.0, .5), (175.8, .93, 1.5), (191.6, .84, 4), (208, .9, 4), (218.6, 1.04, 3),
                         (224.02, .95, .6), (239.6, .96, 1), (255.8, .94, 1), (271.6, .88, 1.2), (286.4, 1.0, 1.5), (300, .92, 6), (310, .97, 5)):
         zoom(z, sec(beats), X(k))
+    if SONG != "close":
+        return accents_orbit()
     # acentos: pocos y donde la canción pega
     for k in range(33, 64):                                  # el agua late suave con el bombo
         if k % 2:
@@ -1180,6 +1226,32 @@ def camera_and_accents():
             pulse_hsv(C_TOP, hsv(s=.85, v=1.22), .02, .02, .28, x=X(k))
     for k in (32, 64, 80, 128, 144, 240):
         shake(3, .22, X(k))
+
+
+RIFF = (0, 2.5, 4, 5.5, 7)          # dónde pega el riff de la introducción, cada 8 beats
+NOTAS = [3.5 + j for j in range(10)]    # la melodía de B: diez notas a contratiempo por frase de 16 beats
+
+
+def accents_orbit():
+    """El latido del agua en la canción 80273: el riff al principio, el bombo en las partes A y C, la melodía en las B."""
+    def late(ch, ks, h, d=.3, fuerte=None):
+        for k in ks:
+            pulse_hsv(ch, fuerte if fuerte and k in fuerte_en else h, .02, .02, d, x=X(at(0, k)))
+    fuerte_en: set = set()
+    late(C_TOP, [b + r for b in (-2, 6, 14, 22) for r in RIFF if b + r < 30], hsv(s=.9, v=1.1), .4)
+    for p in (30, 46, 62, 78):                               # arrecife
+        fuerte_en.update((p + 3.5, p + 7.5, p + 11.5))
+    late(C_TOP, [p + n for p in (30, 46, 62, 78) for n in NOTAS], hsv(s=.88, v=1.12), .26, fuerte=hsv(s=.8, v=1.24))
+    late(C_WARM, range(96, 160, 2), hsv(s=.85, v=1.22), .34)    # barco: los faroles laten con el bombo
+    late(C_LIFE2, [p + n for p in (158, 174, 190, 206) for n in NOTAS], hsv(s=.8, v=1.3), .3)
+    late(C_WARM, range(226, 258, 2), hsv(s=.9, v=1.3), .4)      # fosa: la lava
+    late(C_TOP, [*range(260, 274, 2), *range(274, 290)], hsv(s=1, v=1.5), .24)
+    late(C_TOP, [p + n for p in (286, 302) for n in NOTAS], hsv(s=.9, v=1.16), .4)
+    late(C_TOP, [p + n for p in (318, 334) for n in NOTAS], hsv(s=.85, v=1.26), .28)
+    late(C_TOP, range(352, 398, 2), hsv(s=.85, v=1.22), .3)
+    late(C_TOP, [*range(400, 414, 2), 414, 416.5, 418], hsv(s=.9, v=1.08), .5)
+    for k, st in ((33.5, 3), (64, 3), (96, 3), (128, 3), (224, 4), (242, 3), (336, 3), (376, 3), (414, 2)):
+        shake(st, .22, X(at(0, k)))
 
 
 def pulse_hsv(ch, h, a, b, c, x):
@@ -1221,6 +1293,7 @@ def scene_channels():
 
 
 def build_all(c):
+    CTX["c"] = c
     AK.SEE_THROUGH.update((C_RISE, C_LURE, C_LUREG, C_INKC))  # translúcidos: sus piezas no se parten (se verían rayas)
     scene_channels()
     CURT.update(curtain_setup())
