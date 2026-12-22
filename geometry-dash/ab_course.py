@@ -141,6 +141,13 @@ class Course:
         w = C * (n - 1) / 2
         return self.spikes(c - w, c + w, **({"y": y} if y is not None else {}), **kw)
 
+    def canto(self, k, h):
+        """Pico en la punta de la plataforma donde estás: hay que brincar, no dejarse caer caminando."""
+        x1 = max(it["x"] for it in self.world.items if it["id"] == ph.BLOCK and abs(it["y"] - (h * C - 15)) < 1
+                 and self.p.x - 30 < it["x"] < X(k) + 130) + 15
+        s = next(s for s in self.structs if s["top"] == h and abs(s["x1"] - x1) < 2)
+        self.item(ph.SPIKE, x1 - 15, h * C + 15, canto=s["id"])
+
     def hz(self, k0, k1, h=0, up=False, step=C, **kw):
         """Peligros sobre una superficie entre dos beats: h = altura de la superficie (bloques)."""
         y = h * C - 15 if up else h * C + 15
@@ -213,7 +220,7 @@ class Course:
         """Portales, velocidades y pads por los que el jugador pasó sin tocarlos."""
         must = set(ph.PORTALS) | set(ph.SPEED_IDS) | {ph.MINI_SIZE, ph.NORMAL_SIZE, ph.GRAV_UP, ph.GRAV_DOWN}
         return [(round(K(it["x"]), 2), it["id"], it["y"]) for i, it in enumerate(self.world.items)
-                if it["id"] in must and it["x"] < self.p.x - 60 and i not in self.p.used]
+                if it["id"] in must and not it.get("oculto") and it["x"] < self.p.x - 60 and i not in self.p.used]
 
     # ------------------------------------------------------------------ alrededor de lo ya volado
     def ys(self, k0, k1):
@@ -260,14 +267,16 @@ class Course:
         self.to(k + 0.08)
         return self
 
-    def tele(self, k, h, until, role="crystal", depth=1, hold=2, **kw):
+    def tele(self, k, h, until, role="crystal", depth=1, hold=2, tope=False, **kw):
         """Araña: en el beat k salta de golpe a una repisa cuya cara está a la altura h."""
         self.to(k)
         v = self.vf()
         hang = self.p.g > 0
         x0 = self.p.x - 7 * v - 15
-        n = int(math.ceil((X(until) + 7 * v + 15 - x0) / C))
+        n = int(math.ceil((X(until) + 7 * v + 15 - x0) / C)) 
         s = self.struct(x0, n, h, depth=depth, role=role, hang=hang, **kw)
+        if tope:                                             # pico en la punta: no se vale quedarse deslizando
+            self.item(ph.SPIKE, s["x1"] - 15, h * C + (-15 if hang else 15), flip=hang)
         self.click(k, hold, "araña")
         return s
 

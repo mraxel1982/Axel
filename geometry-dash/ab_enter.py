@@ -89,7 +89,11 @@ def _news(i0):
     return [o for o in L.objects[i0:] if o.get(36) != 1]
 
 
-def _latest(objs, beats):
+PELIGRO = SETTLE if SONG == "close" else .5     # los peligros se ven quietos medio segundo antes de que llegues
+INICIO = .05 if SONG == "close" else ab_song.K(8) / R      # lo más temprano que puede empezar algo
+
+
+def _latest(objs, beats, settle=None):
     """Último beat en que puede empezar para quedar quieta a tiempo."""
     left = 1e9
     for o in objs:
@@ -97,7 +101,7 @@ def _latest(objs, beats):
         w, h = HALF_SIZE.get(o[1], (15, 15))
         a = math.radians(o.get(6, 0))
         left = min(left, x - abs(w * sx * math.cos(a)) - abs(h * sy * math.sin(a)))
-    return K(left) - SETTLE / SPB - beats, left
+    return K(left) - (settle or SETTLE) / SPB - beats, left
 
 
 HALF_SIZE = {1764: (4, 4), 1202: (15, 1.5), 1836: (7.5, 7.5), 1888: (8, 8), 1886: (8, 8), 1887: (8, 8)}   # los brillos cuentan por su centro
@@ -113,8 +117,9 @@ class part:
 
     ease_x distinto de ease: la pieza viaja en curva (dos movimientos a la vez)."""
 
-    def __init__(self, dx=0.0, dy=0.0, k=0.0, beats=.6, ease=BACK_OUT, ease_x=None, free=False, what=""):
+    def __init__(self, dx=0.0, dy=0.0, k=0.0, beats=.6, ease=BACK_OUT, ease_x=None, free=False, what="", settle=None):
         self.a = (dx, dy, k, beats, ease, ease_x, free, what)
+        self.settle = settle
 
     def __enter__(self):
         self.i0 = len(L.objects)
@@ -129,11 +134,11 @@ class part:
         if not objs:
             return False
         _keep(objs)
-        last, left = _latest(objs, beats)
+        last, left = _latest(objs, beats, self.settle)
         k = SY.on_hit(k, beats, ease, 1e9 if free else last, R)
         if not free:
             k = min(k, last)
-        k = max(k, .05)
+        k = max(k, INICIO)
         LOG.append((k, k + beats, left, what or "pieza", free))
         g = self.g = L.new_group()
         for o in objs:
@@ -151,8 +156,9 @@ class part:
 class grow:
     """with grow(cx, cy, k): lo de adentro crece desde el punto (cx, cy) (parejo, sin deformarse)."""
 
-    def __init__(self, cx, cy, k=0.0, beats=.55, ease=BACK_OUT, s0=.08, free=False, groups=None, what=""):
+    def __init__(self, cx, cy, k=0.0, beats=.55, ease=BACK_OUT, s0=.08, free=False, groups=None, what="", settle=None):
         self.a = (cx, cy, k, beats, ease, s0, free, groups or [], what)
+        self.settle = settle
 
     def __enter__(self):
         self.i0 = len(L.objects)
@@ -167,11 +173,11 @@ class grow:
         if not objs:
             return False
         _keep(objs)
-        last, left = _latest(objs, beats)
+        last, left = _latest(objs, beats, self.settle)
         k = SY.on_hit(k, beats, ease, 1e9 if free else last, R)
         if not free:
             k = min(k, last)
-        k = max(k, .05)
+        k = max(k, INICIO)
         LOG.append((k, k + beats, left, what or "brote", free))
         g, ga = L.new_group(), L.new_group()
         for o in objs:

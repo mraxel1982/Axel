@@ -80,7 +80,13 @@ python3 abismo.py orbit                    # genera ABISMO_ORBIT_V2.gmd
 ABISMO_SONG=orbit python3 ab_check.py      # juega el nivel completo y mide cada toque
 ```
 
-**Estado de pruebas:** pasa completo en el simulador, con las 3 monedas; el toque más justo deja unos 0.13 s de margen. Todavía
+`ab_shortcut.py` busca atajos: prueba miles de maneras de jugar y avisa qué tramos se pasan casi sin tocar. Con él se cerraron
+el piso y el techo donde se podía correr por debajo de los muelles o pegado arriba (función `cerrar`). En las puntas de
+varios muelles hay tablas rotas para que no te bajes caminando (`canto`), y cada portal tiene copias que no se ven, de piso a
+techo, para que nadie lo esquive y se siga volando (`respaldos`). Los peligros quedan a la
+vista por lo menos medio segundo antes de que llegues; los primeros cangrejos, 0.8 s.
+
+**Estado de pruebas:** pasa completo en el simulador, con las 3 monedas; el toque más justo deja unos 0.12 s de margen. Todavía
 no se ha probado dentro del juego.
 
 ## CLOSE TO ME (antes V3 ULTIMATE REMASTER)

@@ -111,7 +111,7 @@ class World:
             self.add(it)
 
     def add(self, it):
-        w, h = BOX[it["id"]]
+        w, h = (v * it.get("s", 1) for v in BOX[it["id"]])
         if it["id"] in (BLOCK, SPIKE, SMALL):
             w += 2 * self.inflate
             h += 2 * self.inflate

@@ -73,7 +73,11 @@ def place_items(c):
         if oid == ph.ORB_ID["toggle"]:
             o[51] = EVENT_GROUP.setdefault(it["event"], L.new_group())
             o[56] = 1
-        if it.get("role") in ("jelly", "lily"):
+        if it.get("oculto"):                                 # copia de respaldo de un portal: funciona pero no se ve
+            o[135] = 1
+            if it.get("s"):
+                o[128] = o[129] = it["s"]
+        if it.get("oculto") or it.get("role") in ("jelly", "lily"):
             groups = groups + [hidden_pads]
         if groups:
             o[57] = groups
@@ -1034,13 +1038,13 @@ def urchin(x, y, r, ch, chl, chd, n=11 if SONG == "close" else 8, **kw):
     oval(x - r * .16, y + r * .18, r * .34, r * .3, chl, z=z + 2, **kw)
 
 
-def spike_shape(kind, x, y, up, s, kw):
+def spike_shape(kind, x, y, up, s, kw, simple=False):
     """(x, y) = centro del pico de 30x30; up: la punta apunta hacia arriba."""
     d = 1 if up else -1
     base = y - d * 15
     k = {**kw, "layer": B1}
     if kind == "urchin":
-        urchin(x, base + d * 13 * s, 17 * s, C_HAZ, C_HAZL, C_HAZD, z=6, **k)
+        urchin(x, base + d * 13 * s, 17 * s, C_HAZ, C_HAZL, C_HAZD, z=6, **k, **({"n": 6} if simple else {}))
     elif kind == "firecoral":                                # ramas afiladas
         for dx, h, lean in ((-9, 20, -5), (0, 30, 1), (9, 23, 6)):
             tri3((x + dx - 5, base), (x + dx + 5, base), (x + dx + lean, base + d * h * s), C_HAZ, z=6, **k)
@@ -1061,6 +1065,8 @@ def spike_shape(kind, x, y, up, s, kw):
         glow(x, base + d * 6, 56, 44, C_WARMG, z=5, **k)
     elif kind == "gem":
         crystal(x, base, 31 * s, 17, C_HAZ, C_HAZL, C_HAZD, up=up, z=7, **k)
+        if simple:
+            return
         crystal(x - 9, base, 19, 10, C_HAZ, C_HAZL, C_HAZD, lean=-.3, up=up, z=5, **k)
         crystal(x + 9, base, 22, 10, C_HAZ, C_HAZL, C_HAZD, lean=.28, up=up, z=5, **k)
     elif kind == "barnacle":
@@ -1104,23 +1110,25 @@ def lava(x0, x1):
 def crab(x, y, **kw):
     """El primer obstáculo: un cangrejo."""
     k = {**kw, "layer": B1}
+    # con la segunda canción es lo primero que ves: va de color vivo para que no se pierda en el agua
+    cuerpo, claro = (C_HAZ, C_HAZL) if SONG == "close" else (C_LIFE, C_LIFEL)
     for d in (-1, 1):
         for i in range(3):
-            line([(x + d * 9, y + 9 - i * 2), (x + d * (15 + i * 2), y + 11 - i * 3), (x + d * (17 + i * 3), y)], C_HAZL, w=2, z=6, **k)
-        line([(x + d * 11, y + 13), (x + d * 17, y + 20)], C_HAZL, w=3, z=6, **k)
-        poly([(x + d * 14, y + 19), (x + d * 13, y + 30), (x + d * 17, y + 25), (x + d * 22, y + 29), (x + d * 21, y + 19)], C_HAZL, z=7, **k)
-        seg(x + d * 4, y + 15, x + d * 5, y + 24, C_HAZL, thick=.7, z=6, **k)
+            line([(x + d * 9, y + 9 - i * 2), (x + d * (15 + i * 2), y + 11 - i * 3), (x + d * (17 + i * 3), y)], claro, w=2, z=6, **k)
+        line([(x + d * 11, y + 13), (x + d * 17, y + 20)], claro, w=3, z=6, **k)
+        poly([(x + d * 14, y + 19), (x + d * 13, y + 30), (x + d * 17, y + 25), (x + d * 22, y + 29), (x + d * 21, y + 19)], claro, z=7, **k)
+        seg(x + d * 4, y + 15, x + d * 5, y + 24, claro, thick=.7, z=6, **k)
         oval(x + d * 5, y + 25, 6, 6, C_WHITE, z=8, **k)
         oval(x + d * 5.6, y + 25, 2.8, 3.2, C_INK, z=9, **k)
-    ell(x, y + 11, 29, 17, C_HAZ, z=7, **k)
-    line([(x - 5, y + 8), (x, y + 6), (x + 5, y + 8)], C_HAZL, w=1.6, z=8, **k)
+    ell(x, y + 11, 29, 17, cuerpo, z=7, **k)
+    line([(x - 5, y + 8), (x, y + 6), (x + 5, y + 8)], claro, w=1.6, z=8, **k)
 
 
 def style_spikes(c):
     """Cada zona tiene sus peligros; las filas largas mezclan formas y tamaños sin repetir en orden."""
     kinds = [(10, ("crab",)), (32, ("splinter", "urchin", "splinter")), (64, ("urchin", "firecoral", "urchin")), (80, ("splinter", "urchin")),
              (96, ("iron",)), (128, ("urchin", "firecoral")), (160, ("obsidian",)), (224, ("urchin", "firecoral", "urchin")), (256, ("gem",)),
-             (290, ("urchin", "firecoral", "urchin")), (330, ("fin",))]
+             (290, ("urchin", "firecoral", "urchin")), (330, ("fin",) if SONG == "close" else ("fin", "urchin"))]
     prev, n_sp = None, 0
     row = [i["x"] for i in c.world.items if i["id"] == ph.SPIKE and LAVA[0] < K(i["x"]) < LAVA[1] and not i.get("flip") and not i.get("role")]
     lava(min(row), max(row))
@@ -1129,6 +1137,7 @@ def style_spikes(c):
     tips = [i for i in c.world.items if i["id"] in (ph.SPIKE, ph.SMALL)]
     con = [i for i in tips if i.get("role") not in TIPPED]
     sin = [i for i in tips if i.get("role") in TIPPED and solo(i)]
+    juntos = {(round(i["fx"], 1), i["fy"]): i for i in con if i.get("cierre") == 2}
     for it in sorted(con, key=lambda i: i["x"]) + sorted(sin, key=lambda i: i["x"]):
         lk, x, y = K(it["x"]), it["fx"], it["fy"]
         k = zone(lk)
@@ -1136,26 +1145,47 @@ def style_spikes(c):
         up = not it.get("flip")
         yb = y - (15 if up else -15)
         if it["id"] == ph.SMALL:
-            with grow(x, y - (6 if up else -6), slot(x) + .75, .45, BACK_OUT, groups=it["fg"], what="percebe"):
+            with grow(x, y - (6 if up else -6), slot(x) + .75, .45, BACK_OUT, groups=it["fg"], what="percebe", settle=EN.PELIGRO):
                 spike_shape("barnacle", x, y + (9 if up else -9), up, 1, kw)
             continue
         if LAVA[0] < lk < LAVA[1] and up and it.get("role") is None:
             continue                                         # esa fila es un río de lava (ver lava())
+        if it.get("cierre") == 2:
+            continue                                         # se dibuja con su pareja
+        otro = juntos.get((round(x + 30, 1), y)) if it.get("cierre") else None
         opts = next(v for lim, v in kinds if k < lim)
         kind = rng.choice([o for o in opts if o != prev] or opts) if len(set(opts)) > 1 and rng.random() < .7 else rng.choice(opts)
         prev = kind
         if kind == "crab":                                   # el cangrejo sale caminando de lado y se asoma
-            with part(74, -58, slot(x) + .25, 1.1, BACK_OUT, SINE_OUT, what="cangrejo", free=SONG != "close" and x < 760):
+            with part(74, -58, slot(x) + .25, 1.1, BACK_OUT, SINE_OUT, what="cangrejo", settle=None if SONG == "close" else .8):
                 crab(x, y - 15, **kw)
             continue
         if not up and kind in ("urchin", "firecoral") and k < 64:
             kind = "stalactite"
+        if it.get("canto") is not None:                      # en la punta de una plataforma: tablas rotas o coral, y se cae con ella
+            s, objs = next(p for p in SY.PARTS if p[0]["id"] == it["canto"])
+            i0 = len(L.objects)
+            with grow(x, yb, slot(x, .125) + .7, .5, BACK_OUT, what="pico", settle=EN.PELIGRO):
+                spike_shape("firecoral" if s["role"] == "turtle" else "splinter", x, y, up, 1, kw)
+            objs.extend(o for o in L.objects[i0:] if o.get(36) != 1)
+            continue
         size = rng.uniform(.9, 1.5) if kind == "gem" else rng.uniform(.88, 1.1)
         if kind == "fin":                                    # la aleta llega cortando el agua
-            with part(130, -8, slot(x) + .1, 1.2, SINE_OUT, what="aleta"):
+            with part(130, -8, slot(x) + .1, 1.2, SINE_OUT, what="aleta", settle=EN.PELIGRO):
                 spike_shape(kind, x, y, up, size, kw)
+            if otro:
+                with grow(x + 30, yb, slot(x, .125) + .7, .5, BACK_OUT, what="pico", settle=EN.PELIGRO):
+                    spike_shape("urchin", x + 30, y, up, .95, kw, simple=True)
             continue
-        with grow(x, yb, slot(x, .125) + .7 + .125 * (n_sp % 3), .5, BACK_OUT, groups=it["fg"], what="pico"):
+        if it.get("cierre"):                                 # los que cierran atajos: más sencillos, y cada pareja entra junta
+            kind = "firecoral" if kind == "urchin" and rng.random() < .5 and up else kind
+            with grow(x + (15 if otro else 0), yb, slot(x, .125) + .7, .5, BACK_OUT, what="pico", settle=EN.PELIGRO):
+                spike_shape(kind, x, y, up, size, kw, simple=True)
+                if otro:
+                    k2 = {"urchin": "firecoral" if up else "urchin", "firecoral": "urchin"}.get(kind, kind)
+                    spike_shape(k2, x + 30, y, up, size * .92, kw, simple=True)
+            continue
+        with grow(x, yb, slot(x, .125) + .7 + .125 * (n_sp % 3), .5, BACK_OUT, groups=it["fg"], what="pico", settle=EN.PELIGRO):
             spike_shape(kind, x, y, up, size, kw)
         n_sp += 1
 
@@ -1165,6 +1195,8 @@ def style_orbs(c):
     """Cada orbe viaja dentro de una burbuja que revienta al tocarla."""
     for it in c.world.items:
         x, y = it["fx"], it["fy"]
+        if it.get("oculto"):
+            continue
         if it["id"] in ph.ORBS:
             g, gb = L.new_group(), L.new_group()
             extra = it["fg"]

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import ab_physics as ph
 from ab_course import Course, mv
-from ab_song import X, T, K, SPB
+from ab_song import X, T, K, SPB, speed_at
 
 
 def mvs(k, beats, *a, **kw):
@@ -71,6 +71,8 @@ def muelle(c: Course):
         c.under(23, 24.43, 1)
         q = c.predict(k=23.7)
         c.coin(1, q.x, q.y + 6)
+        c.click(25.5)
+        c.under(25.5, 26.93, 1)
         c.pad(27.9, "red")
     c.click(24.5)
     c.land(5, until=26, role="pier")
@@ -373,6 +375,7 @@ def ballenas(c: Course):
     c.click(301.5)
     c.orb(302.5, "black")
     c.land(3, until=304.5, role="turtle")
+    c.canto(304.5, 3)
     c.click(304.5)
     c.land(5, until=305.5, role="turtle")
     c.click(305.5)
@@ -391,11 +394,13 @@ def ballenas(c: Course):
         c.orb(302.25, "toggle", event="perla")
         q = c.predict(k=305.25)
         c.item(ph.COIN, q.x, q.y + 110, coin=3, anim=[mv(0, 2.1, 0, -110, "io", ev="perla")], role="clam")
+        c.click(305.1); c.under(305.1, 306.5, 1)
         c.click(306.5)
         q = c.predict(h=1)
         n = int((fin["x0"] - q.x + 34) // 30)
         c.struct(fin["x0"] - 30 * n, n, 1, role="turtle", anim=[mv(308.4, 1, 0, 90, "sine")])
     c.branch(f, fondo, 310.5)
+    c.canto(310.5, 4)
     c.click(310.5)
     c.land(6, until=311.5, role="turtle")
     c.click(311.5)
@@ -418,8 +423,9 @@ def cristal(c: Course):
     c.speed(320, 3)
     pasos = ((321.5, 5), (322.5, 0), (323.5, 7), (324.5, 2), (325.5, 8), (326.5, 3), (327.5, 7), (328, 3), (328.5, 8), (329.5, 1), (330.5, 6),
              (332.5, 2), (333.5, 7), (334.5, 3))
-    for (k, h), (k2, _) in zip(pasos, pasos[1:] + ((335.6, 0),)):
-        c.tele(k, h, k2)
+    sig = [k for k, _ in pasos] + [335.6, 340]
+    for i, (k, h) in enumerate(pasos):
+        c.tele(k, h, sig[i + 1], tope=h > 0 and i < len(pasos) - 1 and sig[i + 2] - sig[i + 1] >= 1 and sig[i + 1] - k >= 1)
     c.to(335.7)
 
 
@@ -428,6 +434,7 @@ def swing(c: Course):
     c.portal(335.8, "swing")
     c.size(336.1, True)
     c.taps((337.5, 338.5, 339.5, 340.5, 341.5, 342.5, 343.5, 344, 344.5, 345.5, 346.5, 348.5, 349.5, 350.5), 351.8)
+    c.item(ph.SPIKE, X(344.72), 285, flip=True)              # sin esto se podía ir resbalando por el techo
     for i, (k, y, d) in enumerate(c.turns(336.6, 351)):
         mueve = {"anim_lo": sube(k, 4, .8, .7), "anim_hi": baja(k, 4, .8, .7)} if i % 3 == 1 else {}
         c.pillar(k, 1, below=74 if d < 0 else None, above=52 if d > 0 else None, role="shard", **mueve)
@@ -498,14 +505,17 @@ def amanecer(c: Course):
     c.land(5, until=403.5, role="pier2")
     c.click(403.5)
     c.land(7, until=404.5, role="pier2")
+    c.canto(404.5, 7)
     c.click(404.5)
     c.jelly(406, "yellow", role="lily")
     c.orb(407.5, "black")
     c.land(4, until=409.5, role="pier2", lead=5)
     c.click(409.5)
     c.land(6, until=411, role="pier2")
+    c.canto(410.98, 6)
     c.click(411)
     c.land(5, until=412.5, role="pier2")
+    c.canto(412.5, 5)
     c.click(412.5)
     c.orb(413.5, "black")
     c.speed(414, 2)
@@ -525,6 +535,93 @@ def amanecer(c: Course):
 SECCIONES = (muelle, arrecife, nave_arrecife, naufragio, bola, medusas, ovni, fosa, nave_fosa, cazador, ballenas, ojo, cristal, swing, ascenso, superficie, amanecer)
 
 
+SALTO = {1: 134, 2: 166, 3: 202, 4: 248, 0.5: 110}      # lo que avanza un salto de cubo a cada velocidad
+
+
+TECHO = {"ship": 300.0, "ufo": 300.0, "wave": 300.0, "swing": 300.0, "spider": 270.0}
+
+
+def cerrar(c: Course):
+    """Cierra los atajos: pone picos en el piso (y en el techo, donde hay) si ningún camino pasa cerca, para que no se
+    pueda pasar corriendo por debajo ni pegado arriba."""
+    caminos = [(x, y, m) for x, y, m, _ in c.trace]
+    modo = {int(x // 10): m for x, _, m, _ in c.trace}
+    c.mode_at = lambda x: modo.get(int(x // 10))
+    for r in c.routes:                                       # los caminos de las monedas también se respetan, y 2 beats más
+        p = ph.P(x=0.0)
+        todos = {f for f, h in c.holds.items() if h and not r["f0"] <= f < r["f1"]} | r["holds"]
+        for f in range(min(c.f, r["f1"] + 400)):
+            p = ph.frame(p, f in todos, c.world)
+            if f >= r["f0"]:
+                caminos.append((p.x, p.y, p.mode))
+            if f >= r["f1"] and abs(p.y - c.trace[f + 1][1]) < .5:
+                break
+    c.cerrados = 0
+    for arriba in (False, True):
+        cerca, techo = {}, {}                                # lo que pasa más pegado a esa orilla, cada 10 unidades
+        for x, y, m in caminos:
+            j = int(x // 10)
+            t = TECHO.get(m)
+            techo[j] = t if t and techo.get(j, t) else None
+            aire = {"swing": 34, "ufo": 14, "ship": 8}.get(m, 0)  # donde se vuela, más espacio para corregir
+            d = (y if not arriba else (t or 0) - y) - (5 if m == "wave" else 15) - aire
+            cerca[j] = min(d, cerca.get(j, 1e9))
+        ocupado = []
+        for it in c.world.items:
+            if it["id"] in ph.ORBS:
+                continue
+            w, h = ph.BOX[it["id"]]
+            an_ = it.get("anim") or ()
+            dx, dy = [a[2] for a in an_], [a[3] for a in an_]
+            y0, y1 = it["y"] - h / 2 + sum(min(0, d) for d in dy), it["y"] + h / 2 + sum(max(0, d) for d in dy)
+            if (y1 > (242 if TECHO.get(c.mode_at(it["x"])) == 270 else 266) if arriba else y0 < 28):
+                ocupado.append((it["x"] - w / 2 + sum(min(0, d) for d in dx), it["x"] + w / 2 + sum(max(0, d) for d in dx)))
+        ocupado.sort()
+
+        def libre(x):
+            js = range(int((x - 62) // 10), int((x + 62) // 10) + 1)
+            return all(cerca.get(j, 1e9) > 37 for j in js) and not any(a - 17 < x < b + 17 for a, b in ocupado) \
+                and (not arriba or len({techo.get(j) for j in js}) == 1 and techo.get(js[0]))
+
+        def pon(x, par=False):
+            y = techo[int(x // 10)] - 15 if arriba else 15
+            c.item(ph.SPIKE, x, y, cierre=2 if par else 1, **({"flip": True} if arriba else {}))
+            c.cerrados += 1
+        x, fin = 300.0, c.trace[-1][0] - 60
+        while x < fin:
+            if libre(x) and libre(x + 30):
+                pon(x)
+                pon(x + 30, True)
+                x += SALTO[speed_at(K(x))] * .62
+            elif libre(x) and not libre(x - 30):             # huecos chicos entre plataformas: uno solo
+                pon(x)
+                x += 40
+            else:
+                x += 6
+
+
+def respaldos(c: Course):
+    """Nadie se salta un portal: copias que no se ven, de piso a techo, en la misma columna que el que sí se ve.
+    La altura del portal decide dónde queda el piso de la nave y los demás: solo se usan alturas que dan el mismo."""
+    for it in list(c.world.items):
+        modo = ph.PORTALS.get(it["id"])
+        if modo is None and it["id"] not in ph.SPEED_IDS:
+            continue
+        z = ph.ZONE.get(modo)
+        alto = ph.BOX[it["id"]][1] - 4
+        n = int(400 // alto) + 1
+        ys = [43 + alto * i for i in range(n)]
+        if z:
+            assert it["y"] < z / 2 + 30, (modo, it["y"])
+            ys = [y for y in ys if y < z / 2 + 28] + [z / 2 + 28]
+        for y in ys:
+            if abs(y - it["y"]) > 6:
+                c.item(it["id"], it["x"], y, oculto=True)
+        if z:                                                # más arriba ya cambiaría el piso: ahí va una copia más grande
+            s = 2.4
+            c.item(it["id"], it["x"] + ph.BOX[it["id"]][0] * (s - 1) / 2, z / 2 + 28, oculto=True, s=s)
+
+
 def build(upto=99, tolerant=False):
     c = Course()
     for i, fn in enumerate(SECCIONES[:upto]):
@@ -535,6 +632,9 @@ def build(upto=99, tolerant=False):
                 raise
             print("ERROR en", fn.__name__, e)
             break
+    if upto > len(SECCIONES):
+        cerrar(c)
+        respaldos(c)
     return c
 
 
