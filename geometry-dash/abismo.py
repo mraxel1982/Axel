@@ -37,6 +37,8 @@ def build(scenes=True):
     AK.setup_colors()
     c = G.build()
     want = LK.place_items(c)
+    if ab_song.SONG != "close":
+        L.coins = len({i["coin"] for i in c.world.items if i["id"] == ph.COIN})
     LK.style_structs(c)
     LK.style_spikes(c)
     LK.style_orbs(c)
@@ -75,6 +77,31 @@ def revisa_techo(c):
     print("  techo pegado a los picos en todas las partes con techo")
 
 
+def revisa_monedas(c, libre=52.0):
+    """Cada moneda va en un lugar abierto: ningún bloque ni pico a menos de 'libre' del centro, ni cuando se mueven."""
+    if ab_song.SONG == "close":
+        return
+    ms = [i for i in c.world.items if i["id"] == ph.COIN]
+    if sorted(m["coin"] for m in ms) != [1, 2, 3]:
+        raise SystemExit("tienen que ser 3 monedas, numeradas 1, 2 y 3")
+    for m in ms:
+        t0 = ab_song.T(ab_song.K(m["x"]))
+        cerca = []
+        for i in c.world.items:
+            if i["id"] not in (ph.BLOCK, ph.SPIKE, ph.SMALL) or abs(i["x"] - m["x"]) > 400:
+                continue
+            w, h = ph.BOX[i["id"]]
+            for t in [t0 - 1.2 + .1 * j for j in range(14)] if i.get("anim") else [t0]:
+                dx, dy = ph.offset(i, t, ()) if i.get("anim") else (0, 0)
+                a = max(0, abs(i["x"] + dx - m["x"]) - w / 2)
+                b = max(0, abs(i["y"] + dy - m["y"]) - h / 2)
+                if (a * a + b * b) ** .5 < libre:
+                    cerca.append((i["id"], round(i["x"] + dx), round(i["y"] + dy)))
+        if cerca:
+            raise SystemExit(f"moneda {m['coin']} pegada a {cerca[:4]}")
+    print("  las 3 monedas están en lugares abiertos")
+
+
 def main():
     try:
         import ab_scenes  # noqa: F401
@@ -88,6 +115,7 @@ def main():
     if bare:
         raise SystemExit(f"cajas que chocan sin dibujo encima: {len(bare)}, p. ej. {bare[:6]}")
     revisa_techo(c)
+    revisa_monedas(c)
     RK.check_rotation_safety()
     RK.check_alpha_groups()
     OUT.write_text(L.to_gmd(), encoding="utf-8")

@@ -32,6 +32,10 @@ def mvs(k, beats, *a, **kw):
     return mv(k, beats * 1.5, *a, **kw)
 
 
+MONEDA = 1.5                        # tamaño de las monedas (también crece lo que se puede tocar)
+MONEDA1 = (2930, 58)
+
+
 # ============================================================ -5-33: el muelle (1x; 2x desde el 14)
 def muelle(c: Course):
     c.click(-1); c.under(-1, .43, 1)
@@ -67,10 +71,9 @@ def muelle(c: Course):
     c.land(5, until=24.5, role="pier")
 
     def low(c):
+        c.coin(1, MONEDA1[0], MONEDA1[1], s=MONEDA)          # en el hueco por donde caes, entre el toldo y el muelle
         c.click(23)
         c.under(23, 24.43, 1)
-        q = c.predict(k=23.7)
-        c.coin(1, q.x, q.y + 6)
         c.click(25.5)
         c.under(25.5, 26.93, 1)
         c.pad(27.9, "red")
@@ -164,11 +167,11 @@ def nave_arrecife(c: Course):
     a = [(64.5, 150), (65.5, 165), (67.5, 100), (69.5, 185), (71.5, 110), (73.5, 170), (74.5, 180)]
     alto = [(75.5, 205), (76.5, 225), (77.5, 232), (78.5, 232), (80.5, 228), (81.5, 230), (82.5, 232), (83.5, 225)]
     b = [(84.5, 210), (86.5, 110), (87.5, 130), (88.5, 150), (89.5, 175), (91.5, 95), (92.5, 120), (93.5, 140), (94.5, 120)]
-    c.struct(X(78.4), 13, 6, depth=2, role="island", solid_all=True)
+    c.struct(X(78.4), 13, 6, depth=1, role="island", solid_all=True)
     f = c.fork("por debajo de la isla")
     c.pilot(a + alto + b, 95.6, vend=-3)
-    bajo = [(76.5, 120), (77.5, 80), (78.5, 70), (80.5, 72), (81.5, 72), (82.5, 80), (83.5, 110)]
-    c.branch(f, lambda c: (c.coin(2, X(80.1), 62), c.pilot(a + bajo + [(84.5, 150), (86.5, 110)], 87.5)), 87.5)
+    bajo = [(76.5, 120), (77.5, 84), (78.5, 80), (80.5, 84), (81.5, 84), (82.5, 88), (83.5, 110)]
+    c.branch(f, lambda c: (c.coin(2, X(77.95), 90, s=MONEDA), c.pilot(a + bajo + [(84.5, 150), (86.5, 110)], 87.5)), 87.5)
     c.cave(65.2, 95.6, [(64, 150), (75, 150), (96, 140)], [(64, 135), (74, 122), (78, 144), (84, 144), (88, 122), (96, 122)], role="reef")
     dientes(c, 65, 76)
     puertas(c, (65.5, 69.5, 73.5), gap=20, tip=True)
@@ -370,7 +373,7 @@ def ballenas(c: Course):
     c.click(295.5); c.barn(295.5, w, dk=.7)
     c.to(296.95)
     c.pad(297.5, "yellow", h=4)                              # el chorro de la ballena te lanza
-    f = c.fork("la perla y la almeja")
+    f = c.fork("debajo de las tortugas")
     c.orb(298.5, "pink")
     c.land(5, until=300.5, role="turtle", canto=True)
     c.click(300.5)
@@ -391,12 +394,11 @@ def ballenas(c: Course):
     fin = c.land(4, until=310.5, role="turtle", lead=5)
     c.to(310.5)
 
-    # camino del fondo: no tocas la burbuja, caes, tocas la perla y la almeja suelta la moneda
+    # camino del fondo: no tocas la burbuja rosa y caes derecho sobre la moneda, a la vista entre la ballena y la tortuga
     def fondo(c):
+        q = c.predict(k=299.12)
+        c.coin(3, q.x, q.y - 12, s=MONEDA)
         c.click(301.5); c.under(301.5, 302.93, 1)
-        c.orb(302.25, "toggle", event="perla")
-        q = c.predict(k=305.25)
-        c.item(ph.COIN, q.x, q.y + 110, coin=3, anim=[mv(0, 2.1, 0, -110, "io", ev="perla")], role="clam")
         c.click(305.1); c.under(305.1, 306.5, 1)
         c.click(306.5)
         q = c.predict(h=1)

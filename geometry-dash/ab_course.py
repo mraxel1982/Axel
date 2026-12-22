@@ -220,8 +220,8 @@ class Course:
     def grav(self, k, up, y=45.0):
         self.item(ph.GRAV_UP if up else ph.GRAV_DOWN, X(k) + 27, y)
 
-    def coin(self, n, x, y):
-        self.item(ph.COIN, x, y, coin=n)
+    def coin(self, n, x, y, **kw):
+        self.item(ph.COIN, x, y, coin=n, **kw)
 
     def missed(self):
         """Portales, velocidades y pads por los que el jugador pasó sin tocarlos."""
@@ -461,7 +461,7 @@ class Course:
         self.recording = False
         build(self)
         self.to(join)
-        self.routes.append({"name": saved["name"], "f0": saved["f"], "f1": self.f, "join": join,
+        self.routes.append({"name": saved["name"], "p0": saved["p"].clone(), "f0": saved["f"], "f1": self.f, "join": join,
                             "holds": {f for f in self.holds if saved["f"] <= f < self.f},
                             "end": (round(self.p.y, 1), self.p.mode, self.p.g), "coins": self.p.coins,
                             "clicks": self.clicks})

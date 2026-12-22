@@ -194,6 +194,7 @@ class Level:
         return ",".join(parts)
 
     # ajustes del nivel (mismo orden que los niveles reales); se pueden cambiar antes de guardar
+    coins: int = 0              # cuántas monedas tiene (0: no se escribe)
     bg_texture: int = 0
     ground_texture: int = 0
     ground_line: int = 0
@@ -221,6 +222,7 @@ class Level:
         return ('<?xml version="1.0"?><plist version="1.0" gjver="2.0"><dict>'
                 f"<k>k4</k><s>{data}</s><k>k2</k><s>{self.name}</s><k>k3</k><s>{desc}</s>"
                 "<k>k16</k><i>1</i><k>k21</k><i>2</i><k>k50</k><i>40</i><k>kCEK</k><i>4</i>"
+                + (f"<k>k64</k><i>{self.coins}</i>" if self.coins else "") +
                 f"{song}</dict></plist>")
 
 

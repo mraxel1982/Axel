@@ -950,8 +950,11 @@ def scene_ballenas():
         scene_loop(lambda q, t=t, i=i: bob(t, 11, 1.2 + .15 * i, kick_x=q), 194, 221)
     plankton(fijo, 193, 220, n=34, ch=C_LIFE, d=(2, 4), groups=4)
     bubbles(medio, [(420, 20), (980, 20), (1500, 20)], 194, 219)
+    if SONG != "close":                                      # la moneda ya no sale de la almeja: está a la vista
+        ground_detail(193, 223, "sand")
+        return
     # la almeja del camino de abajo
-    x = X(205.75) if SONG == "close" else next(i["x"] for i in CTX["c"].world.items if i.get("event") == "perla") - 4
+    x = X(205.75)
     kw = {"layer": B2, "z": 1}
     dome(x + 34, 0, 86, 26, C_ROCKM, **kw)
     poly(spline([(x - 8, 6), (x - 6, 34), (x + 22, 58), (x + 58, 60), (x + 78, 36), (x + 76, 10)], 2), C_ROCKD, **{**kw, "z": 0})

@@ -93,6 +93,11 @@ picos del techo quedan colgando más abajo que la línea. Por eso en nave, bola,
 **Dificultad:** `land(..., canto=True)` pone un pico en la punta de la plataforma (hay que saltar, no dejarse caer) y llega montado
 en el último pedazo. Las puertas de la nave, el ovni y la ola se cierran con el parámetro `gap` (los bloques van en pasos de 30).
 
+**Monedas:** las 3 están a la vista, en lugares abiertos y al 150% de tamaño, con un medallón dorado que gira y late (`moneda` en
+`ab_look.py`). 1) 0:08, no saltes en el último muelle antes del toldo y caes en ella; 2) 0:26, en la nave, baja antes de la isla;
+3) 1:36, no toques la burbuja rosa que sigue a la ballena. Cada una lleva su número (propiedad 12) y el archivo dice que son 3 (`k64`).
+`revisa_monedas` en `abismo.py` no guarda el nivel si alguna queda pegada a un bloque o a un pico.
+
 **Estado de pruebas:** pasa completo en el simulador, con las 3 monedas; el toque más justo deja unos 0.12 s de margen. Todavía
 no se ha probado dentro del juego.
 

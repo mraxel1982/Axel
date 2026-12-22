@@ -79,6 +79,9 @@ def place_items(c):
                 o[128] = o[129] = it["s"]
         if it.get("oculto") or it.get("role") in ("jelly", "lily"):
             groups = groups + [hidden_pads]
+        if oid == ph.COIN and SONG != "close":               # 12: cuál de las 3 es; sin eso el juego las confunde entre sí
+            o[12], o[24], o[25] = it["coin"], B1, 12
+            o[128] = o[129] = it["s"]
         if groups:
             o[57] = groups
         L.add_obj(o)
@@ -419,7 +422,7 @@ def look_island(s, y, kw):
         rect(x0, y - 5, x1, y, C_ROCKL, layer=B1, z=3, **kw)
         for t, r in ((.2, 24), (.55, 34), (.82, 20)):
             oval(x0 + w * t, y - h * .62, r, r * .6, C_ROCKB, layer=B1, z=2, **kw)
-    for q, (t, dy, r) in enumerate(((.12, 26, 15), (.34, 46, 22), (.6, 54, 17), (.84, 34, 12))):
+    for q, (t, dy, r) in enumerate(((.12, 26, 15), (.34, 46, 22), (.6, 54, 17), (.84, 34, 12)) if s["depth"] > 1 else ()):
         xx, yy = x0 + w * t, y - h - dy
         with part(rng.uniform(20, 60), under(yy + r), k0 + .75 + .25 * q, 1.0, SINE_OUT, BACK_OUT, free=True, what="piedra"):
             poly([(xx - r, yy + 4), (xx - r * .4, yy + r * .6), (xx + r * .7, yy + r * .5), (xx + r, yy - 2), (xx + r * .2, yy - r * .7)], C_ROCKD, layer=B2, z=1, **kw)
@@ -1199,6 +1202,74 @@ def style_spikes(c):
     print(f"  picos en las puntas que brotan solos (su plataforma no viaja): {sueltos}")
 
 
+# ============================== monedas ==============================
+def ruta(c, it):
+    """Por dónde pasa el que va por la moneda: [(x, y)] desde que se separan los caminos hasta tocarla."""
+    r = next(r for r in c.routes if it["coin"] in r["coins"])
+    p, out = r["p0"].clone(), []
+    for f in range(r["f0"], r["f1"]):
+        p = ph.frame(p, f in r["holds"], c.world)
+        if it["coin"] in p.coins:
+            return out
+        out.append((p.x, p.y))
+    raise SystemExit(f"la moneda {it['coin']} no se alcanza por su camino")
+
+
+def moneda(c, it, n=5, paso=30.0):
+    """Medallón dorado con luces que giran y flechas que se encienden en fila por el camino que lleva a la moneda.
+    Al tocarla todo revienta y se apaga. El dorado y el negro son fijos: se ve igual en cualquier escena."""
+    X, K = EN.ab_song.X, EN.ab_song.K                        # aquí, en golpes de la canción
+    x, y, kc = it["fx"], it["fy"], K(it["x"])
+    g, luces, disco, flechas, ev = (L.new_group() for _ in range(5))
+    ancla = L.new_group()
+    kw = {"layer": B1}
+    put(1764, x, y, C_HIDE, sx=.2, sy=.2, z=-9, groups=[ancla], **kw)
+    glow(x, y, 250, 250, C_PYG, z=-8, groups=[g], **kw)
+    for r, ch, z in ((45, C_INK, 5), (42, C_PY, 6), (35, C_INK, 7)):
+        disc(x, y, r, ch, z=z, groups=[g, disco], **kw)
+    glow(x, y, 96, 96, C_PYG, z=8, groups=[g], **kw)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        d = 9 if i % 3 == 0 else 5
+        for ch, m, z in ((C_INK, 4, 3), (C_WHITE if i % 3 == 0 else C_PY, 0, 4)):
+            put(1764, x + 56 * math.cos(a), y + 56 * math.sin(a), ch, sx=(d + m) / 8, sy=(d + m) / 8, z=z, groups=[g, luces], **kw)
+    rotate(luces, ancla, 300, 3.0, x=max(P0, X(kc) - 640))
+    # flechas: hacia atrás por el camino, a la misma distancia una de otra
+    pts = ruta(c, it)
+    lejos, i, puestas = 74.0, len(pts) - 1, []
+    orbes = [o for o in c.world.items if o["id"] in ph.ORBS and "fx" in o and abs(o["fx"] - x) < 400]
+    d = math.hypot(pts[-1][0] - x, pts[-1][1] - y)
+    while i > 0 and len(puestas) < n:
+        a, b = pts[i - 1], pts[i]
+        d += math.hypot(b[0] - a[0], b[1] - a[1])
+        if any(math.hypot(o["fx"] - a[0], o["fy"] - a[1]) < 38 for o in orbes):   # junto a una burbuja parecería que hay que tocarla
+            break
+        if d >= lejos:
+            puestas.append((a[0], a[1], math.atan2(b[1] - a[1], b[0] - a[0])))
+            lejos += paso
+        i -= 1
+    puestas.reverse()
+    for j, (fx, fy, ang) in enumerate(puestas):
+        q = L.new_group()
+        u = (math.cos(ang), math.sin(ang))
+        for ch, gr, z in ((C_INK, 2.7, 9), (C_PY, 1.5, 10)):
+            for s in (1, -1):
+                seg(fx + 6 * u[0], fy + 6 * u[1], fx - 6 * u[0] - s * 10 * u[1], fy - 6 * u[1] + s * 10 * u[0], ch, thick=gr, z=z,
+                    groups=[flechas, q], **kw)
+        for b in range(1, 6):                                # se encienden en fila, hacia la moneda, en cada golpe
+            pulse(q, (255, 255, 255), .03, .05, .16, x=X(kc - b + .14 * j), is_group=True)
+    for b in range(1, 5):                                    # y el medallón late con la canción
+        scale(g, ancla, 1.12, .05, x=X(kc - b), easing=SINE_OUT)
+        scale(g, ancla, round(1 / 1.12, 4), .2, x=X(kc - b) + 40, easing=SINE_OUT)
+    # al tocarla
+    t = spawn(ev, x=x)
+    t[3], t[11], t[128], t[129] = round(y, 2), 1, 2.2, 2.2
+    toggle(disco, False, group=ev)
+    alpha(g, 0, .3, group=ev)
+    alpha(flechas, 0, .22, group=ev)
+    scale(g, ancla, 2.3, .32, group=ev, easing=SINE_OUT)     # las luces salen volando
+
+
 # ============================== orbes, portales, pads ==============================
 def style_orbs(c):
     """Cada orbe viaja dentro de una burbuja que revienta al tocarla."""
@@ -1224,6 +1295,8 @@ def style_orbs(c):
             scale(g, anchor, 1.9, .28, x=x1, easing=SINE_OUT)
             alpha(g, 0, .28, x=x1)
             alpha(gb, 0, .2, x=x1)
+        elif it["id"] == ph.COIN and SONG != "close":
+            moneda(c, it)
         elif it["id"] == ph.COIN:
             kw = {"groups": it["fg"]} if it["fg"] else {}
             ring(x, y, 28, C_BUB, layer=B1, z=2, **kw)
