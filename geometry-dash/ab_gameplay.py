@@ -170,9 +170,9 @@ def medusas(c: Course):
                     (106, "yellow"), (107, "o-yellow"), (108, "pink"), (109, "o-red"), (110, "pink"),
                     (111, "o-yellow")):
         if kind.startswith("o-"):
-            c.orb(k, kind[2:])                              # burbuja: tocar en el aire
+            c.orb(k, kind[2:], ahead=2 if k in (101, 103, 109, 111) else 0)      # burbuja: tocar en el aire
         else:
-            c.jelly(k, kind)
+            c.jelly(k, kind, wide=1 if k in (102, 110) else 0)       # tras la burbuja roja, una medusa más grande
     c.hz(96.7, 112.2, step=74)
     c.to(111.8)
 
@@ -305,10 +305,10 @@ def ballenas(c: Course):
         c.click(205.25); c.under(205.25, 206.15, 1)
         c.orb(205.75, "toggle", event="perla")
         q = c.predict(k=207.75)
-        c.item(ph.COIN, q.x, q.y + 110, coin=3, anim=[mv(0.1, 1.3, 0, -110, "io", ev="perla")], role="clam")
+        c.item(ph.COIN, q.x, q.y + 110, coin=3, anim=[mv(0, 1.4, 0, -110, "io", ev="perla")], role="clam")
         c.click(208.5)
         q = c.predict(h=1)
-        n = int((fin["x0"] - q.x + 12) // 30)
+        n = int((fin["x0"] - q.x + 34) // 30)
         c.struct(fin["x0"] - 30 * n, n, 1, role="turtle", anim=[mv(209.65, 1, 0, 120, "sine")])
     c.branch(f, fondo, 212)
     c.click(212)
@@ -405,11 +405,11 @@ def superficie(c: Course):
     c.portal(272, "ship")
     g = [(272, 165), (273.4, 215), (275, 90), (276.8, 210), (278.3, 100), (279.6, 170), (281.5, 80), (283.5, 215),
          (285, 110), (286.5, 205), (288, 150)]
-    c.cave(273, 279, g, [(272, 110), (273.4, 80), (279, 80)], role="reef2", quant=2)
+    c.cave(273.3, 279, g, [(272, 150), (273.4, 146), (274.2, 112), (275.2, 96), (277, 96), (279, 84)], role="reef2", quant=2)
     c.fly(279, g)
     c.fly(287.5, g)
-    for k, n, lo, hi, al, ah in ((280.2, 2, 52, 52, 3, 3), (281.4, 3, None, 48, 0, 4), (282.6, 1, 56, 56, 0, 0),
-                                 (283.6, 3, 48, None, 4, 0), (285, 2, None, 50, 0, 3), (286.4, 3, 50, None, 4, 0)):
+    for k, n, lo, hi, al, ah in ((280.2, 2, 62, 62, 3, 3), (281.4, 3, None, 60, 0, 4), (282.6, 1, 72, 72, 0, 0),
+                                 (283.6, 3, 74, None, 4, 0), (285, 2, None, 62, 0, 3), (286.4, 3, 62, None, 4, 0)):
         c.pillar(k, n, below=lo, above=hi, role="reef2", tip=False, anim_lo=sube(k, al) if al else None,
                  anim_hi=baja(k, ah) if ah else None)
 
@@ -436,7 +436,7 @@ def amanecer(c: Course):
     c.click(306.5); c.under(306.5, 307.5, 1)
     c.click(308.5); c.under(308.5, 309.45, 2)
     c.click(310.5)
-    c.land(1, until=320, role="pier2", lead=5)
+    c.land(1, until=318.1, role="pier2", lead=5, tail=0)
     c.to(318)
 
 

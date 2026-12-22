@@ -1,8 +1,39 @@
-# NEON OVERDRIVE (nivel de Geometry Dash)
+# Niveles de Geometry Dash
 
-Nivel nuevo hecho desde cero para importarlo con **Geode + GDShare**.
+Niveles hechos desde cero para importarlos con **Geode + GDShare**.
 
-## Versión actual: CLOSE TO ME (antes V3 ULTIMATE REMASTER)
+## Nivel nuevo: ABISMO
+
+- **Archivo para importar: `ABISMO.gmd`** (impórtalo directo, no dentro de un .zip).
+- **Tema:** un viaje al fondo del mar y de regreso, en un solo recorrido: muelle al atardecer, arrecife, barco
+  hundido, medusas y pulpo, fosa volcánica, pez abisal, ballenas, cueva de cristal, ascenso y amanecer.
+- **Música:** mismo ritmo que "Close to Me" (126 BPM). Usa la canción de Newgrounds 80273, igual que CLOSE TO ME.
+- Dura 2:32. Cambia de velocidad (0.5x a 3x) y usa cubo, nave, robot, bola, ovni, ola, araña y swing.
+- Si tu celular se traba, activa **Low Detail Mode** (solo quita decoración).
+
+**Interacciones y caminos**
+
+- 3 caminos alternos, cada uno con una moneda: bajo el toldo del muelle (0:09), por debajo de la isla del
+  arrecife (0:27) y el fondo de la perla y la almeja (1:38), donde tocar la perla hace que la almeja suelte la moneda.
+- Plataformas que se mueven de verdad: barcos que suben con la ola, rocas que levanta un géiser, el mástil que cae
+  y queda de puente, tentáculos y anémonas que salen, corales que se arman antes de que llegues, tortugas y una
+  ballena que nadan mientras corres encima.
+- Medusas trampolín, burbujas (aros), corrientes (aros de impulso), gravedad invertida bajo los arcos y modo mini.
+
+**Archivos:** `ab_song.py` (mapa de la canción), `ab_physics.py` (simulador), `ab_course.py` y `ab_gameplay.py`
+(recorrido), `ab_check.py` (márgenes de cada toque), `ab_kit.py`, `ab_art.py`, `ab_look.py` y `ab_scenes.py` (arte y
+animaciones), `abismo.py` (genera el `.gmd`).
+
+```
+python3 abismo.py                                      # genera ABISMO.gmd
+python3 ab_check.py                                    # juega el nivel completo y mide cada toque
+python3 check_gmd.py ABISMO.gmd NEON_OVERDRIVE_V3.gmd  # revisa el archivo
+```
+
+**Estado de pruebas:** pasa completo en el simulador (camino principal y los 3 alternos). No se ha probado dentro del
+juego.
+
+## CLOSE TO ME (antes V3 ULTIMATE REMASTER)
 
 - **Archivo para importar: `CLOSE_TO_ME.gmd`** (impórtalo directo, **no**
   dentro de un .zip). Sale como un nivel aparte; no reemplaza la V3.

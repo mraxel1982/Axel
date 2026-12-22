@@ -204,8 +204,20 @@ def check(path, ref_path=None):
         print("  AVISO:", w)
     for e in errors[:30]:
         print("  ERROR:", e)
-    bb = big_bright(head, objs)
-    print(f"  figuras grandes y brillantes (>8% de pantalla): {len(bb)}")
+    # Un fondo grande detrás del jugador es normal si no es de brillo aditivo; lo que no puede pasar es que
+    # algo grande quede DELANTE. Las cortinas (destello, oscuridad) deben empezar invisibles (alpha 0).
+    additive = {m for m in re.findall(r"_5_1_6_(\d+)|_6_(\d+)_5_1", head.split(",")[1]) for m in m if m}
+    hidden = {o["51"] for o in objs if o.get("1") == "1007" and float(o.get("35", 1)) == 0
+              and float(o.get("10", 0)) == 0 and float(o["2"]) < 60}
+
+    bright = channel_brightness(head, objs)
+
+    def behind(o):                                           # el brillo aditivo de fondo se vale si es tenue (< 60 de 255)
+        return int(o.get("24", 0)) in (-5, -3, -1, 1, 3) and (o.get("21", "") not in additive or bright.get(o["21"], 255) < 60)
+    front = [o for o in objs if not behind(o) and not hidden.intersection(o.get("57", "").split("."))]
+    bb = big_bright(head, front)
+    back = len(big_bright(head, objs)) - len(bb)
+    print(f"  figuras grandes y brillantes (>8% de pantalla): {len(bb)} delante o de brillo aditivo; {back} de fondo u ocultas")
     for frac, b, oid, ch, x, y in bb[:8]:
         print(f"    id {oid} canal {ch} en ({x},{y}): {frac * 100:.0f}% de pantalla, brillo {b:.0f}")
     if bb:
@@ -214,12 +226,12 @@ def check(path, ref_path=None):
     # si no, el jugador se estrella contra ellas.
     # Muchas piezas "deco" (cuadros 211/917, puntos...) también son sólidas: toda la deco
     # debe llevar Passable. Solo el gameplay puede quedar sin ella.
-    gameplay_ids = {"1", "8", "10", "11", "12", "13", "35", "36", "47", "67", "84", "111", "140",
+    gameplay_ids = {"1", "8", "39", "99", "101", "200", "201", "202", "203", "1334", "1329", "10", "11", "12", "13", "35", "36", "47", "67", "84", "111", "140",
                     "141", "660", "745", "1022", "1330", "1331", "1332", "1333", "1594", "1704", "1751",
                     "1933"}   # 745 robot, 1331 araña, 1933 swing
     deco_solid = [o for o in objs if o.get("36") != "1" and o.get("1") not in gameplay_ids
                   and o.get("134") != "1"]
-    n_play = sum(1 for o in objs if o.get("1") in ("1", "8") and o.get("134") != "1")
+    n_play = sum(1 for o in objs if o.get("1") in ("1", "8", "39") and o.get("134") != "1")
     print(f"  deco sin Passable: {len(deco_solid)}   bloques/picos que chocan: {n_play}")
     for o in deco_solid[:5]:
         print(f"    id {o['1']} en ({o.get('2')},{o.get('3')})")

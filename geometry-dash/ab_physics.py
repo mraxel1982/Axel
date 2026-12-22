@@ -50,7 +50,7 @@ def ease(name, t):
     if name == "in":
         return t * t
     if name == "out":
-        return 1 - (1 - t) ** 2
+        return math.sin(math.pi / 2 * t)      # "Sine Out" del juego (el "Ease Out" arranca de golpe)
     if name == "io":
         return 2 * t * t if t < 0.5 else 1 - 2 * (1 - t) ** 2
     if name == "sine":

@@ -152,11 +152,11 @@ class Course:
         y = st["top"] * C + (6 if small else 15) + C * st.get("shift", 0)
         return self.item(ph.SMALL if small else ph.SPIKE, X(k0 + dk), y, **an(st["anim"]), on=st["id"], **kw)
 
-    def orb(self, k, kind="yellow", hold=3, **kw):
+    def orb(self, k, kind="yellow", hold=5, ahead=0, **kw):
         """Orbe en el punto donde estará el jugador en el beat k, y el clic para usarlo."""
         self.to(k)
         fall = -self.p.vy * self.p.g    # cayendo rápido: el orbe va un poco adelante, para que haya
-        n = 2 if fall > 9 else 1 if fall > 5 else 0         # el mismo margen antes y después
+        n = (2 if fall > 9 else 1 if fall > 5 else 0) + ahead    # el mismo margen antes y después
         q = self.predict(k=K(self.p.x + n * self.vf())) if n else self.p
         self.item(ph.ORB_ID[kind], q.x + 4, q.y, **kw)
         return self.click(k, hold=hold, what=kind)
@@ -229,15 +229,15 @@ class Course:
                 self.spikes(x0 + 15, x0 + C * n - 15, y=h * C - 15, flip=True, role=role, **an(anim_hi))
         return out
 
-    def jelly(self, k, kind="yellow", role="jelly", **kw):
+    def jelly(self, k, kind="yellow", role="jelly", wide=0, **kw):
         """Medusa: un pad flotando justo donde cae el jugador en el beat k."""
         self.to(k - 0.35)
         q = self.predict(k=k)
         w, h = ph.BOX[ph.PAD_ID[kind]]
-        for dx in (-25, 1, 27):         # tres pads juntos: la medusa entera rebota, no solo el centro
+        for dx in [-25 + 26 * j for j in range(3 + wide)]:         # tres pads juntos: la medusa entera rebota, no solo el centro
             self.item(ph.PAD_ID[kind], q.x + dx, q.y - q.half - h / 2 + 2, role=role)
         self._sid += 1
-        self.structs.append({"id": self._sid, "x0": q.x - 40, "x1": q.x + 44, "n": 0, "role": role,
+        self.structs.append({"id": self._sid, "x0": q.x - 40, "x1": q.x + 44 + 26 * wide, "n": 0, "role": role,
                              "top": (q.y - q.half) / C, "pad": kind, "k": k, "depth": 0, "anim": None,
                              "hang": False, **kw})
         self.to(k + 0.08)
