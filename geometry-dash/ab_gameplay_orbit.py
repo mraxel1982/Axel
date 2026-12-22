@@ -32,8 +32,7 @@ def mvs(k, beats, *a, **kw):
     return mv(k, beats * 1.5, *a, **kw)
 
 
-MONEDA = 1.5                        # tamaño de las monedas (también crece lo que se puede tocar)
-MONEDA1 = (2930, 58)
+MONEDA1 = (2933, 40)              # la primera moneda, donde caes
 
 
 # ============================================================ -5-33: el muelle (1x; 2x desde el 14)
@@ -71,7 +70,7 @@ def muelle(c: Course):
     c.land(5, until=24.5, role="pier")
 
     def low(c):
-        c.coin(1, MONEDA1[0], MONEDA1[1], s=MONEDA)          # en el hueco por donde caes, entre el toldo y el muelle
+        c.coin(1, MONEDA1[0], MONEDA1[1])          # en el hueco por donde caes, entre el toldo y el muelle
         c.click(23)
         c.under(23, 24.43, 1)
         c.click(25.5)
@@ -171,7 +170,7 @@ def nave_arrecife(c: Course):
     f = c.fork("por debajo de la isla")
     c.pilot(a + alto + b, 95.6, vend=-3)
     bajo = [(76.5, 120), (77.5, 84), (78.5, 80), (80.5, 84), (81.5, 84), (82.5, 88), (83.5, 110)]
-    c.branch(f, lambda c: (c.coin(2, X(77.95), 90, s=MONEDA), c.pilot(a + bajo + [(84.5, 150), (86.5, 110)], 87.5)), 87.5)
+    c.branch(f, lambda c: (c.coin(2, X(77.95), 90), c.pilot(a + bajo + [(84.5, 150), (86.5, 110)], 87.5)), 87.5)
     c.cave(65.2, 95.6, [(64, 150), (75, 150), (96, 140)], [(64, 135), (74, 122), (78, 144), (84, 144), (88, 122), (96, 122)], role="reef")
     dientes(c, 65, 76)
     puertas(c, (65.5, 69.5, 73.5), gap=20, tip=True)
@@ -397,7 +396,7 @@ def ballenas(c: Course):
     # camino del fondo: no tocas la burbuja rosa y caes derecho sobre la moneda, a la vista entre la ballena y la tortuga
     def fondo(c):
         q = c.predict(k=299.12)
-        c.coin(3, q.x, q.y - 12, s=MONEDA)
+        c.coin(3, q.x, q.y - 12)
         c.click(301.5); c.under(301.5, 302.93, 1)
         c.click(305.1); c.under(305.1, 306.5, 1)
         c.click(306.5)
