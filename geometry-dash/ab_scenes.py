@@ -1071,7 +1071,7 @@ def scene_ascenso():
     swim(fijo, g, 259, 1250, 210, 11)
     for i, (rel, y, s, rot) in enumerate(((560, 96, .95, 10), (450, 60, .75, 6), (640, 226, .7, -4))):
         d = L.new_group()
-        dolphin(fijo.bx(rel - 900), y, s, *((C_L4, C_L1) if SONG == "close" else (C_L3, C_L2)), rot=rot, layer=B3, z=2, **fijo.plane(d).kw())
+        dolphin(fijo.bx(rel - 900), y, s, *((C_L4, C_L1) if SONG == "close" else (C_L2, C_L1)), rot=rot, layer=B3, z=2, **fijo.plane(d).kw())
         move_at(d, 272.3 + .6 * i, 900, 0, 3.5, SINE_OUT)
         scene_loop(lambda q, d=d, i=i: bob(d, 44 - 6 * i, mus(1) * (1.5 if SONG == "close" else 1) + .06 * i, kick_x=q), 273 + i * .4, 286.5)
         move_at(d, 286, 300, 260, 2.2, EASE_IN)
@@ -1128,7 +1128,7 @@ def scene_amanecer():
         g = L.new_group()
         for _ in range(6):
             r = rng.uniform(5, 15)
-            oval(sal.bx(280 + rng.uniform(-46, 46)), rng.uniform(-10, 40), r, r, C_FOAM, layer=T1, z=9, **sal.plane(g).kw())
+            oval(sal.bx(280 + rng.uniform(-46, 46)), rng.uniform(-10, 40), r, r, C_FOAM, layer=T1 if SONG == "close" else B1, z=9, **sal.plane(g).kw())
         dx, dy = rng.uniform(-190, 190), rng.uniform(110, 230)
         move(g, dx * .5, dy, .42, x=X(288.02), easing=SINE_OUT)
         move(g, dx * .5, -dy - 90, .55, x=X(288.95), easing=EASE_IN)
