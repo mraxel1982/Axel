@@ -86,6 +86,13 @@ varios muelles hay tablas rotas para que no te bajes caminando (`canto`), y cada
 techo, para que nadie lo esquive y se siga volando (`respaldos`). Los peligros quedan a la
 vista por lo menos medio segundo antes de que llegues; los primeros cangrejos, 0.8 s.
 
+**Techo y cámara:** el juego dibuja el piso y el techo fijos en la pantalla. Si la cámara se aleja, el nivel se encoge y los
+picos del techo quedan colgando más abajo que la línea. Por eso en nave, bola, ovni, ola, araña y swing el zoom es siempre 1
+(`TECHOS` en `ab_sync.py`) y `abismo.py` no guarda el nivel si eso no se cumple. La cámara solo se mueve en cubo y robot.
+
+**Dificultad:** `land(..., canto=True)` pone un pico en la punta de la plataforma (hay que saltar, no dejarse caer) y llega montado
+en el último pedazo. Las puertas de la nave, el ovni y la ola se cierran con el parámetro `gap` (los bloques van en pasos de 30).
+
 **Estado de pruebas:** pasa completo en el simulador, con las 3 monedas; el toque más justo deja unos 0.12 s de margen. Todavía
 no se ha probado dentro del juego.
 

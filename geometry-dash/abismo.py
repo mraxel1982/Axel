@@ -13,6 +13,8 @@ if sys.argv[1:2] and __name__ == "__main__":
     os.environ["ABISMO_SONG"] = sys.argv.pop(1)      # antes de cargar el mapa de la canción
 
 import ab_level as G
+import ab_physics as ph
+import ab_song
 import ab_visible
 import ab_kit as AK
 import ab_enter as EN
@@ -49,6 +51,30 @@ def build(scenes=True):
     return c, want, dropped
 
 
+def revisa_techo(c):
+    """El juego deja el techo fijo en la pantalla: si la cámara se aleja o se acerca donde hay techo, los picos que cuelgan
+    de él quedan flotando (o enterrados). En esas partes el zoom tiene que ser 1."""
+    if ab_song.SONG == "close":
+        return
+    zs = sorted((o for o in L.objects if o[1] == 1913), key=lambda o: o[2])
+    fr = [(x, m) for x, _, m, _ in c.trace]
+    z, meta, desde, dur, j, mal, cambio = 1.0, 1.0, 0.0, 0.0, 0, [], 0.0
+    for i, (x, m) in enumerate(fr):
+        t = i / 60
+        while j < len(zs) and zs[j][2] <= x:
+            z, meta, desde, dur = z, float(zs[j].get(371, 1)), t, float(zs[j].get(10, 0))
+            j += 1
+        z = meta if t >= desde + dur else z + (meta - z) * min(1.0, 1 / max(1, (desde + dur - t) * 60))
+        if i and fr[i - 1][1] != m:
+            cambio = t
+        sale = fr[min(len(fr) - 1, i + 3)][1] not in ph.ZONE      # los 3 cuadros de antes de salir por el portal no cuentan
+        if m in ph.ZONE and not sale and t - cambio > .4 and abs(z - 1) > .004:
+            mal.append((round(ab_song.K(x), 1), m, round(z, 3)))
+    if mal:
+        raise SystemExit(f"el techo se despega de los picos en {len(mal)} cuadros, p. ej. {mal[:3]}")
+    print("  techo pegado a los picos en todas las partes con techo")
+
+
 def main():
     try:
         import ab_scenes  # noqa: F401
@@ -61,6 +87,7 @@ def main():
     bare = EN.check_cover(c)
     if bare:
         raise SystemExit(f"cajas que chocan sin dibujo encima: {len(bare)}, p. ej. {bare[:6]}")
+    revisa_techo(c)
     RK.check_rotation_safety()
     RK.check_alpha_groups()
     OUT.write_text(L.to_gmd(), encoding="utf-8")

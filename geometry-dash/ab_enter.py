@@ -112,6 +112,32 @@ def _keep(objs):
         FINAL.setdefault(id(o), (o, o[2], o[3], o.get(128, 1), o.get(129, 1)))
 
 
+VIAJES: dict[int, tuple] = {}       # grupo de una pieza que llega -> (dx, dy) desde donde viene
+
+
+def montar(objs, piezas, x, y, up=True):
+    """Lo que va encima de una plataforma llega montado en el pedazo que tiene debajo (x, y = punto de apoyo)."""
+    mejor = None
+    for o in piezas:
+        gs = [g for g in o.get(57, ()) if g in VIAJES]
+        if not gs or id(o) not in FINAL:
+            continue
+        _, ox, oy, sx, sy = FINAL[id(o)]
+        w, h = HALF_SIZE.get(o[1], (15, 15))
+        orilla = oy + h * abs(sy) * (1 if up else -1)
+        d = max(0, abs(ox - x) - w * abs(sx)) + abs(orilla - y)
+        if mejor is None or d < mejor[0]:
+            mejor = (d, gs)
+    if mejor is None or mejor[0] > 12:
+        return False
+    _keep(objs)
+    dx, dy = (sum(VIAJES[g][i] for g in mejor[1]) for i in (0, 1))
+    for o in objs:
+        o[57] = list(o.get(57, [])) + mejor[1]
+        o[2], o[3] = round(o[2] + dx, 2), round(o[3] + dy, 2)
+    return True
+
+
 class part:
     """with part(dx, dy, k): lo que se dibuje adentro llega desde (dx, dy) a partir del beat k.
 
@@ -144,6 +170,7 @@ class part:
         for o in objs:
             o[57] = list(o.get(57, [])) + [g]
             o[2], o[3] = round(o[2] + dx, 2), round(o[3] + dy, 2)
+        VIAJES[g] = (dx, dy)
         x = max(P0, X(k))
         if ease_x is None or not dx or not dy:
             move(g, -dx, -dy, sec(beats), x=x, easing=ease)
@@ -286,7 +313,7 @@ def _inside_piece(o, fin, px, py):
 def check_cover(c, roles_free=("jelly", "clam", "lily")):
     """Lo que choca debe verse: cada caja del recorrido tiene que estar cubierta por su dibujo."""
     ok_ch = [o for o in L.objects if o.get(36) != 1 and o.get(134) == 1 and o[1] in (211, 693, 1764, 1837, 1202) and not see_through(o.get(21))
-             and o.get(21) != C_HIDE and o.get(24) in (B1, B2)]
+             and o.get(21) != C_HIDE and o.get(24) in (B1, B2, T1)]
     cells = {}
     for o in ok_ch:
         f = FINAL.get(id(o), (o, o[2], o[3], o.get(128, 1), o.get(129, 1)))

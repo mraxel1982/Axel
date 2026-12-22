@@ -129,21 +129,38 @@ DROPS = (33.5, 64, 94, 128, 160, 192, 224, 242, 258, 274, 290, 320, 336, 352, 37
 NAVES = ((64, 96), (242, 290), (336, 352), (376, 398))      # donde hay que medir bien: la cámara casi no brinca
 
 
+# Partes con techo (nave, bola, ovni, ola, araña, swing). El juego dibuja el techo y el piso FIJOS en la pantalla: si la
+# cámara se aleja, el nivel se encoge pero el techo no, y todo lo que cuelga de él queda flotando más abajo. Ahí el zoom es 1.
+TECHOS = ((63.8, 96), (128, 160), (191.8, 224), (242, 290), (319.95, 352), (376, 398))
+
+
 def _in(k, spans):
     return any(a <= k < b for a, b in spans)
 
 
+def _camara():
+    out = [t for t in CAMERA if not _in(t[0], TECHOS)]
+    for a, b in TECHOS:
+        out.append((a, 1.0, .5))
+        if not any(abs(t[0] - b) < .01 for t in out):
+            out.append((b, .98, .5))
+    return sorted(out)
+
+
 def camera():
-    for k, z, b in CAMERA:
+    pasos = _camara()
+    for k, z, b in pasos:
         zoom(z, sec(b), ab_song.X(k), easing=EASE_OUT if b < 1 else SINE_IN_OUT)
     last = -9.0
     for q in range(0, 836):
         k = q / 2
         if acc(k) < 7 or k - last < 2:
             continue
-        i = max((j for j, t in enumerate(CAMERA) if t[0] <= k), default=0)
-        ka, z, b = CAMERA[i]
-        nxt = CAMERA[i + 1][0] if i + 1 < len(CAMERA) else 999
+        i = max((j for j, t in enumerate(pasos) if t[0] <= k), default=0)
+        ka, z, b = pasos[i]
+        nxt = pasos[i + 1][0] if i + 1 < len(pasos) else 999
+        if _in(k, TECHOS):
+            continue
         if k < ka + b + .1 or k + 1 > nxt:                   # la cámara va en camino: no se le interrumpe
             continue
         p = 1.012 if _in(k, NAVES) else 1.03

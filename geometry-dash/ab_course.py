@@ -114,14 +114,21 @@ class Course:
                 self.item(ph.BLOCK, x0 + 15 + C * i, y + C * shift, sid=self._sid, **({"anim": anim} if anim else {}))
         return s
 
-    def land(self, h, until, depth=1, role="rock", lead=6.0, tail=8.0, hang=None, **kw):
+    def land(self, h, until, depth=1, role="rock", lead=6.0, tail=8.0, hang=None, canto=False, **kw):
         """Pone una plataforma donde cae el jugador; llega hasta el beat 'until' (+ margen)."""
         q = self.predict(h=h)
         v = self.vf()
         x0 = q.x - lead * v - 5
-        n = max(2, int(math.ceil((X(until) + tail * self.vf(until) - x0) / C)))
-        return self.struct(x0, n, h, depth=depth, role=role,
-                           hang=(self.p.g < 0) if hang is None else hang, **kw)
+        fin = X(until) + tail * self.vf(until)
+        if canto:                                            # con pico en la punta: 4 cuadros para tocar tarde más lo que tardas en librarlo
+            fin = max(fin, X(until) + (10 if self.p.mode == "ball" else 8) * self.vf(until) + 36)
+        n = max(2, int(math.ceil((fin - x0) / C)))
+        s = self.struct(x0, n, h, depth=depth, role=role,
+                        hang=(self.p.g < 0) if hang is None else hang, **kw)
+        if canto:
+            self.item(ph.SPIKE, s["x1"] - 15, h * C + (-15 if s["hang"] else 15) + C * s["shift"], canto=s["id"],
+                      **an(s["anim"]), **({"flip": True} if s["hang"] else {}))
+        return s
 
     def spikes(self, xa, xb, y=15.0, flip=False, small=False, **kw):
         """Fila de picos con centros de xa a xb."""

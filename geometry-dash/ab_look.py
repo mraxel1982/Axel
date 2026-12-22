@@ -1042,7 +1042,7 @@ def spike_shape(kind, x, y, up, s, kw, simple=False):
     """(x, y) = centro del pico de 30x30; up: la punta apunta hacia arriba."""
     d = 1 if up else -1
     base = y - d * 15
-    k = {**kw, "layer": B1}
+    k = {"layer": B1, **kw}
     if kind == "urchin":
         urchin(x, base + d * 13 * s, 17 * s, C_HAZ, C_HAZL, C_HAZD, z=6, **k, **({"n": 6} if simple else {}))
     elif kind == "firecoral":                                # ramas afiladas
@@ -1129,8 +1129,8 @@ def style_spikes(c):
     kinds = [(10, ("crab",)), (32, ("splinter", "urchin", "splinter")), (64, ("urchin", "firecoral", "urchin")), (80, ("splinter", "urchin")),
              (96, ("iron",)), (128, ("urchin", "firecoral")), (160, ("obsidian",)), (224, ("urchin", "firecoral", "urchin")), (256, ("gem",)),
              (290, ("urchin", "firecoral", "urchin")), (330, ("fin",) if SONG == "close" else ("fin", "urchin"))]
-    prev, n_sp = None, 0
-    row = [i["x"] for i in c.world.items if i["id"] == ph.SPIKE and LAVA[0] < K(i["x"]) < LAVA[1] and not i.get("flip") and not i.get("role")]
+    prev, n_sp, sueltos = None, 0, []
+    row = [i["x"] for i in c.world.items if i["id"] == ph.SPIKE and LAVA[0] < K(i["x"]) < LAVA[1] and not i.get("flip") and not i.get("role") and i.get("canto") is None]
     lava(min(row), max(row))
     def solo(it):                                            # punta pegada al piso o al techo, sin columna que la dibuje
         return not any(s["role"] == it["role"] and s["x0"] < it["x"] < s["x1"] and bool(s["hang"]) == bool(it.get("flip")) for s in c.structs)
@@ -1148,7 +1148,7 @@ def style_spikes(c):
             with grow(x, y - (6 if up else -6), slot(x) + .75, .45, BACK_OUT, groups=it["fg"], what="percebe", settle=EN.PELIGRO):
                 spike_shape("barnacle", x, y + (9 if up else -9), up, 1, kw)
             continue
-        if LAVA[0] < lk < LAVA[1] and up and it.get("role") is None:
+        if LAVA[0] < lk < LAVA[1] and up and it.get("role") is None and it.get("canto") is None:
             continue                                         # esa fila es un río de lava (ver lava())
         if it.get("cierre") == 2:
             continue                                         # se dibuja con su pareja
@@ -1164,9 +1164,17 @@ def style_spikes(c):
             kind = "stalactite"
         if it.get("canto") is not None:                      # en la punta de una plataforma: tablas rotas o coral, y se cae con ella
             s, objs = next(p for p in SY.PARTS if p[0]["id"] == it["canto"])
+            if s["role"] == "turtle":                        # por delante de la aleta de la tortuga que sigue: siempre se ve
+                kw = {**kw, "layer": T1}
             i0 = len(L.objects)
-            with grow(x, yb, slot(x, .125) + .7, .5, BACK_OUT, what="pico", settle=EN.PELIGRO):
-                spike_shape("firecoral" if s["role"] == "turtle" else "splinter", x, y, up, 1, kw)
+            forma = {"turtle": "firecoral", "coral2": "firecoral", "arch2": "stalactite", "arch": "stalactite", "coral": "urchin",
+                     "plank": "iron", "basalt": "obsidian", "overhang": "obsidian"}.get(s["role"], "splinter")
+            spike_shape(forma, x, y, up, 1, kw)
+            if not EN.montar(L.objects[i0:], objs, x, yb, up):   # si su plataforma no viaja, brota en su lugar
+                del L.objects[i0:]
+                with grow(x, yb, slot(x, .125) + .7, .5, BACK_OUT, groups=it["fg"], what="pico", settle=EN.PELIGRO):
+                    spike_shape(forma, x, y, up, 1, kw)
+                sueltos.append((s["role"], round(lk, 1)))
             objs.extend(o for o in L.objects[i0:] if o.get(36) != 1)
             continue
         size = rng.uniform(.9, 1.5) if kind == "gem" else rng.uniform(.88, 1.1)
@@ -1188,6 +1196,7 @@ def style_spikes(c):
         with grow(x, yb, slot(x, .125) + .7 + .125 * (n_sp % 3), .5, BACK_OUT, groups=it["fg"], what="pico", settle=EN.PELIGRO):
             spike_shape(kind, x, y, up, size, kw)
         n_sp += 1
+    print(f"  picos en las puntas que brotan solos (su plataforma no viaja): {sueltos}")
 
 
 # ============================== orbes, portales, pads ==============================
