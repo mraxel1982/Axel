@@ -1,25 +1,24 @@
-"""ABISMO con la canción 80273 (190 BPM): el mismo viaje, con los toques acomodados a ESTA canción.
+"""ABISMO con la canción 80273 (190 BPM), segunda versión: más rápido, más difícil y un toque por golpe.
 
 La canción alterna dos maneras de golpear (ver ab_song): en las partes A y C el golpe cae en los
 beats pares; en las partes B todo va a contratiempo (33.5, 34.5...) y cada frase termina con un
-descanso de seis beats. Cada escena toca donde suena la melodía y usa los descansos para viajar.
+descanso de seis beats. Los toques van donde suena la melodía; los descansos preparan el siguiente golpe.
 
-  -5- 32  cubo   MUELLE      A   el riff: 6, 8.5, 10, 11.5, 14...
-  33- 64  cubo   ARRECIFE    B   2x desde que entra la batería
-  64- 96  nave   ARRECIFE    B
-  96-128  robot  NAUFRAGIO   A   un salto por golpe
- 128-160  bola   NAUFRAGIO   A
- 160-192  cubo   MEDUSAS     B   rebotes a contratiempo
- 192-224  ovni   MEDUSAS     B   (el pulpo)
- 224-242  cubo   FOSA        C   mini, géiseres
- 242-258  nave   FOSA        C   2x
- 258-290  ola    CAZADOR     C
- 290-320  cubo   BALLENAS    B   0.5x; el ojo se abre en el descanso
- 320-336  araña  CRISTAL     B   2x
- 336-352  swing  CRISTAL     B
- 352-376  cubo   ASCENSO     A
- 376-398  nave   SUPERFICIE  A   3x
- 398-430  cubo   AMANECER    lo más brillante de la canción y el cierre
+  -2- 33  cubo   MUELLE      A   1x y 2x; muelles que caen detrás de ti
+  33- 64  cubo   ARRECIFE    B   3x, escaleras de coral
+  64- 96  nave   ARRECIFE    B   3x, puertas y puntas al ritmo
+  96-128  robot  NAUFRAGIO   A   2x
+ 128-160  bola   NAUFRAGIO   A   3x
+ 160-192  cubo   MEDUSAS     B   2x, rebotes a contratiempo
+ 192-224  ovni   MEDUSAS     B   3x (el pulpo)
+ 224-242  cubo   FOSA        C   2x en mini
+ 242-258  nave   FOSA        C   3x
+ 258-290  ola    CAZADOR     C   2x y 3x
+ 290-320  cubo   BALLENAS    B   2x; al abrirse el ojo, 0.5x
+ 320-352  araña y swing  CRISTAL  B   3x
+ 352-376  cubo   ASCENSO     A   3x, el pulpo te persigue
+ 376-398  nave   SUPERFICIE  A   4x
+ 398-430  cubo   AMANECER    3x y 2x hasta el cierre
 """
 from __future__ import annotations
 
@@ -33,162 +32,218 @@ def mvs(k, beats, *a, **kw):
     return mv(k, beats * 1.5, *a, **kw)
 
 
-# ============================================================ -5-32: el muelle
+# ============================================================ -5-33: el muelle (1x; 2x desde el 14)
 def muelle(c: Course):
-    c.click(3.5); c.under(3.5, 4.93, 1)
+    c.click(-1); c.under(-1, .43, 1)
+    c.click(.5); c.under(.5, 1.93, 1)
+    c.click(2); c.under(2, 3.43, 1)
+    c.click(3.5); c.under(3.5, 4.93, 2)
     c.click(6)
     s = c.land(1, until=8.5, role="crate")
     c.click(8.5)
-    a = c.land(2, until=11.5, role="pier")
+    c.land(3, until=10, role="pier")
+    c.click(10)
+    c.land(4, until=11.5, role="pier")
     c.click(11.5)
-    b = c.land(2, until=14, role="pier")
-    c.spikes(s["x1"] + 15, b["x1"] + 95)                      # agua con erizos debajo del muelle
+    c.land(4, until=13, role="pier")
+    c.click(13)
+    b = c.land(6, until=14, role="pier")
+    c.spikes(s["x1"] + 15, b["x1"] + 60)                      # agua con erizos debajo del muelle
+    c.to(13.8)
+    c.speed(14, 2)                                           # aquí acelera
     c.click(14)
-    boat = c.land(1, until=18, role="boat", anim=[mv(15.5, 2.3, 0, 60, "sine")])
+    boat = c.land(1, until=16.5, role="boat", anim=[mv(15.2, 2.0, 0, 30, "sine")])
+    c.click(16.5)
+    c.land(3, until=18, role="crate")
     c.click(18)
-    up = c.land(4, until=20.7, role="pier", tail=3)           # el que no salta cae al camino de abajo
+    c.land(5, until=19.5, role="pier")
+    c.click(19.5)
+    up = c.land(6, until=21, role="pier", tail=3)             # el que no salta aquí cae al camino de abajo
     c.spikes(boat["x1"] + 20, up["x1"] - 20)
     f = c.fork("bajo el techo")
     c.click(21)
-    c.land(5, until=24.5, role="roof", lead=3, tail=5)
-    c.click(24.5)
-    c.land(4, until=27, role="pier", tail=3)
+    c.land(8, until=22, role="roof", lead=3, tail=3)
+    c.click(22)
+    c.land(5, until=24.5, role="pier")
 
     def low(c):
-        c.click(23.5)
-        c.under(23.5, 24.93, 1)
-        q = c.predict(k=24.2)
+        c.click(23)
+        c.under(23, 24.43, 1)
+        q = c.predict(k=23.7)
         c.coin(1, q.x, q.y + 6)
-        c.pad(27.6, "yellow")
-    c.click(27)
-    c.land(3, until=29.5, role="pier")
+        c.pad(27.9, "red")
+    c.click(24.5)
+    c.land(5, until=26, role="pier")
+    c.click(26)
+    c.land(6, until=27.5, role="pier", tail=4)
+    c.click(27.5)
+    c.land(5, until=29.5, role="pier", lead=2)
     c.to(29.5)
     c.branch(f, low, 29.5)
     c.click(29.5)
-    c.struct(c.predict(h=4).x - 40, 22, 4, role="sinkpier", anim=[mv(32, 3.6, 0, -120, "io")])
+    c.struct(c.predict(h=5).x - 22, 18, 5, role="sinkpier", anim=[mv(31, 2.4, 0, -150, "in")])
     c.to(33.5)
 
 
-# ============================================================ 33-64: arrecife (2x)
+# ============================================================ 33-64: arrecife (3x): escaleras de coral
 def arrecife(c: Course):
-    c.speed(33.5, 2)
-    c.click(35.5); c.under(35.5, 36.93, 2)
+    c.speed(33.5, 3)
+    c.click(33.5)
+    c.orb(34.5, "yellow")
+    c.land(4, until=35.5, role="coral", lead=1)
+    c.click(35.5)
+    c.orb(36.5, "blue")                                      # de cabeza: la escalera baja por el arco
+    c.land(9, until=37.5, role="arch")
     c.click(37.5)
-    c.orb(38.5, "yellow")
-    c.land(2, until=41.5, role="coral")
+    c.land(7, until=38.5, role="arch")
+    c.click(38.5)
+    c.land(5, until=39.5, role="arch")
+    c.click(39.5)
+    c.orb(40.5, "blue")
+    c.land(1, until=41.5, role="coral")
     c.click(41.5)
-    c.land(3, until=43.2, role="coral")
-    c.jelly(44.5, "yellow")
-    c.land(3, until=47.5, role="coral", lead=1)
-    c.click(47.5)
-    c.orb(48.5, "blue")                                      # de cabeza, por debajo del arco
-    c.land(9, until=54.5, role="arch")
-    c.click(50.5)
-    c.spikes(X(51.2) - 15, X(51.2) + 15, y=255, flip=True)
-    c.click(52.5)
-    c.spikes(X(53.2) - 15, X(53.2) + 15, y=255, flip=True)
+    c.orb(42.5, "pink")
+    c.land(3, until=44.5, role="coral")
+    c.click(44.5)
+    c.orb(45.5, "black")                                     # te clava al fondo
+    c.to(46.5)
+    c.click(46.5); c.under(46.5, 47.93, 3)
+    c.click(48.5)
+    c.land(2, until=49.5, role="coral")
+    c.click(49.5)
+    c.jelly(50.5, "pink", wide=1)
+    c.orb(51.5, "pink")
+    c.orb(52.5, "black")
+    c.land(1, until=53.5, role="coral")
+    c.click(53.5)
+    c.land(3, until=54.5, role="coral")
     c.click(54.5)
-    c.orb(55.5, "blue")
-    c.land(2, until=57.5, role="coral")
+    c.land(5, until=55.5, role="coral")
+    c.click(55.5, 3)
+    c.orb(56, "pink", hold=4)
+    c.land(5, until=57.5, role="coral", lead=4)
     c.click(57.5)
-    c.orb(58.5, "pink")
-    c.land(3, until=62.6, role="coral")
+    c.orb(58.5, "black")
+    c.land(1, until=60.5, role="coral")
+    c.click(60.5)
+    c.orb(61.5, "yellow")
+    c.land(4, until=62.5, role="coral")
+    c.click(62.5)
     c.to(63.8)
-    for a, b in ((38.4, 41), (43.1, 43.9), (45.2, 47), (48.5, 54), (56, 63)):
+    for a, b in ((34.6, 36.8), (38, 40.3), (42.1, 42.9), (48.9, 52.3), (54.1, 58.6), (61.3, 63.6)):
         c.hz(a, b, step=58)
 
 
-# ============================================================ 64-96: arrecife en nave
+# ============================================================ 64-96: arrecife en nave (3x)
+def dientes(c, k0, k1, role="coralgate", gap=40, n=1, tip=True, skip=()):
+    """Un diente en cada curva del vuelo: abajo donde la nave toca fondo, arriba donde llega más alto."""
+    for k, y, d in c.turns(k0, k1):
+        if not any(a <= k <= b for a, b in skip):
+            c.pillar(k, n, below=gap if d < 0 else None, above=gap if d > 0 else None, role=role, tip=tip)
+
+
+def puertas(c, ks, role="coralgate", gap=44, n=1, tip=False, mueve=(), cells=3):
+    """Una puerta en cada golpe: la cruzas justo cuando suena. mueve: las que se cierran de golpe frente a ti."""
+    for k in ks:
+        kw = {"anim_lo": sube(k, cells, .8, .9), "anim_hi": baja(k, cells, .8, .9)} if k in mueve else {}
+        c.pillar(k, n, below=gap, above=gap, role=role, tip=tip, **kw)
+
+
+def puntas(c, ks, role, gap=48, n=1):
+    """Entre puerta y puerta, una punta sola del lado hacia donde vas: obliga a tocar en el golpe siguiente."""
+    for k in ks:
+        a, b = c.ys(k - .5, k + .5)
+        arriba = c.ys(k + .1, k + .5)[1] > c.ys(k - .5, k - .1)[1]
+        c.pillar(k, n, below=None if arriba else gap, above=gap if arriba else None, role=role)
+
+
 def nave_arrecife(c: Course):
     c.portal(63.8, "ship")
-    path = [(64, 150), (67.5, 100), (71, 200), (74.5, 110), (78, 150), (86, 150), (89.5, 205), (93, 105), (96, 80)]
-    gap = [(64, 116), (67.5, 94), (74, 84), (76, 100), (78, 135), (84.5, 135), (87, 88), (90, 72), (96, 70)]
-    c.cave(65.2, 95.6, path, gap, role="reef")
-    c.struct(X(79.9), 13, 6, depth=2, role="island", solid_all=True)
+    a = [(64.5, 150), (65.5, 165), (67.5, 100), (69.5, 185), (71.5, 110), (73.5, 170), (74.5, 180)]
+    alto = [(75.5, 205), (76.5, 225), (77.5, 232), (78.5, 232), (80.5, 228), (81.5, 230), (82.5, 232), (83.5, 225)]
+    b = [(84.5, 210), (86.5, 110), (87.5, 130), (88.5, 150), (89.5, 175), (91.5, 95), (92.5, 120), (93.5, 140), (94.5, 120)]
+    c.struct(X(78.4), 13, 6, depth=2, role="island", solid_all=True)
     f = c.fork("por debajo de la isla")
-    c.fly(95.4, [(64, 150), (67.5, 100), (71, 200), (74, 138), (77.6, 232), (83.8, 232), (86.5, 165), (89.5, 205), (93, 108), (96, 80)])
-    c.branch(f, lambda c: (c.coin(2, X(81.6), 62), c.fly(86.5, [(64, 150), (67.5, 100), (71, 200), (74.5, 115), (78.6, 65), (83.8, 65), (86.5, 165)])), 86.5)
+    c.pilot(a + alto + b, 95.6, vend=-3)
+    bajo = [(76.5, 120), (77.5, 80), (78.5, 70), (80.5, 72), (81.5, 72), (82.5, 80), (83.5, 110)]
+    c.branch(f, lambda c: (c.coin(2, X(80.1), 62), c.pilot(a + bajo + [(84.5, 150), (86.5, 110)], 87.5)), 87.5)
+    c.cave(65.2, 95.6, [(64, 150), (75, 150), (96, 140)], [(64, 135), (74, 122), (78, 144), (84, 144), (88, 122), (96, 122)], role="reef")
+    dientes(c, 65, 76)
+    puertas(c, (65.5, 69.5, 73.5), gap=34, tip=True)
+    puertas(c, (86.5, 88.5, 91.5, 93.5), gap=34, tip=True, mueve=(88.5, 93.5))
+    puntas(c, (67.5, 71.5, 74.5, 84.5, 87.5, 89.5, 92.5, 94.5), role="coralgate")
+    dientes(c, 85, 95, skip=((86.4, 87.6), (92, 92.9)))
 
 
-# ============================================================ 96-128: el barco hundido (robot)
+# ============================================================ 96-128: el barco hundido (robot, 2x)
 def naufragio(c: Course):
-    c.speed(96, 1)
+    c.speed(96, 2)
     c.portal(96.05, "robot")
-    c.click(98, 3, "saltito"); c.under(98, 98.9, 1, small=True)
-    c.click(100, 17, "salto alto")
-    c.land(3, until=102, role="deck")
-    c.click(102, 10, "medio")
-    c.land(5, until=103.3, role="deck")                     # se acaba la cubierta: caes al casco
-    c.to(106)
-    c.click(106, 3, "saltito"); c.under(106, 106.9, 1, small=True)
     mast = 9
-    c.click(108, 17, "salto alto")
-    c.land(3, until=110.5, role="mast", anim=[mvs(105, 1.5, 0, -mast * 30, "in")], shift=mast)
-    c.spikes(X(109.35), X(111.4))
-    c.click(110.5, 8, "medio")
-    c.land(4, until=112, role="deck", lead=3)
-    c.click(112, 14, "salto alto")
-    c.land(6, until=114, role="deck")
-    c.click(114, 5, "medio")
-    c.land(5, until=116, role="deck")
-    c.to(118)
-    c.click(118, 3, "saltito"); c.under(118, 118.9, 1, small=True)
-    c.click(120, 17, "salto alto")
-    c.land(3, until=122, role="deck")
-    c.click(122, 3, "saltito")
-    c.land(3, until=124, role="deck", lead=2)
-    c.click(124, 14, "salto alto")
-    c.land(5, until=126, role="deck")
+    # (golpe, cuadros que se mantiene, altura a la que caes, hasta cuándo, pieza)
+    for k, hold, h, hasta, role in ((98, 4, 1, 99, "deck"), (99, 4, 2, 100, "deck"), (100, 12, 4, 102, "deck"), (102, 4, 5, 103, "deck"),
+                                    (103, 4, 6, 104, "deck"), (104, 5, 5, 105.5, "deck"), (105.5, 5, 4, 107, "deck"), (107, 3, 1, 109, "deck"),
+                                    (109, 17, 4, 112, "mast"), (112, 10, 6, 113.5, "deck"), (113.5, 5, 5, 115, "deck"), (115, 4, 6, 116, "deck"),
+                                    (116, 3, 2, 118, "deck"), (118, 4, 3, 119, "deck"), (119, 4, 4, 120, "deck"), (120, 5, 3, 121.5, "deck"),
+                                    (121.5, 5, 2, 123, "deck"), (123, 4, 3, 124, "deck"), (124, 4, 4, 125, "deck"), (125, 4, 5, 126, "deck")):
+        c.click(k, hold, "salto alto" if hold > 9 else "saltito" if hold < 5 else "medio")
+        kw = {"anim": [mv(107.6, 1.9, 0, -mast * 30, "in")], "shift": mast} if role == "mast" else {}
+        c.land(h, until=hasta, role=role, tail=7, **kw)
+    c.click(126, 3, "saltito")
     c.to(128)
-    c.hz(101, 103.6, step=48)
-    c.hz(111.6, 116.6, step=48)
-    c.hz(121.2, 126.4, step=48)
+    c.hz(99.8, 127, step=52)
 
 
+# ============================================================ 128-160: la bodega (bola, 3x)
 def bola(c: Course):
     c.portal(128, "ball")
-    c.click(130, 2, "sube")
-    c.hz(131, 133.4)
-    c.click(133, 2, "baja")
-    c.land(4, until=135, role="plank", hang=False)
-    c.hz(134.2, 135.2, h=8, up=True)
-    c.click(135, 2, "sube")
-    c.click(137, 2, "baja")
-    c.hz(138, 140.2, h=8, up=True)
-    c.click(138.5, 2, "sube")
-    c.land(3, until=140, role="plank")
-    c.click(140, 2, "baja")
-    c.hz(139.1, 139.8)
-    c.click(142, 2, "sube")
-    c.hz(143, 144.6)
-    c.click(144, 2, "baja")
-    c.land(2, until=148, role="lift", hang=False, anim=[mvs(145.5, 1.4, 0, 90, "sine")])
-    c.click(148, 2, "sube")
-    c.hz(145, 147.2, h=8, up=True)
-    c.click(150, 2, "baja")
-    c.land(5, until=152, role="plank", hang=False)
-    c.hz(148, 153.4)
-    c.click(152, 2, "sube")
-    c.click(154, 2, "baja")
-    c.hz(155, 157.4, h=8, up=True)
-    c.click(156, 2, "sube")
-    c.land(3, until=158, role="plank")
-    c.click(158, 2, "baja")
-    c.to(160)
+    c.speed(128, 3)
+    c.to(129.5)
+    # (golpe, altura a la que se pega): tres bloques en medio beat, cinco en uno
+    pasos = [(129.5, 5), (131, 0), (132, 4), (133, 0), (134, 4), (135, 1), (136, 6), (137.5, 3), (139, 7), (140, 3), (141, 7), (142, 2), (144, 6),
+             (145.5, 3), (147, 7), (148, 3), (149, 7), (150, 4), (151, 8), (152, 3), (153.5, 6), (155, 2), (156, 6), (157, 2), (158, 5), (159, 0)]
+    for (k, h), (k2, _) in zip(pasos, pasos[1:] + [(160.4, 0)]):
+        c.click(k, 2, "sube" if c.p.g > 0 else "baja")
+        if 0 < h < 8:
+            c.land(h, until=k2, role="plank", hang=c.p.g < 0, tail=7, lead=5)
+    c.to(159.9)
+    c.hz(134.8, 157.8, step=60)
+    c.hz(129.6, 151.2, h=8, up=True, step=60)
+    c.hz(152.8, 158.8, h=8, up=True, step=60)
 
 
-# ============================================================ 160-192: jardín de medusas (cubo)
+# ============================================================ 160-192: jardín de medusas (cubo, 2x)
 def medusas(c: Course):
     c.portal(159.9, "cube")
-    # La melodía toca 161.5-170.5, descansa, y vuelve a tocar 177.5-186.5: dos cadenas de rebotes, y en el descanso te lleva una manta.
-    # (nota, qué, ajuste): medusas = pads (ajuste = más ancha); "o-" = burbujas para tocar en el aire (ajuste = cuadros adelante)
-    rebotes(c, (161.5, "yellow", 1), (162.5, "o-red", 2), (164.5, "pink", 0), (165.5, "o-red", 1), (167.5, "pink", 0),
-            (168.5, "o-yellow", 0), (169.5, "pink", 1), (170.5, "o-pink", 1))
-    c.land(3, until=175.4, role="manta", lead=3, tail=2, anim=[mvs(172.9, 1.6, 0, -60, "sine")])
-    rebotes(c, (177.5, "yellow", 0), (178.5, "o-red", 2), (180.5, "pink", 0), (181.5, "o-pink", 0), (182.5, "yellow", 1),
-            (184.5, "o-pink", 0), (185.5, "pink", 1), (186.5, "o-yellow", 2))
-    c.hz(162.2, 174.6, step=74)
-    c.hz(178.4, 187.8, step=74)
+    c.speed(160, 2)
+    # medusas = pads (rebotas sin tocar); "o-" = burbujas que se tocan en el aire (ajuste = cuadros adelante)
+    c.click(161.5)
+    rebotes(c, (162.5, "pink", 1), (163.5, "o-pink", 0), (164.5, "pink", 1), (165.5, "o-black", 0))
+    c.land(1, until=166.5, role="coral")
+    c.click(166.5)
+    rebotes(c, (167.5, "yellow", 1), (168.5, "o-pink", 0), (169.5, "o-black", 0))
+    c.land(1, until=170.5, role="coral", lead=5)
+    c.click(170.5)
+    c.land(1, until=172.5, role="coral")
+    c.click(172.5)
+    c.land(3, until=173.5, role="coral")
+    c.click(173.5)
+    c.land(5, until=174.5, role="coral")
+    c.click(174.5)
+    c.land(1, until=176.5, role="coral")
+    c.click(176.5)
+    rebotes(c, (177.5, "pink", 1), (178.5, "o-pink", 0), (179.5, "pink", 1), (180.5, "o-pink", 0), (181.5, "o-black", 0))
+    c.land(1, until=182.5, role="coral")
+    c.click(182.5)
+    rebotes(c, (183.5, "pink", 2), (184.5, "o-yellow", 0), (185.5, "o-black", 0))
+    c.land(1, until=186.5, role="coral", lead=5)
+    c.click(186.5)
+    c.land(1, until=188.5, role="coral")
+    c.click(188.5)
+    c.land(3, until=189.5, role="coral")
+    c.click(189.5)
+    c.orb(190.5, "pink")
+    c.hz(161.9, 190.8, step=66)
     c.to(191.8)
 
 
@@ -209,220 +264,265 @@ def baja(k, cells=3, beats=1.8, early=1.35):
     return [(T(-6), 0.0, 0, 30.0 * cells, "io", None), mv(k - early - beats, beats, 0, -30.0 * cells, "io")]
 
 
+# ============================================================ 192-224: el pulpo (ovni, 3x)
 def ovni(c: Course):
+    """Un toque por nota. Los portales de gravedad son los brazos: te jalan arriba y abajo."""
     c.portal(191.8, "ufo")
-    c.taps((193.5, 194.5, 195.5, 196.5, 197.5, 199.5, 200.5, 201.5, 203.5, 205.5, 207.5, 208.5, 210.5, 211.5, 213.5, 214.5, 215.5, 217.5,
-            218.5, 219.5, 221.5), 224)
-    c.pillar(195.0, 1, above=36, role="tentacle")
-    c.pillar(198.2, 2, below=34, role="anemone", anim_lo=sube(198.2, 3))
-    c.pillar(199.7, 1, above=34, role="tentacle")
-    c.pillar(202.3, 2, below=36, role="anemone")
-    c.pillar(203.7, 1, above=32, role="tentacle")
-    c.pillar(206.1, 1, below=32, role="anemone")
-    c.pillar(207.7, 2, above=32, role="tentacle", anim_hi=baja(207.7, 4))
-    c.pillar(210.6, 1, above=34, role="tentacle")
-    c.pillar(212.2, 2, below=32, role="anemone", anim_lo=sube(212.2, 3))
-    c.pillar(213.7, 2, above=32, role="tentacle", anim_hi=baja(213.7, 4))
-    c.pillar(216.2, 1, below=34, role="anemone")
-    c.pillar(220.2, 2, below=36, role="anemone", anim_lo=sube(220.2, 4))
-    c.pillar(221.7, 1, above=34, role="tentacle")
+    c.speed(192, 3)
+    notas = [193.5 + j for j in range(10)] + [204.5, 205.5, 206.5, 208.5, 209.5, 210.5, 211.5, 212.5, 213.5, 214, 214.5, 215.5, 216.5, 217.5, 218.5,
+                                              220.5, 221.5, 222.5]
+    tira = {197: True, 201: False, 207.4: True, 211: False, 213: True, 217: False}
+    for k in sorted(notas + list(tira)):
+        if k in tira:
+            c.to(k - .02)
+            c.grav(k, tira[k], round(c.p.y))
+            c.to(k)
+        else:
+            c.click(k, 2, "toque")
+    c.to(224)
+    # abajo una anémona en un golpe, arriba un tentáculo en el siguiente
+    for i, k in enumerate((194.5, 195.5, 196.5, 198.5, 199.5, 201.5, 202.5, 205.5, 206.5, 209.5, 210.5, 212.5, 213.5, 215.5, 216.5, 218.5, 221.5)):
+        fuerte = k in (195.5, 199.5, 206.5, 210.5, 213.5, 216.5, 221.5)
+        if i % 2 == 0:
+            c.pillar(k, 1, below=30, role="anemone", anim_lo=sube(k, 4, .8, .7) if fuerte else None)
+        else:
+            c.pillar(k + .5, 1, above=32, role="tentacle", anim_hi=baja(k + .5, 4, .8, .7) if fuerte else None)
+    c.guard(194, 223)
 
 
-# ============================================================ 224-242: la fosa (cubo mini, géiseres)
+# ============================================================ 224-242: la fosa (cubo mini, 2x): latido
 def fosa(c: Course):
+    """tu-tum, tu-tum: saltas en el golpe y tocas la burbuja en el eco."""
     c.portal(223.9, "cube")
     c.size(224.4, True)
-    c.click(226); c.under(226, 227.08, 1)
-    c.click(228)
-    c.land(1, until=230, role="vent", lead=3, tail=3, anim=[mv(229.0, 0.9, 0, 90, "out")], geyser=229.0)
-    c.click(230)
-    c.land(5, until=232, role="basalt", lead=3, tail=2)
-    c.click(232)
-    c.land(5, until=234, role="basalt", lead=3, tail=3)
-    c.click(234)
-    c.land(3, until=236, role="vent", lead=4, tail=3, anim=[mv(235.0, 0.9, 0, 90, "out")], geyser=235.0)
-    c.hz(231, 241.4)
-    c.click(236)
-    c.orb(236.75, "yellow")
-    c.land(7, until=238, role="basalt", lead=3, tail=3)
-    c.click(238)                                             # la corriente te pega al techo de roca
-    c.orb(238.7, "blue")
-    c.land(11, until=240.6, role="overhang", lead=4, tail=2, hang=True)
-    c.click(240)
-    c.orb(240.75, "green")
-    c.land(6, until=242.2, role="basalt", lead=4, tail=0)
-    c.to(241.9)
+    c.speed(224, 2)
+    c.click(226, 3)
+    c.orb(226.5, "pink", hold=4)
+    c.land(1, until=228, role="vent", lead=7, tail=6, anim=sube(227.4, 3, .9, .3), geyser=226.6)
+    c.click(228, 3)
+    c.orb(228.5, "yellow", hold=4)
+    c.land(3, until=230, role="basalt", lead=7, tail=6)
+    c.click(230, 3)
+    c.orb(230.5, "pink", hold=4)
+    c.land(4, until=232, role="basalt", lead=7, tail=6)
+    c.click(232, 3)
+    c.orb(232.5, "black", hold=4)                                    # el eco te clava hasta abajo
+    c.land(1, until=234, role="vent", lead=7, tail=6, anim=sube(233.4, 3, .9, .3), geyser=232.6)
+    c.click(234, 3)
+    c.orb(234.5, "yellow", hold=4)
+    c.land(3, until=236, role="basalt", lead=7, tail=6)
+    c.click(236, 3)                                             # la corriente te pega al techo de roca
+    c.orb(236.5, "blue", hold=4)
+    c.land(9, until=238, role="overhang", lead=7, tail=6, hang=True)
+    c.click(238, 3)
+    c.orb(238.5, "pink", hold=4)
+    c.land(8, until=240, role="overhang", lead=7, tail=6, hang=True)
+    c.click(240, 3)
+    c.orb(240.5, "blue", hold=4)
+    c.hz(226.6, 240.9)
+    c.to(242)
 
 
 def nave_fosa(c: Course):
-    c.speed(242, 2)
+    c.speed(242, 3)
     c.size(241.8, False)
     c.portal(242.1, "ship")
-    g = [(242, 160), (244, 165), (246, 88), (248.6, 212), (250, 200), (252, 95), (254, 205), (256, 95), (257, 120), (258, 165)]
-    c.fly(257.4, g)
-    for k, n, lo, hi, al, ah in ((244, 1, None, 50, None, 0), (246, 2, None, 46, None, 4), (247.4, 1, 50, None, 0, None),
-                                 (248.6, 3, 46, None, 4, None), (250.3, 1, 52, 52, 0, 0), (252, 2, 50, 48, 2, 4),
-                                 (254, 3, 46, 54, 4, 0), (256, 3, None, 46, None, 5)):
-        c.pillar(k, n, below=lo, above=hi, role="column", tip=False, anim_lo=sube(k, al) if al else None,
-                 anim_hi=baja(k, ah) if ah else None)
+    c.pilot([(243, 130), (244, 110), (244.5, 125), (246, 215), (248, 120), (248.5, 130), (250, 205), (252, 110), (252.5, 125), (254, 210), (256, 140),
+             (256.5, 165)], 257.9, vend=0, yend=225)
+    puertas(c, (244, 246, 248, 250, 252, 254, 256), role="column", gap=42, n=2, mueve=(246, 250, 254), cells=4)
+    puntas(c, (245, 247, 249, 251, 253, 255), role="fang", gap=50)
 
 
-# ============================================================ 258-290: el cazador (ola)
+# ============================================================ 258-290: el cazador (ola; 2x y luego 3x)
 def cazador(c: Course):
-    c.speed(258, 1)
+    c.speed(258, 2)
     c.portal(258.05, "wave")
-    c.wave((258.5, 260, 261, 262, 262.5, 263, 264, 265.5, 267, 268, 269, 270, 271.5, 272, 272.5), 273.9)
-    c.speed(273.95, 2)
-    c.wave((275, 276, 276.5, 277, 278, 279.5, 281, 282, 282.5, 283, 284, 285, 286, 286.5, 287, 288, 289), 289.7)
-    # abierto con colmillos -> pasillo -> colmillos -> pasillo rápido -> mandíbulas que se cierran
-    for k, n, lo, hi, al, ah in ((260, 1, 40, None, 0, 0), (261, 1, None, 40, 0, 0), (262, 1, 40, None, 0, 0), (264, 2, None, 42, 0, 3),
-                                 (265.5, 2, 44, None, 4, 0), (267, 2, None, 42, 0, 4), (271.5, 2, None, 42, 0, 4), (273.6, 1, 40, None, 0, 0),
-                                 (275, 1, None, 42, 0, 0), (276, 1, 42, None, 0, 0), (278, 2, None, 44, 0, 4), (284, 2, None, 44, 0, 4),
-                                 (285, 2, 44, None, 4, 0), (286, 1, None, 44, 0, 0), (288, 2, 44, None, 4, 0), (289, 2, None, 46, 0, 4)):
-        c.pillar(k, n, below=lo, above=hi, role="fang", anim_lo=sube(k, al, early=.9) if al else None,
-                 anim_hi=baja(k, ah, early=.9) if ah else None)
-    c.follow(268, 270.8, [(268, 66), (268.8, 54), (270, 54), (270.8, 66)], role="trench", quant=1)
-    c.follow(279.6, 283.2, [(279.6, 80), (280.4, 60), (282.4, 60), (283.2, 80)], role="trench", quant=1)
+    # tu-tum: dos cambios rápidos en el golpe y su eco, y un tramo largo mientras respira
+    a = [258.5, 259, 260, 260.5, 261, 262, 262.5, 263, 264, 264.5, 265, 266, 266.5, 267, 268, 268.5, 269, 269.5, 270, 270.5, 271, 272, 272.5, 273]
+    b = [274, 274.5, 275, 276, 276.5, 277, 278, 278.5, 279, 280, 280.5, 281, 282, 282.5, 283, 283.5, 284, 285, 285.5, 286, 287, 288, 289]
+    c.wave(a, 274)
+    c.speed(274, 3)
+    c.wave(b, 289.8)
+    for i, (k, y, d) in enumerate(c.turns(258.6, 289.6)):    # un colmillo en cada curva; los de los golpes se cierran frente a ti
+        if 268.2 < k < 270.9 or 282.2 < k < 283.9:
+            continue
+        muerde = {"anim_lo": sube(k, 4, .8, .7), "anim_hi": baja(k, 4, .8, .7)} if i % 3 == 0 else {}
+        c.pillar(k, 1, below=34 if d < 0 else None, above=34 if d > 0 else None, role="fang", **muerde)
+    c.follow(267.8, 271.1, [(267.8, 74), (268.6, 58), (270.4, 58), (271.1, 74)], role="trench", quant=1)
+    c.follow(281.8, 284.2, [(281.8, 88), (282.4, 70), (283.6, 70), (284.2, 88)], role="trench", quant=1)
 
 
-# ============================================================ 290-320: ballenas (0.5x)
+# ============================================================ 290-314: ballenas (cubo, 2x)
 def ballenas(c: Course):
-    c.speed(289.95, 0.5)
-    c.portal(289.9, "cube")
-    c.land(2, until=292.5, role="turtle", anim=[mv(290.7, 1.7, 0, 60, "sine")])
+    c.portal(289.8, "cube")
+    c.speed(290, 2)
+    c.land(1, until=291.5, role="turtle")
+    c.click(291.5)
+    c.land(3, until=292.5, role="turtle")
     c.click(292.5)
-    w = c.land(5, until=299.5, role="whale", tail=1, anim=[mvs(293.8, 1.6, 0, 30, "sine"), mvs(296.4, 1.8, 0, -60, "sine")])
-    c.click(295.5); c.barn(295.5, w, dk=.68)
-    c.click(297.5); c.barn(297.5, w, dk=.68)
-    c.to(299.5)
+    c.orb(293.5, "pink")
+    w = c.land(3, until=298, role="whale", tail=1, anim=[mv(294.9, 2.0, 0, 30, "sine")])
+    c.click(295.5); c.barn(295.5, w, dk=.7)
+    c.to(296.95)
+    c.pad(297.5, "yellow", h=4)                              # el chorro de la ballena te lanza
     f = c.fork("la perla y la almeja")
-    c.click(299.5)
-    c.orb(300.5, "yellow")
-    c.land(6, until=303.5, role="turtle", lead=7, anim=[mvs(301.8, 1.0, 0, 30, "sine")])
-    c.click(303.5)
-    c.land(8, until=306.5, role="turtle", lead=4)
-    c.click(306.5)
-    c.land(8, until=309.5, role="turtle", lead=4, tail=1, anim=[mvs(307.9, 1.8, 0, -90, "sine")])
-    c.click(309.5)
-    fin = c.land(5, until=312.5, role="turtle", lead=3, tail=6)
-    c.to(312.5)
+    c.orb(298.5, "pink")
+    c.land(5, until=300.5, role="turtle")
+    c.click(300.5)
+    c.land(7, until=301.5, role="turtle", lead=5)
+    c.click(301.5)
+    c.orb(302.5, "black")
+    c.land(3, until=304.5, role="turtle")
+    c.click(304.5)
+    c.land(5, until=305.5, role="turtle")
+    c.click(305.5)
+    c.orb(306.5, "black")
+    c.land(4, until=307.5, role="turtle", lead=5)
+    c.click(307.5)
+    c.land(6, until=308.5, role="turtle")
+    c.click(308.5)
+    c.orb(309.5, "black")
+    fin = c.land(4, until=310.5, role="turtle", lead=5)
+    c.to(310.5)
 
-    # camino del fondo: te dejas caer, tocas la perla (orbe) y la almeja suelta la moneda
+    # camino del fondo: no tocas la burbuja, caes, tocas la perla y la almeja suelta la moneda
     def fondo(c):
-        c.click(302.5); c.under(302.5, 303.93, 1)
-        c.orb(303.25, "toggle", event="perla")
-        q = c.predict(k=306.25)
-        c.item(ph.COIN, q.x, q.y + 110, coin=3, anim=[mvs(0, 1.4, 0, -110, "io", ev="perla")], role="clam")
-        c.click(307.5)
+        c.click(301.5); c.under(301.5, 302.93, 1)
+        c.orb(302.25, "toggle", event="perla")
+        q = c.predict(k=305.25)
+        c.item(ph.COIN, q.x, q.y + 110, coin=3, anim=[mv(0, 2.1, 0, -110, "io", ev="perla")], role="clam")
+        c.click(306.5)
         q = c.predict(h=1)
         n = int((fin["x0"] - q.x + 34) // 30)
-        c.struct(fin["x0"] - 30 * n, n, 1, role="turtle", anim=[mvs(309.2, 1, 0, 120, "sine")])
-    c.branch(f, fondo, 312.5)
-    c.click(312.5)
-    m = c.land(5, until=317, role="manta", lead=4, tail=3, anim=[mvs(313.2, 1.1, 0, -60, "sine")])
-    c.click(315.5); c.barn(315.5, m, dk=.68)
+        c.struct(fin["x0"] - 30 * n, n, 1, role="turtle", anim=[mv(308.4, 1, 0, 90, "sine")])
+    c.branch(f, fondo, 310.5)
+    c.click(310.5)
+    c.land(6, until=311.5, role="turtle")
+    c.click(311.5)
+    c.orb(312.5, "black")
+    c.land(4, until=318.4, role="manta", lead=5, tail=3, anim=[mv(314.6, 3.4, 0, -60, "sine")])
+    c.to(314.4)
+
+
+# ============================================================ 314-320: el ojo (0.5x): todo se detiene
+def ojo(c: Course):
+    c.speed(314.5, .5)
+    m = next(s for s in reversed(c.structs) if s["role"] == "manta")
+    c.click(316.5); c.barn(316.5, m, dk=.7)
     c.to(320)
-    c.hz(313.4, 317.4, step=66)
 
 
-# ============================================================ 320-336: cristal (araña, 2x)
+# ============================================================ 320-336: cristal (araña, 3x)
 def cristal(c: Course):
-    c.speed(320, 2)
-    c.portal(320.4, "spider")
-    pasos = ((321.5, 5), (323.5, 0), (324.5, 7), (325.5, 3), (327.5, 8), (328.5, 1), (329.5, 6), (330.5, 2), (332, 7), (334, 4))
-    for (k, h), (k2, _) in zip(pasos, pasos[1:] + ((335.7, 0),)):
+    c.portal(319.95, "spider")
+    c.speed(320, 3)
+    pasos = ((321.5, 5), (322.5, 0), (323.5, 7), (324.5, 2), (325.5, 8), (326.5, 3), (327.5, 7), (328, 3), (328.5, 8), (329.5, 1), (330.5, 6),
+             (332.5, 2), (333.5, 7), (334.5, 3))
+    for (k, h), (k2, _) in zip(pasos, pasos[1:] + ((335.6, 0),)):
         c.tele(k, h, k2)
-    for a, b in ((322.1, 323.0), (325.9, 327.1), (330.9, 331.6), (332.4, 333.1)):
-        c.hz(a, b)
     c.to(335.7)
 
 
-# ============================================================ 336-352: cristal (swing)
+# ============================================================ 336-352: cristal (swing, 3x)
 def swing(c: Course):
     c.portal(335.8, "swing")
-    c.taps((337, 338.5, 339.5, 340.5, 342, 343.5, 344.5, 345.5, 347, 348, 349, 350.5), 351.8)
-    for k, n, lo, hi, al, ah in ((337.6, 2, None, 46, 0, 0), (339.3, 1, 70, None, 0, 0), (341.1, 2, 46, None, 4, 0), (342.7, 2, None, 42, 0, 3),
-                                 (344.1, 1, 56, 62, 0, 0), (346, 3, 46, None, 4, 0), (347.8, 1, None, 42, 0, 0), (349.6, 3, None, 42, 0, 5),
-                                 (351.2, 1, 44, None, 0, 0)):
-        c.pillar(k, n, below=lo, above=hi, role="shard", anim_lo=sube(k, al) if al else None,
-                 anim_hi=baja(k, ah) if ah else None)
+    c.size(336.1, True)
+    c.taps((337.5, 338.5, 339.5, 340.5, 341.5, 342.5, 343.5, 344, 344.5, 345.5, 346.5, 348.5, 349.5, 350.5), 351.8)
+    for i, (k, y, d) in enumerate(c.turns(336.6, 351)):
+        mueve = {"anim_lo": sube(k, 4, .8, .7), "anim_hi": baja(k, 4, .8, .7)} if i % 3 == 1 else {}
+        c.pillar(k, 1, below=74 if d < 0 else None, above=52 if d > 0 else None, role="shard", **mueve)
+    puntas(c, (339.5, 342.5, 344, 346.5, 348.5), role="shard", gap=62)
+    c.guard(340, 350.8, lo=110, hi=195)
 
 
-# ============================================================ 352-376: el ascenso (cubo, corrientes)
+# ============================================================ 352-376: el ascenso (cubo, rampas de corriente, 3x)
 def arma(k, cells=5):
     """La plataforma sube desde abajo y encaja justo antes de que caigas en ella."""
-    return [(T(-6), 0.0, 0, -30.0 * cells, "io", None), mvs(k - 2.85, 1.5, 0, 30.0 * cells, "out")]
+    return [(T(-6), 0.0, 0, -30.0 * cells, "io", None), mv(k - 1.9, 1.3, 0, 30.0 * cells, "out")]
 
 
 def ascenso(c: Course):
     c.portal(351.85, "cube")
-    c.click(354)
-    c.under(354, 356.4, 6)
-    c.orb(354.75, "dash", hold=20, angle=32)                 # mantener: la corriente te lleva
-    c.to(356)
-    c.land(4, until=358, role="coral2", anim=arma(356))
-    c.click(358)
-    c.orb(359, "yellow")
-    c.land(6, until=361, role="coral2", anim=arma(360))
-    c.click(361)
-    c.orb(361.75, "dash", hold=24, angle=-15)
-    c.to(363)
-    c.land(4, until=365.5, role="coral2", anim=arma(363.4))
-    c.click(365.5)
-    c.orb(366.25, "green")
-    c.land(9, until=368.5, role="arch2", tail=5)
-    c.click(368.5)
-    c.orb(369.25, "dash", hold=20, angle=-14)
-    c.orb(370.75, "blue")
-    c.land(3, until=372.5, role="coral2", anim=arma(371.2))
-    c.click(372.5)
-    c.land(2, until=374.6, role="coral2", anim=arma(373.4))
-    c.pad(374.6, "yellow", h=2)
-    c.hz(356.5, 374.8, step=60)
-    c.to(375.7)
+    c.size(352.2, False)
+    c.click(353.5, 3)
+    c.orb(354, "dash", hold=26, angle=28)                    # rampa de corriente: mantienes y te lleva
+    c.to(355.4)
+    c.land(5, until=357, role="coral2", anim=arma(355.8), lead=3)
+    c.click(357)
+    c.orb(358, "black")
+    c.land(1, until=359, role="coral2", anim=arma(358.7), lead=5)
+    c.click(359)
+    c.land(3, until=360, role="coral2", anim=arma(359.9))
+    c.click(360)
+    c.land(4, until=361.5, role="coral2", anim=arma(361.2))
+    c.click(361.5, 3)
+    c.orb(362, "dash", hold=24, angle=18)
+    c.to(363.3)
+    c.land(6, until=365, role="coral2", anim=arma(363.8))
+    c.click(365)
+    c.orb(366, "blue")
+    c.land(11, until=368, role="arch2", tail=5)
+    c.click(368, 3)
+    c.orb(368.5, "dash", hold=22, angle=-24)
+    c.to(369.7)
+    c.orb(370, "blue")
+    c.land(2, until=371, role="coral2", anim=arma(370.6), lead=5)
+    c.click(371)
+    c.orb(372, "pink")
+    c.land(4, until=373.5, role="coral2", anim=arma(373.2))
+    c.click(373.5, 3)
+    c.orb(374, "dash", hold=24, angle=10)
+    c.hz(354.6, 375.4, step=60)
+    c.to(375.8)
 
 
-# ============================================================ 376-398: a la superficie (nave 3x)
+# ============================================================ 376-398: a la superficie (nave, 4x)
 def superficie(c: Course):
-    c.speed(376, 3)
+    c.speed(376, 4)
     c.portal(376, "ship")
-    g = [(376, 165), (378, 215), (380.4, 90), (383, 210), (385.2, 100), (387, 170), (389.2, 82), (391.6, 215), (393.6, 110), (395.8, 205), (398, 150)]
-    c.cave(377.8, 385.8, g, [(376, 150), (378, 146), (379.2, 112), (380.6, 96), (383, 96), (385.8, 84)], role="reef2", quant=2)
-    c.fly(385.8, g)
-    c.fly(397.5, g)
-    for k, n, lo, hi, al, ah in ((387.6, 2, 62, 62, 3, 3), (389.2, 3, None, 60, 0, 4), (390.4, 1, 72, 72, 0, 0),
-                                 (391.8, 3, 74, None, 4, 0), (393.8, 2, None, 62, 0, 3), (395.8, 3, 62, None, 4, 0)):
-        c.pillar(k, n, below=lo, above=hi, role="reef2", tip=False, anim_lo=sube(k, al) if al else None,
-                 anim_hi=baja(k, ah) if ah else None)
+    c.pilot([(377, 150), (378, 160), (379.5, 220), (381, 180), (382.5, 90), (384, 130), (385.5, 215), (387, 170), (388.5, 85), (390, 120), (391, 160),
+             (392, 200), (393.5, 200), (395, 110), (396, 120)], 397.6, vend=-2, yend=150)
+    puertas(c, (378, 381, 384, 386, 387, 390, 392, 394, 395), role="reef2", gap=48, n=2, mueve=(381, 386, 390, 394), cells=3)
 
 
-# ============================================================ 398-430: amanecer (cubo)
+# ============================================================ 398-430: amanecer (cubo; 3x y luego 2x)
 def amanecer(c: Course):
-    c.speed(398, 1)
+    c.speed(398, 3)
     c.portal(398, "cube")
-    c.land(1, until=402, role="boat")
-    c.click(402)
-    c.land(2, until=404.5, role="buoy", lead=5, anim=[mvs(403.1, .5, 0, -10, "sine"), mvs(403.8, .6, 0, 10, "sine")])
+    c.land(1, until=400, role="boat")
+    c.click(400)
+    c.land(1, until=401.5, role="pier2", lead=5)
+    c.click(401.5)
+    c.land(3, until=402.5, role="buoy", lead=5)
+    c.click(402.5)
+    c.land(5, until=403.5, role="pier2")
+    c.click(403.5)
+    c.land(7, until=404.5, role="pier2")
     c.click(404.5)
-    c.land(3, until=406.6, role="pier2", lead=5)
-    c.jelly(407.9, "yellow", role="lily")
-    c.land(4, until=411, role="pier2")
+    c.jelly(406, "yellow", role="lily")
+    c.orb(407.5, "black")
+    c.land(4, until=409.5, role="pier2", lead=5)
+    c.click(409.5)
+    c.land(6, until=411, role="pier2")
     c.click(411)
-    c.orb(412, "pink")
-    c.land(5, until=414, role="pier2")
-    c.click(414)
-    s = c.land(5, until=418.5, role="boat", anim=[mvs(414.6, 1.1, 0, -60, "sine")])
-    c.click(416.5); c.barn(416.5, s, dk=.68)
-    c.click(418.5)
+    c.land(5, until=412.5, role="pier2")
+    c.click(412.5)
+    c.orb(413.5, "black")
+    c.speed(414, 2)
+    s = c.land(3, until=418, role="boat", anim=[mv(415, 1.7, 0, -60, "sine")])
+    c.click(416.5); c.barn(416.5, s, dk=.7)
+    c.click(418)
     c.land(1, until=422, role="boat", lead=5)
     c.click(422); c.under(422, 423.43, 1)
     c.click(424); c.under(424, 425.42, 2)
-    c.click(426)
-    c.land(1, until=429.3, role="pier2", lead=5, tail=0)
+    c.click(425.5)
+    c.land(1, until=427, role="pier2", lead=5)
+    c.click(427)
+    c.land(2, until=429.3, role="pier2", lead=5, tail=0)
     c.to(429.2)
 
 
-SECCIONES = (muelle, arrecife, nave_arrecife, naufragio, bola, medusas, ovni, fosa, nave_fosa, cazador, ballenas, cristal, swing, ascenso, superficie, amanecer)
+SECCIONES = (muelle, arrecife, nave_arrecife, naufragio, bola, medusas, ovni, fosa, nave_fosa, cazador, ballenas, ojo, cristal, swing, ascenso, superficie, amanecer)
 
 
 def build(upto=99, tolerant=False):

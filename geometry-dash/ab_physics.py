@@ -16,14 +16,15 @@ SUB = 4                     # pasos por cuadro de 60 FPS
 G_FLY = 0.958199
 # velocidad: (fuerza de salto, gravedad cubo/robot, unidades por paso)
 SPEED = {0.5: (10.620032, 0.940199, 251.16 / 240), 1: (11.180032, 0.958199, 311.58 / 240),
-         2: (11.420032, 0.957199, 387.42 / 240), 3: (11.230032, 0.961199, 468.0 / 240)}
+         2: (11.420032, 0.957199, 387.42 / 240), 3: (11.230032, 0.961199, 468.0 / 240),
+         4: (11.230032, 0.961199, 576.0 / 240)}
 FLYERS = ("ship", "ufo", "wave", "swing")
 
 BLOCK, SPIKE, SMALL = 1, 8, 39
 PORTALS = {12: "cube", 13: "ship", 47: "ball", 111: "ufo", 660: "wave", 745: "robot", 1331: "spider",
            1933: "swing"}
 MODE_ID = {v: k for k, v in PORTALS.items()}
-SPEED_IDS = {200: 0.5, 201: 1, 202: 2, 203: 3}
+SPEED_IDS = {200: 0.5, 201: 1, 202: 2, 203: 3, 1334: 4}
 SPEED_ID = {v: k for k, v in SPEED_IDS.items()}
 GRAV_DOWN, GRAV_UP, NORMAL_SIZE, MINI_SIZE = 10, 11, 99, 101
 ORBS = {36: "yellow", 141: "pink", 1333: "red", 84: "blue", 1022: "green", 1330: "black", 1704: "dash",
@@ -35,7 +36,7 @@ COIN = 1329
 
 BOX = {1: (30, 30), 8: (6, 12), 39: (6, 5.6), 35: (25, 4), 140: (25, 5), 1332: (29, 7), 67: (25, 6),
        10: (25, 75), 11: (25, 75), 99: (31, 90), 101: (31, 90), 200: (35, 44), 201: (33, 56),
-       202: (51, 56), 203: (65, 56), COIN: (40, 40)}
+       202: (51, 56), 203: (65, 56), 1334: (69, 56), COIN: (40, 40)}
 BOX.update({i: (34, 86) for i in PORTALS})
 BOX.update({i: (36, 36) for i in ORBS})
 BASE = {"wave": 10.0, "spider": 27.0}

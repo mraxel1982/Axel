@@ -1,7 +1,7 @@
 """ABISMO: arma el nivel completo y lo guarda.
 
   python3 abismo.py          -> ABISMO.gmd        (sincronizado con Close to Me)
-  python3 abismo.py orbit    -> ABISMO_ORBIT.gmd  (sincronizado con la canción 80273 original)
+  python3 abismo.py orbit    -> ABISMO_ORBIT_V2.gmd  (sincronizado con la canción 80273 original)
 """
 from __future__ import annotations
 

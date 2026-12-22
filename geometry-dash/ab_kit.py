@@ -28,7 +28,7 @@ from remaster_kit import (BLACK, L, P0, WHITE, _num, alpha, arc, blinkers, bob, 
                           ring, rise_fade, rng, rotate, scale, scale_flow, shake, spawn, spin_loop,
                           stop, toggle, trig, tri, zoom)
 
-L.name = "ABISMO" if SONG == "close" else "ABISMO ORBIT"
+L.name = "ABISMO" if SONG == "close" else "ABISMO ORBIT V2"
 L.description = ("Un viaje al fondo del mar y de regreso. " + (
     "Sincronizado con Close to Me (my!lane): la cancion va en el ID 80273." if SONG == "close" else
     "Sincronizado con la cancion 80273 tal como viene en el juego.") + " 3 monedas, 3 caminos.")

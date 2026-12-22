@@ -15,6 +15,7 @@ from ab_kit import *  # noqa: F401,F403
 from ab_kit import rng
 from ab_enter import part, splash  # noqa: F401
 from gdlevel import T4
+import ab_sync as SY
 
 # ------------------------------ tiempo: aquí todo está en "beats de escena" (ver ab_song.M) ------------------------------
 CTX: dict = {}                      # el recorrido ya armado: de aquí salen los lugares de géiseres, almeja y muelle final
@@ -223,11 +224,12 @@ def title(lay, y, ch, shade, ks_, k1=None):
             if g in o.get(57, ()) and o.get(36) != 1:
                 o[3] = round(o[3] - 260, 2)
         ks = ks_[i]
+        paso, cae = (.25, 1.6) if SONG == "close" else (.1, .95)     # se hunden antes de que lleguen los muelles
         move_at(g, ks, 0, 260, 1.5, BACK_OUT)
-        scene_loop(lambda q, g=g, i=i: bob(g, 5 if i % 2 else -5, mus(1), kick_x=q), ks + 1.75, (k1 + .25 * i) if k1 else 318)
+        scene_loop(lambda q, g=g, i=i: bob(g, 5 if i % 2 else -5, mus(1), kick_x=q), ks + 1.75, (k1 + paso * i) if k1 else 318)
         if k1:
-            move_at(g, k1 + .25 * i + .05, 0, 16, .5, SINE_OUT)
-            move_at(g, k1 + .25 * i + .55, 0, -300, 1.6, EASE_IN)
+            move_at(g, k1 + paso * i + .05, 0, 16, .5 if SONG == "close" else .3, SINE_OUT)
+            move_at(g, k1 + paso * i + (.55 if SONG == "close" else .35), 0, -300, cae, EASE_IN)
 
 
 # ============================== cielo / agua de todo el nivel ==============================
@@ -309,7 +311,7 @@ def scene_muelle():
     move_at(gc, .2, -90, 0, 31, EASE_NONE)
     sea_band(lay, 0, 32, shine=470)
     # con la segunda canción cada letra cae en una nota del riff del inicio
-    title(lay, 122, C_WHITE, C_TSH, [at(.25 + .5 * i, k) for i, k in enumerate((-2.6, 0, 1.4, 2.9, 4.4, 5.4))], at(7, 10.0))
+    title(lay, 122, C_WHITE, C_TSH, [at(.25 + .5 * i, k) for i, k in enumerate((-2.6, 0, 1.4, 2.9, 4.4, 5.4))], at(7, 8.0))
     far = Layer("costa", 0, 32, mod=.93, enter="none", exit="cut", drop=0)
     silhouette(far, 78, 24, C_COAST, step=60, seed=4, layer=B5, z=-20, y0=56)
     town = Layer("pueblo", 0, 32, mod=.82, enter="none", exit="cut", drop=0)
@@ -1069,7 +1071,7 @@ def scene_ascenso():
     swim(fijo, g, 259, 1250, 210, 11)
     for i, (rel, y, s, rot) in enumerate(((560, 96, .95, 10), (450, 60, .75, 6), (640, 226, .7, -4))):
         d = L.new_group()
-        dolphin(fijo.bx(rel - 900), y, s, C_L4, C_L1, rot=rot, layer=B3, z=2, **fijo.plane(d).kw())
+        dolphin(fijo.bx(rel - 900), y, s, *((C_L4, C_L1) if SONG == "close" else (C_L3, C_L2)), rot=rot, layer=B3, z=2, **fijo.plane(d).kw())
         move_at(d, 272.3 + .6 * i, 900, 0, 3.5, SINE_OUT)
         scene_loop(lambda q, d=d, i=i: bob(d, 44 - 6 * i, mus(1) * (1.5 if SONG == "close" else 1) + .06 * i, kick_x=q), 273 + i * .4, 286.5)
         move_at(d, 286, 300, 260, 2.2, EASE_IN)
@@ -1206,12 +1208,12 @@ def coda(c):
 
 # ============================== cámara y acentos ==============================
 def camera_and_accents():
+    if SONG != "close":
+        return SY.build(CTX["c"], Layer, octo_arm)
     for k, z, beats in ((.2, 1.06, 1), (8, 1.0, 4), (28.2, 1.16, 3.4), (32.05, .94, 1.2), (47.6, .95, 1), (63.8, 1.0, 2), (79.6, .97, 1), (95.8, .98, 1),
                         (127.6, 1.08, 2), (143.4, .96, 1), (159.4, 1.0, .5), (175.8, .93, 1.5), (191.6, .84, 4), (208, .9, 4), (218.6, 1.04, 3),
                         (224.02, .95, .6), (239.6, .96, 1), (255.8, .94, 1), (271.6, .88, 1.2), (286.4, 1.0, 1.5), (300, .92, 6), (310, .97, 5)):
         zoom(z, sec(beats), X(k))
-    if SONG != "close":
-        return accents_orbit()
     # acentos: pocos y donde la canción pega
     for k in range(33, 64):                                  # el agua late suave con el bombo
         if k % 2:
@@ -1226,32 +1228,6 @@ def camera_and_accents():
             pulse_hsv(C_TOP, hsv(s=.85, v=1.22), .02, .02, .28, x=X(k))
     for k in (32, 64, 80, 128, 144, 240):
         shake(3, .22, X(k))
-
-
-RIFF = (0, 2.5, 4, 5.5, 7)          # dónde pega el riff de la introducción, cada 8 beats
-NOTAS = [3.5 + j for j in range(10)]    # la melodía de B: diez notas a contratiempo por frase de 16 beats
-
-
-def accents_orbit():
-    """El latido del agua en la canción 80273: el riff al principio, el bombo en las partes A y C, la melodía en las B."""
-    def late(ch, ks, h, d=.3, fuerte=None):
-        for k in ks:
-            pulse_hsv(ch, fuerte if fuerte and k in fuerte_en else h, .02, .02, d, x=X(at(0, k)))
-    fuerte_en: set = set()
-    late(C_TOP, [b + r for b in (-2, 6, 14, 22) for r in RIFF if b + r < 30], hsv(s=.9, v=1.1), .4)
-    for p in (30, 46, 62, 78):                               # arrecife
-        fuerte_en.update((p + 3.5, p + 7.5, p + 11.5))
-    late(C_TOP, [p + n for p in (30, 46, 62, 78) for n in NOTAS], hsv(s=.88, v=1.12), .26, fuerte=hsv(s=.8, v=1.24))
-    late(C_WARM, range(96, 160, 2), hsv(s=.85, v=1.22), .34)    # barco: los faroles laten con el bombo
-    late(C_LIFE2, [p + n for p in (158, 174, 190, 206) for n in NOTAS], hsv(s=.8, v=1.3), .3)
-    late(C_WARM, range(226, 258, 2), hsv(s=.9, v=1.3), .4)      # fosa: la lava
-    late(C_TOP, [*range(260, 274, 2), *range(274, 290)], hsv(s=1, v=1.5), .24)
-    late(C_TOP, [p + n for p in (286, 302) for n in NOTAS], hsv(s=.9, v=1.16), .4)
-    late(C_TOP, [p + n for p in (318, 334) for n in NOTAS], hsv(s=.85, v=1.26), .28)
-    late(C_TOP, range(352, 398, 2), hsv(s=.85, v=1.22), .3)
-    late(C_TOP, [*range(400, 414, 2), 414, 416.5, 418], hsv(s=.9, v=1.08), .5)
-    for k, st in ((33.5, 3), (64, 3), (96, 3), (128, 3), (224, 4), (242, 3), (336, 3), (376, 3), (414, 2)):
-        shake(st, .22, X(at(0, k)))
 
 
 def pulse_hsv(ch, h, a, b, c, x):

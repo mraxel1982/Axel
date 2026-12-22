@@ -10,9 +10,10 @@ from __future__ import annotations
 import math
 
 import ab_physics as ph
-from ab_song import X, T, K, SPB, U, VEL, speed_at
+from ab_song import SONG, X, T, K, SPB, U, VEL, speed_at
 
 C = 30.0
+TOQUE = 3 if SONG == "close" else 6     # cuadros que dura un toque normal
 k_of = K
 
 
@@ -59,8 +60,9 @@ class Course:
             raise RuntimeError(f"desfasado en beat {k}: va {self.p.x - X(k):.0f} u, y={self.p.y:.0f} (¿portal de velocidad?)")
         return self
 
-    def click(self, k, hold=3, what="salto"):
+    def click(self, k, hold=None, what="salto"):
         self.to(k)
+        hold = hold or TOQUE
         for i in range(hold):
             self.holds[self.f + i] = True
         self.clicks.append((k, hold, what))
@@ -145,7 +147,22 @@ class Course:
         xa, xb = X(k0), X(k1)
         n = max(1, int((xb - xa) // step))
         c, w = (xa + xb) / 2, step * (n - 1) / 2
-        return [self.item(ph.SPIKE, c - w + step * i, y, flip=up, **kw) for i in range(n)]
+        xs = [c - w + step * i for i in range(n)]
+        busy = [it for it in self.world.items if it["id"] == ph.BLOCK and abs(it["y"] - y) < 29.9 and not it.get("anim")]
+        if SONG != "close":                                  # donde ya hay plataforma no cabe un pico
+            xs = [x for x in xs if not any(abs(it["x"] - x) < 32 for it in busy)]
+        return [self.item(ph.SPIKE, x, y, flip=up, **kw) for x in xs]
+
+    def guard(self, k0, k1, step=66.0, lo=66.0, hi=234.0, top=10):
+        """Picos en el piso y en el techo donde la trayectoria ya volada pasa lejos: ahí hay que seguir tocando."""
+        x = X(k0)
+        while x < X(k1):
+            a, b = self.ys(K(x - 70), K(x + 70))
+            if a - self.p.half > lo - 15:
+                self.hz(K(x - 15), K(x + 16))
+            if b + self.p.half < hi + 15:
+                self.hz(K(x - 15), K(x + 16), h=top, up=True)
+            x += step
 
     def barn(self, k0, st, dk=0.45, small=True, **kw):
         """Pico (chico) sobre una plataforma que se mueve: se mueve con ella."""
@@ -350,6 +367,68 @@ class Course:
         for _ in range(n):
             self.step()
         return self
+
+    def pilot(self, plan, k1, width=10, vend=0.0, yend=None, min_hold=3, inflate=8):
+        """Nave: APRIETA exactamente en cada golpe de 'plan' = [(beat, altura en ese beat)] y busca
+        cuándo soltar para llegar al siguiente golpe a la altura pedida. Así cada toque va con la música."""
+        w = ph.World(self.world.items, inflate=inflate)
+        self.to(plan[0][0])
+        beam = [(0.0, self.p, [])]
+        f0 = self.f
+        stops = [(ph.frame_at(T(k)), y) for k, y in plan] + [(ph.frame_at(T(k1)), None)]
+        for (fa, _), (fb, yb) in zip(stops, stops[1:]):
+            n, cand = fb - fa, []
+            for sc, p, holds in beam:
+                q = p
+                for r in range(1, n - 2):                       # q: apretado r cuadros; de ahí se suelta
+                    q = ph.frame(q, True, w)
+                    if q.dead:
+                        break
+                    if r < min_hold:
+                        continue
+                    z = q
+                    for _ in range(n - r):
+                        z = ph.frame(z, False, w)
+                        if z.dead:
+                            break
+                    if z.dead:
+                        continue
+                    e = abs(z.y - yb) + 5.0 * max(0.0, abs(z.vy + 2.2) - 2.0) if yb is not None else 6.0 * abs(z.vy - vend) + (0 if yend is None else abs(z.y - yend))
+                    cand.append((sc + e, z, holds + [(fa, fa + r)]))
+            if not cand:
+                raise RuntimeError(f"nave: se atora entre {K(beam[0][1].x):.1f} y el siguiente golpe (y={beam[0][1].y:.0f})")
+            cand.sort(key=lambda t: t[0])
+            keep, seen = [], set()
+            for t in cand:
+                key = (round(t[1].y / 4), round(t[1].vy))
+                if key not in seen:
+                    seen.add(key)
+                    keep.append(t)
+                if len(keep) >= width:
+                    break
+            beam = keep
+        for (fa, fr), (k, _) in zip(beam[0][2], plan):
+            for f in range(fa, fr):
+                self.holds[f] = True
+            self.clicks.append((k, fr - fa, "nave"))
+        self.flights.append((plan[0][0], k1, inflate, plan))
+        while self.f < f0 + sum(b[0] - a[0] for a, b in zip(stops, stops[1:])):
+            self.step()
+        return self
+
+    def turns(self, k0, k1, tol=6.0):
+        """Puntos donde la trayectoria ya volada cambia de sentido: [(beat, y, +1 arriba / -1 abajo)]."""
+        pts = [(x, y) for x, y, _, _ in self.trace if X(k0) <= x <= X(k1)]
+        out, d, ext = [], 0, pts[0]
+        for x, y in pts:
+            if d >= 0 and y > ext[1] or d <= 0 and y < ext[1]:
+                if d == 0:
+                    d = 1 if y > ext[1] else -1
+                ext = (x, y)
+            elif abs(y - ext[1]) > tol:
+                out.append((K(ext[0]), ext[1], d))
+                d, ext = -d, (x, y)
+        return out
 
     # ------------------------------------------------------------------ caminos alternos
     def fork(self, name):

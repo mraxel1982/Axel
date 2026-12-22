@@ -15,6 +15,7 @@ from ab_kit import *  # noqa: F401,F403
 from ab_kit import rng
 from ab_enter import *  # noqa: F401,F403   (X, K y sec quedan en beats locales: ver ab_enter)
 import ab_enter as EN
+import ab_sync as SY
 
 EASE_ID = {"in": EASE_IN, "out": SINE_OUT, "io": EASE_IN_OUT, "sine": SINE_IN_OUT}
 _anim_groups: dict[tuple, tuple] = {}
@@ -374,6 +375,8 @@ def look_arch(s, y, kw):
     """Arco: suben las patas y la piedra clave cae y las cierra."""
     x0, x1 = s["x0"], s["x1"]
     k0 = slot(x0 - 110)
+    # con la segunda canción pasas volando frente a las patas: van más pálidas, para que se vea que están al fondo
+    leg, hole, edge = (C_L3, C_L4, C_L2) if SONG == "close" else (C_L2, C_L3, C_L1)
     with part(0, 330 - y + 70, k0 + .6, .9, BOUNCE_OUT, what="dintel"):
         rock_mass(x0, x1, y, y + 190, True, ROCK, seed=2, **kw)
         for xe, side in ((x0, "r"), (x1, "l")):              # orillas en chaflán, sin cortes a escuadra
@@ -383,10 +386,10 @@ def look_arch(s, y, kw):
         with part(0, -(y + 90), k0 if q == 0 else slot(x1 - 40), 1.0, BACK_OUT, free=True, what="pata"):
             poly(spline([(xx - dd * 10, y + 70), (xx + dd * 40, y + 60), (xx + dd * 82, y - 30), (xx + dd * 96, y - 150),
                          (xx + dd * 118, -34), (xx + dd * 30, -34), (xx + dd * 44, y - 140), (xx + dd * 24, y - 40), (xx - dd * 10, y)], 2),
-                 C_L3, layer=B2, z=-2, **kw)
+                 leg, layer=B2, z=-2, **kw)
             for t, r in ((0, 26), (.34, 18), (.62, 30)):     # huecos y musgo en la pata
-                oval(xx + dd * (74 - 20 * t), y - 60 - (y - 40) * t, r, r * .6, C_L4, rot=dd * 20, layer=B2, z=-1, **kw)
-            line(spline([(xx + dd * 44, y + 50), (xx + dd * 80, y - 30), (xx + dd * 94, y - 150), (xx + dd * 114, 0)], 3, False), C_L2, w=3.4,
+                oval(xx + dd * (74 - 20 * t), y - 60 - (y - 40) * t, r, r * .6, hole, rot=dd * 20, layer=B2, z=-1, **kw)
+            line(spline([(xx + dd * 44, y + 50), (xx + dd * 80, y - 30), (xx + dd * 94, y - 150), (xx + dd * 114, 0)], 3, False), edge, w=3.4,
                  layer=B2, z=-1, **kw)
     puff(x0 + 20, y + 6, k0 + 1.0, ch=C_BUB)
     if x1 - x0 > 200:                                        # corales que florecen colgados del dintel
@@ -522,9 +525,11 @@ def look_plank(s, y, kw, lift=False):
         board()
         for xx in (x0 + 18, x1 - 18):                        # cadenas hasta el techo del casco
             yy = y
+            if SONG != "close":                              # aquí hay muchas tablas: cable con eslabones sueltos
+                seg(xx, y, xx, 420, C_ROCKB, thick=1.5, layer=B2, z=1, **kw)
             while yy < 420:
                 ring(xx, yy + 7, 5, C_ROCKB, oid=1836, layer=B2, z=1, **kw)
-                yy += 13
+                yy += 13 if SONG == "close" else 52
 
 
 def look_overhang(s, y, kw):
@@ -912,7 +917,7 @@ LOOKS = {"crate": look_crate, "pier": look_pier, "pier2": look_pier, "roof": loo
          "arch": look_arch, "arch2": look_arch, "island": look_island, "deck": look_deck, "mast": look_mast, "plank": look_plank, "overhang": look_overhang,
          "vent": look_vent, "basalt": look_basalt, "column": look_column, "crystal": look_crystal, "buoy": look_buoy,
          "sinkpier": lambda s, y, kw: look_pier(s, y, kw, broken=True), "lift": lambda s, y, kw: look_plank(s, y, kw, lift=True)}
-TIPPED = {"tentacle": look_tentacle, "anemone": look_anemone, "fang": look_fang, "shard": look_shard}
+TIPPED = {"tentacle": look_tentacle, "anemone": look_anemone, "coralgate": look_anemone, "fang": look_fang, "shard": look_shard}
 RIDES = {"turtle": look_turtle, "whale": look_whale, "manta": look_manta}
 
 
@@ -923,7 +928,13 @@ def style_structs(c):
     terrain(c, ("reef2",), reef_growth)
     terrain(c, ("trench",), trench_growth)
     n0 = len(L.objects)
-    for s in c.structs:
+    i0, prev = n0, None
+    for s in [*c.structs, None]:
+        if prev is not None:
+            SY.register(prev, i0)
+        i0, prev = len(L.objects), s
+        if s is None:
+            break
         role = s["role"]
         kw, dy = {}, 0.0
         if s["anim"]:
@@ -1011,7 +1022,7 @@ def style_jelly(s, y):
 
 
 # ============================== peligros ==============================
-def urchin(x, y, r, ch, chl, chd, n=11, **kw):
+def urchin(x, y, r, ch, chl, chd, n=11 if SONG == "close" else 8, **kw):
     a0 = rng.uniform(0, 1)
     for i in range(n):
         a = a0 + 2 * math.pi * i / n
@@ -1064,7 +1075,7 @@ def spike_shape(kind, x, y, up, s, kw):
         tri3((x - 14, base), (x - 4, base), (x + 1, base + d * 29), C_HAZL, z=7, **k)
 
 
-LAVA = (132.9, 137.3) if SONG == "close" else (230.5 / EN.R, 241.7 / EN.R)      # la fila de picos que es un río de lava
+LAVA = (132.9, 137.3) if SONG == "close" else (226.4 / EN.R, 241.2 / EN.R)      # la fila de picos que es un río de lava
 
 
 def lava(x0, x1):
@@ -1113,9 +1124,12 @@ def style_spikes(c):
     prev, n_sp = None, 0
     row = [i["x"] for i in c.world.items if i["id"] == ph.SPIKE and LAVA[0] < K(i["x"]) < LAVA[1] and not i.get("flip") and not i.get("role")]
     lava(min(row), max(row))
-    for it in sorted((i for i in c.world.items if i["id"] in (ph.SPIKE, ph.SMALL)), key=lambda i: i["x"]):
-        if it.get("role") in TIPPED:
-            continue
+    def solo(it):                                            # punta pegada al piso o al techo, sin columna que la dibuje
+        return not any(s["role"] == it["role"] and s["x0"] < it["x"] < s["x1"] and bool(s["hang"]) == bool(it.get("flip")) for s in c.structs)
+    tips = [i for i in c.world.items if i["id"] in (ph.SPIKE, ph.SMALL)]
+    con = [i for i in tips if i.get("role") not in TIPPED]
+    sin = [i for i in tips if i.get("role") in TIPPED and solo(i)]
+    for it in sorted(con, key=lambda i: i["x"]) + sorted(sin, key=lambda i: i["x"]):
         lk, x, y = K(it["x"]), it["fx"], it["fy"]
         k = zone(lk)
         kw = {"groups": it["fg"]} if it["fg"] else {}
@@ -1125,13 +1139,13 @@ def style_spikes(c):
             with grow(x, y - (6 if up else -6), slot(x) + .75, .45, BACK_OUT, groups=it["fg"], what="percebe"):
                 spike_shape("barnacle", x, y + (9 if up else -9), up, 1, kw)
             continue
-        if LAVA[0] < lk < LAVA[1] and up:
+        if LAVA[0] < lk < LAVA[1] and up and it.get("role") is None:
             continue                                         # esa fila es un río de lava (ver lava())
         opts = next(v for lim, v in kinds if k < lim)
         kind = rng.choice([o for o in opts if o != prev] or opts) if len(set(opts)) > 1 and rng.random() < .7 else rng.choice(opts)
         prev = kind
         if kind == "crab":                                   # el cangrejo sale caminando de lado y se asoma
-            with part(74, -58, slot(x) + .25, 1.1, BACK_OUT, SINE_OUT, what="cangrejo"):
+            with part(74, -58, slot(x) + .25, 1.1, BACK_OUT, SINE_OUT, what="cangrejo", free=SONG != "close" and x < 760):
                 crab(x, y - 15, **kw)
             continue
         if not up and kind in ("urchin", "firecoral") and k < 64:

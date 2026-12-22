@@ -19,6 +19,7 @@ from ab_kit import rng
 from gdlevel import ELASTIC_OUT  # noqa: F401
 import ab_kit as AK
 import ab_song
+import ab_sync as SY
 
 # Los tiempos de las entradas están escritos en beats de la primera canción (0.48 s). Con otra canción se usa un
 # "beat local" que dura casi lo mismo pero cae exacto en su rejilla: 3 octavos de la de 190 BPM (0.47 s).
@@ -51,7 +52,7 @@ def zone(k):
 def scene_loop(maker, k0, k1):
     return AK.scene_loop(maker, k0 * R, k1 * R)
 
-SETTLE = .42                        # segundos que la pieza lleva quieta cuando llegas
+SETTLE = .42 if SONG == "close" else .24                        # segundos que la pieza lleva quieta cuando llegas
 AHEAD = 418.0                       # unidades que se ven delante del jugador (zoom 1)
 FINAL: dict[int, tuple] = {}        # id(objeto) -> (objeto, x, y, escala x, escala y) ya en su lugar
 LOG: list[tuple] = []               # (beat inicio, beat fin, x izquierda, qué) para las revisiones
@@ -123,11 +124,13 @@ class part:
         if et:
             return False
         dx, dy, k, beats, ease, ease_x, free, what = self.a
+        beats *= SY.FAST
         objs = _news(self.i0)
         if not objs:
             return False
         _keep(objs)
         last, left = _latest(objs, beats)
+        k = SY.on_hit(k, beats, ease, 1e9 if free else last, R)
         if not free:
             k = min(k, last)
         k = max(k, .05)
@@ -159,11 +162,13 @@ class grow:
         if et:
             return False
         cx, cy, k, beats, ease, s0, free, groups, what = self.a
+        beats *= SY.FAST
         objs = _news(self.i0)
         if not objs:
             return False
         _keep(objs)
         last, left = _latest(objs, beats)
+        k = SY.on_hit(k, beats, ease, 1e9 if free else last, R)
         if not free:
             k = min(k, last)
         k = max(k, .05)
@@ -297,6 +302,17 @@ def check_cover(c, roles_free=("jelly", "clam", "lily")):
                     break
             else:
                 bad.append((round(K(it["x"]), 2), it["x"], it["y"], ax, ay, it.get("role")))
+    # y cada pico también: por lo menos su base tiene que verse
+    for it in c.world.items:
+        if it["id"] not in (8, 39, 103, 392):
+            continue
+        d = -1 if it.get("flip") else 1
+        for ax, ay in ((0, -8), (0, -3), (5, -10), (-5, -10), (0, -12)):
+            px, py = it["fx"] + ax, it["fy"] + ay * d
+            if any(abs(f[1] - px) <= r and abs(f[2] - py) <= r and _inside_piece(o, f, px, py) for o, f, r in cells.get(int(px // 60), ())):
+                break
+        else:
+            bad.append((round(K(it["x"]), 2), it["x"], it["y"], "pico", it.get("role")))
     return bad
 
 

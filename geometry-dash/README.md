@@ -46,31 +46,37 @@ python3 check_gmd.py ABISMO.gmd NEON_OVERDRIVE_V3.gmd  # revisa el archivo
 ```
 
 **Estado de pruebas:** pasa completo en el simulador (camino principal y los 3 alternos). La primera versión se
-probó dentro del juego; esta segunda, todavía no.
+probó dentro del juego; esta segunda, todavía no. Después se dibujaron 3 picos que chocaban pero no se veían (1:17, 1:56 y
+1:59 aprox.); el recorrido es el mismo.
 
-## ABISMO ORBIT (sincronizado con la canción 80273 original)
+## ABISMO ORBIT V2 (sincronizado con la canción 80273 original)
 
-- **Archivo para importar: `ABISMO_ORBIT.gmd`**. Sale aparte en la lista, como "ABISMO ORBIT"; el ABISMO de "Close to Me" no cambió.
+- **Archivo para importar: `ABISMO_ORBIT_V2.gmd`**. Sale aparte en la lista, como "ABISMO ORBIT V2". La primera versión
+  quedó en el historial del repo.
 - **Música:** la 80273 tal como se descarga en el juego (190 BPM, primer golpe en el segundo 0.97). No hay que cambiar nada.
   Si reemplazaste ese archivo por "Close to Me", para este nivel hay que volver a poner el original.
-- Dura 2:17, lo mismo que la canción. Es el mismo viaje y las mismas escenas, pero con recorrido nuevo: los toques caen en
-  los golpes de esta canción.
+- Dura 2:17, lo mismo que la canción.
 
-| Canción | Escena | Qué sigue |
-|---|---|---|
-| 0:00-0:12 riff | muelle | cada letra del título sale en una nota; los saltos van con el riff |
-| 0:12-0:32 melodía | se inunda; arrecife (cubo y nave) | toques a contratiempo, con las diez notas de cada frase |
-| 0:32-0:52 riff con batería | barco hundido (robot) y bodega (bola) | golpes a tiempo; los faroles laten con el bombo |
-| 0:52-1:12 melodía | medusas y pulpo (ovni) | un rebote por nota; en el descanso te lleva una mantarraya |
-| 1:12-1:32 bajos fuertes | fosa y pez abisal (ola) | la lava late y el pez muerde con el bombo |
-| 1:32-1:52 melodía | ballenas, el ojo, cristales (araña y columpio) | el ojo se abre en la última nota y todo se calla |
-| 1:52-2:12 riff final | ascenso y superficie | aros de impulso; el final más rápido (3x) |
-| 2:12-2:17 cierre | amanecer | la última letra del título sale en el último golpe |
+**Qué cambió contra la primera versión:** unos 310 toques (antes unos 160), velocidades de hasta 4x, plataformas que llegan
+de golpe y caen en los acentos, piso que se derrumba detrás de ti, el pulpo persiguiéndote en el ascenso, orillas que se
+cierran antes de cada caída de la música, y colores y cámara que laten con la batería.
 
-`ab_song.py` guarda el mapa de las dos canciones, `ab_gameplay_orbit.py` el recorrido nuevo y `ab_level.py` elige cuál armar.
+| Canción | Escena | Velocidad | Qué sigue |
+|---|---|---|---|
+| 0:00-0:12 riff | muelle | 1x, 2x | cada letra del título sale en una nota; los muelles se caen detrás de ti |
+| 0:12-0:32 melodía | arrecife (cubo y nave) | 3x | escaleras de coral a contratiempo; puertas al ritmo |
+| 0:32-0:52 riff con batería | barco hundido (robot) y bodega (bola) | 2x, 3x | un salto por golpe |
+| 0:52-1:12 melodía | medusas (cubo) y pulpo (ovni) | 2x, 3x | un rebote por nota |
+| 1:12-1:32 bajos fuertes | fosa (cubo mini y nave) y pez abisal (ola) | 2x, 3x | la pantalla late como corazón y el pez muerde con el bombo |
+| 1:32-1:52 melodía | ballenas, el ojo, cristales (araña y swing) | 2x, 0.5x, 3x | todo se calla cuando se abre el ojo y luego arranca de golpe |
+| 1:52-2:12 riff final | ascenso, superficie (nave), amanecer | 3x, 4x, 3x | el pulpo te persigue; la parte más rápida |
+| 2:12-2:17 cierre | amanecer | 2x | la última letra del título sale en el último golpe |
+
+`ab_song.py` guarda el mapa de las dos canciones, `ab_gameplay_orbit.py` el recorrido, `ab_sync.py` la capa que hace latir
+todo con la canción (golpes, cámara, tensión, derrumbes, persecución) y `ab_level.py` elige cuál armar.
 
 ```
-python3 abismo.py orbit                    # genera ABISMO_ORBIT.gmd
+python3 abismo.py orbit                    # genera ABISMO_ORBIT_V2.gmd
 ABISMO_SONG=orbit python3 ab_check.py      # juega el nivel completo y mide cada toque
 ```
 
