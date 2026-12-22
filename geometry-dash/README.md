@@ -20,18 +20,32 @@ Niveles hechos desde cero para importarlos con **Geode + GDShare**.
   ballena que nadan mientras corres encima.
 - Medusas trampolín, burbujas (aros), corrientes (aros de impulso), gravedad invertida bajo los arcos y modo mini.
 
+**Segunda versión (correcciones después de probarlo en el juego)**
+
+- **Banquetas invisibles:** el juego solo dibuja un objeto si su centro está cerca de la pantalla, así que las piezas
+  muy largas aparecían de golpe. Ahora toda pieza grande se arma en tramos, y `ab_visible.py` detiene la creación del
+  nivel si queda alguna que pueda desaparecer.
+- **Título:** se quitó el brillo automático del juego en toda la decoración y las letras se hicieron de nuevo.
+- **Pulpo nuevo:** ocho brazos con ventosas que se mueven por tramos, ojos que te siguen y parpadean, y se va soltando tinta.
+- **Entradas:** cada tipo de plataforma se arma a su manera (`ab_enter.py`): tablas del muelle que caen en fila, barcos que
+  salen del agua, corales que se abren, columnas que suben como teclas, cristales que crecen, tortugas que llegan nadando.
+- **Tortugas y ballena:** las cabezas ya no se atraviesan; la que va pegada a otra se mete en su caparazón.
+- **Tabla colgante de la parte de bola:** el dibujo estaba 30 unidades abajo de donde se toca; ya coinciden.
+- El recorrido no cambió.
+
 **Archivos:** `ab_song.py` (mapa de la canción), `ab_physics.py` (simulador), `ab_course.py` y `ab_gameplay.py`
 (recorrido), `ab_check.py` (márgenes de cada toque), `ab_kit.py`, `ab_art.py`, `ab_look.py` y `ab_scenes.py` (arte y
-animaciones), `abismo.py` (genera el `.gmd`).
+animaciones), `ab_enter.py` (entradas), `ab_visible.py` (revisa que nada desaparezca), `abismo.py` (genera el `.gmd`).
 
 ```
 python3 abismo.py                                      # genera ABISMO.gmd
 python3 ab_check.py                                    # juega el nivel completo y mide cada toque
+python3 ab_visible.py                                  # busca piezas que el juego dejaría de dibujar
 python3 check_gmd.py ABISMO.gmd NEON_OVERDRIVE_V3.gmd  # revisa el archivo
 ```
 
-**Estado de pruebas:** pasa completo en el simulador (camino principal y los 3 alternos). No se ha probado dentro del
-juego.
+**Estado de pruebas:** pasa completo en el simulador (camino principal y los 3 alternos). La primera versión se
+probó dentro del juego; esta segunda, todavía no.
 
 ## CLOSE TO ME (antes V3 ULTIMATE REMASTER)
 

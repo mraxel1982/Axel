@@ -5,7 +5,9 @@ import pathlib
 import sys
 
 import ab_gameplay as G
+import ab_visible
 import ab_kit as AK
+import ab_enter as EN
 import ab_look as LK
 from ab_kit import C_HIDE, L, B5, X, put
 import remaster_kit as RK
@@ -34,6 +36,7 @@ def build(scenes=True):
     RK.layer_triggers()
     dropped = RK.prune_dead_triggers()
     put(1764, X(318.0), -300, C_HIDE, sx=0.3, sy=0.3, layer=B5, z=-60)     # el nivel termina con la canción
+    AK.finish_deco()
     return c, want, dropped
 
 
@@ -45,10 +48,16 @@ def main():
         scenes = False
     c, want, dropped = build(scenes)
     check_solid(want)
+    EN.report()
+    bare = EN.check_cover(c)
+    if bare:
+        raise SystemExit(f"cajas que chocan sin dibujo encima: {len(bare)}, p. ej. {bare[:6]}")
     RK.check_rotation_safety()
     RK.check_alpha_groups()
     OUT.write_text(L.to_gmd(), encoding="utf-8")
     nt = sum(1 for o in L.objects if o.get(36) == 1)
+    if ab_visible.main():
+        raise SystemExit("hay piezas que el juego no dibujaría bien")
     print(f"objetos {len(L.objects)} (triggers {nt}, jugables {len(want)}), grupos {L.next_group - 1}, "
           f"sin uso quitados {dropped}, {OUT.stat().st_size / 1024:.0f} KB")
 

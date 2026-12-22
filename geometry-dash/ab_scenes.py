@@ -10,10 +10,13 @@ from __future__ import annotations
 import math
 
 from ab_art import *  # noqa: F401,F403
+import ab_kit as AK
 from ab_kit import *  # noqa: F401,F403
 from ab_kit import rng
+from ab_enter import part, splash  # noqa: F401
 from gdlevel import T4
 
+SPARE = 340.0                       # fondo de sobra a la derecha, por si la cámara del juego va un poco distinta
 HD = {"hd": True}                   # detalle que el modo de bajo detalle puede quitar
 
 
@@ -81,8 +84,15 @@ def rays(lay, k0, k1, xs, H=560, top=470, ch=C_RAY):
 
 def silhouette(lay, base, amp, ch, step=48, seed=0.0, layer=B5, z=-10, y0=-120, extra=None):
     a, b = lay.span()
-    pts = ridge_noise(a, b, base, amp, step, seed)
-    ridge([(lay.bx(x), y) for x, y in pts], y0, ch, layer=layer, z=z, **lay.plane(extra).kw())
+    pts = ridge_noise(a, b + SPARE, base, amp, step, seed)
+    with whole(ground=True):
+        ridge([(lay.bx(x), y) for x, y in pts], y0, ch, layer=layer, z=z, **lay.plane(extra).kw())
+        if lay.exit == "lift":                               # se va hacia arriba: por debajo es roca rota, no un corte recto
+            low = ridge_noise(a, b + SPARE, y0 - 46, 58, step * .8, seed + 4)
+            for (xa, ya), (xb, yb) in zip(low, low[1:]):
+                hi = max(ya, yb)
+                rect(lay.bx(xa) - .3, hi, lay.bx(xb) + .3, y0 + 1, ch, layer=layer, z=z, **lay.plane(extra).kw())
+                tri(lay.bx(xa) - .3, min(ya, yb), lay.bx(xb) + .3, hi + .3, "tr" if yb < ya else "tl", ch, layer=layer, z=z, **lay.plane(extra).kw())
     return pts
 
 
@@ -142,26 +152,49 @@ STROKES = {
 WIDTH = {"A": 30, "B": 28, "I": 8, "S": 28, "M": 38, "O": 36}
 
 
-def letters(lay, text, rel, y, s, ch, w=7.0, gap=15, layer=B3, z=6):
-    """Título dibujado con trazos. Regresa el grupo de cada letra."""
+def letters(lay, text, rel, y, s, ch, shade, w=7.6, gap=15, layer=B3, z=6):
+    """Título dibujado con trazos gruesos de puntas redondas y su sombra. Regresa el grupo de cada letra."""
     total = sum(WIDTH[c] for c in text) + gap * (len(text) - 1)
     x = rel - total * s / 2
     out = []
     for c in text:
         g = L.new_group()
-        smooth = False
-        for st in STROKES[c]:
-            if st == "s":
-                smooth = True
-                continue
-            pts = [(lay.bx(x + a * s), y + b * s) for a, b in (spline(st, 3, False) if smooth else st)]
-            line(pts, ch, w=w * s, layer=layer, z=z, **lay.plane(g).kw())
-            for p in pts:
-                oval(p[0], p[1], w * s, w * s, ch, layer=layer, z=z, **lay.plane(g).kw())
+        kw = lay.plane(g).kw()
+        for col, ox, oy, zz in ((shade, 2.6, -3.4, z - 2), (ch, 0, 0, z)):
             smooth = False
+            for st in STROKES[c]:
+                if st == "s":
+                    smooth = True
+                    continue
+                pts = [(lay.bx(x + a * s) + ox, y + b * s + oy) for a, b in (spline(st, 7, False) if smooth else st)]
+                for a, b in zip(pts, pts[1:]):
+                    bar(a, b, w * s, col, layer=layer, z=zz, **kw)
+                for p in pts:
+                    oval(p[0], p[1], w * s * 1.02, w * s * 1.02, col, layer=layer, z=zz, **kw)
+                smooth = False
         out.append(g)
         x += (WIDTH[c] + gap) * s
     return out
+
+
+def bar(a, b, w, ch, **kw):
+    """Tramo recto de grosor w hecho con un bloque liso (bordes nítidos aunque sea grueso)."""
+    ln = math.dist(a, b)
+    put(211, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ch, sx=ln / 30, sy=w / 30, rot=-math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), **kw)
+
+
+def title(lay, y, ch, shade, k0, k1=None):
+    """ABISMO: cada letra sube del agua, se mece como boya y (si k1) se vuelve a hundir."""
+    for i, g in enumerate(letters(lay, "ABISMO", 392, y, 1.45, ch, shade)):
+        for o in L.objects:
+            if g in o.get(57, ()) and o.get(36) != 1:
+                o[3] = round(o[3] - 260, 2)
+        ks = k0 + .5 * i
+        move_at(g, ks, 0, 260, 1.5, BACK_OUT)
+        scene_loop(lambda q, g=g, i=i: bob(g, 5 if i % 2 else -5, sec(1), kick_x=q), ks + 1.75, (k1 + .25 * i) if k1 else 318)
+        if k1:
+            move_at(g, k1 + .25 * i + .05, 0, 16, .5, SINE_OUT)
+            move_at(g, k1 + .25 * i + .55, 0, -300, 1.6, EASE_IN)
 
 
 # ============================== cielo / agua de todo el nivel ==============================
@@ -184,11 +217,15 @@ def sun(lay, rel, y, r, extra=None):
     return x
 
 
-def cloud(lay, rel, y, s, ch, extra=None, z=-30):
+def cloud(lay, rel, y, s, ch, extra=None, z=-30, shade=None):
+    """Nube de colores lisos: panza en sombra y copos de una sola pieza (sin costuras)."""
     kw = lay.plane(extra).kw()
     x = lay.bx(rel)
-    for dx, dy, w, h in ((-62, 0, 96, 20), (0, 0, 150, 26), (66, -1, 92, 18), (-22, 11, 74, 30), (24, 14, 62, 26)):
-        ell(x + dx * s, y + dy * s, w * s, h * s, ch, layer=B5, z=z, **kw)
+    if shade:
+        for dx, dy, w, h in ((-54, -6, 104, 17), (10, -7, 146, 19), (70, -5, 84, 14)):
+            oval(x + dx * s, y + dy * s, w * s, h * s, shade, layer=B5, z=z - 1, **kw)
+    for dx, dy, w, h in ((-62, 0, 96, 20), (0, 0, 146, 26), (66, -1, 92, 18), (-24, 11, 74, 32), (24, 15, 62, 34), (-2, 20, 44, 30)):
+        oval(x + dx * s, y + dy * s, w * s, h * s, ch, layer=B5, z=z, **kw)
 
 
 def sea_band(lay, k0, k1, y1=58, shine=None):
@@ -209,7 +246,7 @@ def sea_band(lay, k0, k1, y1=58, shine=None):
 
 def house(x, y, w, h, roof, ch, lay, extra=None, lit=True):
     kw = lay.plane(extra).kw()
-    rect(x, y - 60, x + w, y + h, ch, layer=B4, z=-6, **kw)
+    rect(x, y - 18, x + w, y + h, ch, layer=B4, z=-6, **kw)
     if roof:
         poly([(x - 5, y + h), (x + w + 5, y + h), (x + w * .5, y + h + roof)], ch, layer=B4, z=-6, **kw)
     if lit:
@@ -235,26 +272,27 @@ def scene_muelle():
     move_at(g_sun, 1, 0, -46, 27)                            # el sol se mete mientras avanzas
     gc = L.new_group()
     for rel, y, s in ((90, 214, .8), (350, 250, 1.05), (610, 196, .7), (820, 238, 1.0)):
-        cloud(lay, rel, y, s, C_TOPS, gc)
+        cloud(lay, rel, y, s, C_CLD, gc, shade=C_CLDS)
     move_at(gc, .2, -90, 0, 31, EASE_NONE)
     sea_band(lay, 0, 32, shine=470)
-    # título: aparece letra por letra y se hunde
-    gs = letters(lay, "ABISMO", 392, 130, 1.45, C_WHITE)
-    for i, g in enumerate(gs):
-        alpha(g, 0, 0, x=P0)
-        alpha(g, 1, .35, x=X(.3 + .5 * i))
-        move_at(g, 8 + .5 * i, 0, -230, 3.2, EASE_IN)
+    title(lay, 122, C_WHITE, C_TSH, .25, 7)
     far = Layer("costa", 0, 32, mod=.93, enter="none", exit="cut", drop=0)
-    pts = silhouette(far, 70, 24, C_COAST, step=60, seed=4, layer=B5, z=-20, y0=40)
-    del pts
+    silhouette(far, 78, 24, C_COAST, step=60, seed=4, layer=B5, z=-20, y0=56)
     town = Layer("pueblo", 0, 32, mod=.82, enter="none", exit="cut", drop=0)
     a, b = town.span()
     x = a
     while x < b:                                             # casitas en grupos, con huecos de mar entre ellas
+        xa = x
         for _ in range(rng.randint(3, 6)):
             w, h = rng.uniform(26, 52), rng.uniform(22, 62)
             house(town.bx(x), 58, w, h, rng.choice((0, 14, 20)), C_TOWN, town)
             x += w + rng.uniform(-3, 3)
+        kq = {"layer": B4, "z": -4, **town.plane().kw()}
+        rect(town.bx(xa - 12), 34, town.bx(x + 12), 43, C_L4, **kq)
+        xp = xa
+        while xp < x + 6:
+            rect(town.bx(xp - 2.5), -6, town.bx(xp + 2.5), 36, C_L4, **kq)
+            xp += 34
         x += rng.uniform(130, 330)
     # faro con su haz
     fx_ = town.bx(980)
@@ -267,7 +305,9 @@ def scene_muelle():
     glow(fx_, 177, 150, 150, C_WARMG, layer=B4, z=-2, **kw)
     for i, d in enumerate((-1, 1)):
         gb = L.new_group()
-        poly([(fx_, 180), (fx_, 174), (fx_ + d * 900, 78), (fx_ + d * 900, 292)], C_WARMB, layer=B4, z=-1, grow=0, **town.plane(gb).kw())
+        for q in range(9):
+            t = (q + .7) / 9
+            glow(fx_ + d * 620 * t, 177 + 14 * t, 90 + 150 * t, 34 + 170 * t, C_WARMB, layer=B4, z=-1, **town.plane(gb).kw())
         alpha(gb, .1, 0, x=P0)
         scene_loop(lambda q, gb=gb, i=i: pingpong(1.4, lambda a_: alpha(gb, 1, 1.0, group=a_), lambda a_: alpha(gb, .05, 1.0, group=a_), kick_x=q,
                                                   kick_delay=1.4 * i), 0, 31)
@@ -290,13 +330,17 @@ def scene_muelle():
             ell(x, dy - 8, ww * 1.25, 14, ch, layer=B1, z=z, groups=[g])
             x += ww
         scene_loop(lambda q, g=g, amp=amp, j=j: bob(g, 2, 1.0 + .25 * j, dx=amp, kick_x=q), 8, 32)
-    # 28-32: el agua sube hasta taparte
+    # 28-32: el agua sube por detrás de ti (solo la espuma pasa por delante: nada tapa al jugador)
     wat = Layer("el agua sube", 28, 32.05, enter="cut", exit="cut")
     gw = L.new_group()
-    pts = [(wat.bx(-230 + 1260 * i / 26), -104 + 9 * math.sin(i * 1.3)) for i in range(27)]
+    pts = [(wat.bx(-230 + 1260 * i / 56), -104 + 9 * math.sin(i * .62) + 2.5 * math.sin(i * 1.7)) for i in range(57)]
     for a, b in zip(pts, pts[1:]):
-        poly([(a[0], -560), (b[0], -560), b, a], C_RISE, layer=T3, z=20, grow=.2, **wat.plane(gw).kw())
-        seg(a[0], a[1], b[0], b[1], C_FOAM, thick=1.8, layer=T3, z=21, **wat.plane(gw).kw())
+        lo, hi = min(a[1], b[1]), max(a[1], b[1])            # agua transparente: piezas justas, sin encimarse, para que no salgan rayas
+        rect(a[0], -118, b[0], lo, C_RISE, layer=B2, z=60, **wat.plane(gw).kw())
+        tri(a[0], lo, b[0], hi, "br" if b[1] > a[1] else "bl", C_RISE, layer=B2, z=60, **wat.plane(gw).kw())
+        seg(a[0], a[1], b[0], b[1], C_FOAM, thick=1.5, layer=T3, z=21, **wat.plane(gw).kw())
+    rect(wat.bx(-230), -318, wat.bx(1030), -118, C_RISE, layer=B2, z=60, **wat.plane(gw).kw())
+    rect(wat.bx(-230), -618, wat.bx(1030), -318, C_RISE, layer=B2, z=60, **wat.plane(gw).kw())
     move_at(gw, 28.3, 0, 130, 1.7)
     move_at(gw, 30, 0, 330, 2.0, EASE_IN)
 
@@ -338,15 +382,17 @@ def coral_forest(lay, pts, n, tones, s=(1.2, 2.3), layer=B5, z=-9, kinds=("fan",
         y = height(pts, x) - 8
         kind, sc = kinds[(i * 2 + i // 3) % len(kinds)], rng.uniform(*s)
         kw = {"layer": layer, "z": z, **lay.plane().kw()}
-        if kind == "fan":
-            fan_coral(lay.bx(x), y, sc, tones, tones, **kw)
-        elif kind == "tube":
-            for j in range(4):
-                w, h = 11 * sc, rng.uniform(26, 60) * sc
-                rect(lay.bx(x) + j * 13 * sc, y, lay.bx(x) + j * 13 * sc + w, y + h, tones, **kw)
-                oval(lay.bx(x) + j * 13 * sc + w / 2, y + h, w * 1.3, 7 * sc, tones, **kw)
-        else:
-            dome(lay.bx(x), y, 70 * sc, 38 * sc, tones, **kw)
+        with whole():
+            if kind == "fan":
+                fan_coral(lay.bx(x), y, sc, tones, tones, **kw)
+            elif kind == "tube":
+                for j in range(4):
+                    w, h = 11 * sc, rng.uniform(26, 60) * sc
+                    rect(lay.bx(x) + j * 13 * sc, y - 44, lay.bx(x) + j * 13 * sc + w, y + h, tones, **kw)
+                    oval(lay.bx(x) + j * 13 * sc + w / 2, y + h, w * 1.3, 7 * sc, tones, **kw)
+            else:
+                dome(lay.bx(x), y, 70 * sc, 38 * sc, tones, **kw)
+                rect(lay.bx(x) - 34 * sc, y - 60, lay.bx(x) + 34 * sc, y + .5, tones, **kw)    # raíz: que no quede hueco en los valles
 
 
 def swim(lay, g, k, dx, dy, beats):
@@ -358,7 +404,8 @@ def kelp_wall(lay, pts, n, h, ch, chd, k0, k1, layer=B3, z=-6, lo=30):
     a, b = lay.span()
     for i in range(n):
         x = a + (b - a) * (i + rng.uniform(.1, .9)) / n
-        kelp(lay.bx(x), height(pts, x) - lo, rng.uniform(*h), ch, chd, sway=sway, leaf=30, layer=layer, z=z, **lay.plane().kw())
+        with whole():
+            kelp(lay.bx(x), height(pts, x) - lo, rng.uniform(*h), ch, chd, sway=sway, leaf=30, layer=layer, z=z, **lay.plane().kw())
     for i, g in enumerate(sway):
         amp = (5, 12, 21)[i]
         scene_loop(lambda q, g=g, amp=amp, i=i: bob(g, 0, 1.55, dx=amp, delay=.12 * i, kick_x=q), k0, k1)
@@ -368,13 +415,13 @@ def scene_arrecife():
     dive()
     fijo = Layer("rayos", 32, 66, enter="cut", exit="sink", exit_beats=3)
     rays(fijo, 32, 66, ((120, 120, -150), (330, 170, -120), (560, 110, -170), (740, 150, -140)))
-    lejos = Layer("arrecife lejano", 32, 65, mod=.94, enter="cut", exit="sink", exit_beats=3)
+    lejos = Layer("arrecife lejano", 32, 65, mod=.94, enter="wave", enter_beats=2.2, order="center", exit="sink", exit_beats=3)
     p1 = silhouette(lejos, 128, 52, C_L1, step=52, seed=2)
     coral_forest(lejos, p1, 9, C_L1, s=(1.2, 2.0), z=-11)
-    medio = Layer("arrecife medio", 32, 65, mod=.82, enter="cut", exit="sink", exit_beats=2.5)
+    medio = Layer("arrecife medio", 32, 65, mod=.82, enter="wave", enter_beats=3, order="right", ease=BACK_OUT, exit="sink", exit_beats=2.5)
     p2 = silhouette(medio, 66, 34, C_L2, step=46, seed=7, layer=B5, z=-6)
     coral_forest(medio, p2, 15, C_L2, s=(1.0, 1.9), z=-7)
-    cerca = Layer("algas", 32, 64.5, mod=.62, enter="cut", exit="sink", exit_beats=2)
+    cerca = Layer("algas", 32, 64.5, mod=.62, enter="wave", enter_beats=3.6, order="mix", ease=BACK_OUT, exit="sink", exit_beats=2)
     p3 = silhouette(cerca, 20, 20, C_L3, step=44, seed=11, layer=B4, z=-4)
     kelp_wall(cerca, p3, 17, (90, 210), C_L3, C_L4, 32, 65, layer=B4, z=-5)
     # vida: un banco que cruza en el primer golpe, una tortuga y un tiburón a lo lejos
@@ -429,23 +476,25 @@ def shipwreck(lay, rel, y, s, ch, chd, extra=None):
 
 
 def scene_naufragio():
-    lejos = Layer("naufragio", 64, 80, mod=.9, enter="rise", enter_beats=3, exit="sink", exit_beats=1.5)
+    lejos = Layer("naufragio", 64, 80, mod=.9, enter="wave", enter_beats=5, order="right", exit="sink", exit_beats=1.5)
     silhouette(lejos, 58, 26, C_L1, step=56, seed=21, z=-14)
-    shipwreck(lejos, 560, 96, 1.15, C_L3, C_L2)
-    medio = Layer("restos", 64, 80, mod=.7, enter="rise", enter_beats=2.5, exit="sink", exit_beats=1)
+    with whole():
+        shipwreck(lejos, 560, 96, 1.15, C_L3, C_L2)
+    medio = Layer("restos", 64, 80, mod=.7, enter="wave", enter_beats=4, order="mix", ease=BACK_OUT, exit="sink", exit_beats=1)
     p = silhouette(medio, 16, 16, C_L3, step=48, seed=5, layer=B4, z=-6)
     kelp_wall(medio, p, 7, (60, 150), C_L3, C_L4, 64, 81, layer=B4, z=-7)
     # ancla con cadena
     x = medio.bx(980)
     kw = {"layer": B4, "z": -3, **medio.plane().kw()}
-    ring(x, 172, 13, C_L4, oid=1836, **kw)
-    rect(x - 6, 40, x + 6, 160, C_L4, **kw)
-    rect(x - 34, 138, x + 34, 148, C_L4, **kw)
-    line(spline([(x - 58, 74), (x - 40, 44), (x, 32), (x + 40, 44), (x + 58, 74)], 3, False), C_L4, w=13, **kw)
-    for d in (-1, 1):
-        tri3((x + d * 70, 66), (x + d * 46, 70), (x + d * 62, 98), C_L4, **kw)
-    for i in range(12):
-        ring(x + 10 + i * 13, 188 + i * 12, 7, C_L4, oid=1836, **kw)
+    with whole():
+        ring(x, 172, 13, C_L4, oid=1836, **kw)
+        rect(x - 6, 40, x + 6, 160, C_L4, **kw)
+        rect(x - 34, 138, x + 34, 148, C_L4, **kw)
+        line(spline([(x - 58, 74), (x - 40, 44), (x, 32), (x + 40, 44), (x + 58, 74)], 3, False), C_L4, w=13, **kw)
+        for d in (-1, 1):
+            tri3((x + d * 70, 66), (x + d * 46, 70), (x + d * 62, 98), C_L4, **kw)
+        for i in range(12):
+            ring(x + 10 + i * 13, 188 + i * 12, 7, C_L4, oid=1836, **kw)
     fijo = Layer("peces del barco", 64, 81, enter="cut", exit="cut")
     a = L.new_group()
     school(fijo.bx(930), 210, 10, 100, C_LIFE, C_LIFED, flip=True, layer=B3, z=2, **fijo.plane(a).kw())
@@ -457,7 +506,7 @@ def scene_naufragio():
 
 def scene_bodega():
     """80-96: dentro del casco. Costillas curvas, ojos de buey con luz, faroles que se mecen."""
-    pared = Layer("casco por dentro", 80, 96, mod=.8, enter="rise", enter_beats=1.0, exit="sink", exit_beats=1.2)
+    pared = Layer("casco por dentro", 80, 96, mod=.8, enter="wave", enter_beats=2.2, order="center", exit="sink", exit_beats=1.2)
     a, b = pared.span()
     kw = pared.plane().kw()
     for i, y in enumerate(range(-60, 350, 34)):
@@ -468,35 +517,38 @@ def scene_bodega():
     x, i = a + 70, 0
     while x < b:
         xx = pared.bx(x)
-        poly(spline([(xx - 14, 340), (xx + 6, 250), (xx + 14, 150), (xx + 4, 50), (xx - 22, -40), (xx + 6, -40), (xx + 32, 46), (xx + 42, 150), (xx + 34, 250), (xx + 14, 340)], 2),
-             C_L4, layer=B5, z=-9, **kw)
-        if i % 2 == 0:                                       # ojo de buey: entra la luz de afuera
-            px, py = xx + 118, 166
-            disc(px, py, 27, C_LIFEL, layer=B5, z=-8, **kw)
-            ring(px, py, 33, C_ROCKM, layer=B5, z=-7, **kw)
-            poly([(px - 24, py + 10), (px + 24, py - 10), (px - 90, -50), (px - 220, -50)], C_RAY, layer=B4, z=3, grow=0, **kw)
-            poly([(px - 14, py + 4), (px + 14, py - 6), (px - 120, -50), (px - 186, -50)], C_RAY, layer=B4, z=3, grow=0, **kw)
+        with whole():
+            poly(spline([(xx - 14, 340), (xx + 6, 250), (xx + 14, 150), (xx + 4, 50), (xx - 22, -40), (xx + 6, -40), (xx + 32, 46), (xx + 42, 150), (xx + 34, 250), (xx + 14, 340)], 2),
+                 C_L4, layer=B5, z=-9, **kw)
+            if i % 2 == 0:                                       # ojo de buey: entra la luz de afuera
+                px, py = xx + 118, 166
+                disc(px, py, 27, C_LIFEL, layer=B5, z=-8, **kw)
+                ring(px, py, 33, C_ROCKM, layer=B5, z=-7, **kw)
+                poly([(px - 24, py + 10), (px + 24, py - 10), (px - 62, -8), (px - 158, -8)], C_RAY, layer=B4, z=3, grow=0, **kw)
+                poly([(px - 14, py + 4), (px + 14, py - 6), (px - 84, -8), (px - 134, -8)], C_RAY, layer=B4, z=3, grow=0, **kw)
         x += 236
         i += 1
     for j, rel in enumerate((200, 640, 1080, 1420)):         # faroles colgados
         g = L.new_group()
         k = pared.plane(g).kw()
         px = pared.bx(rel)
-        rect(px - 1.2, 236, px + 1.2, 330, C_ROCKB, layer=B4, z=0, **pared.plane().kw())
-        lantern(px, 226, layer=B4, z=2, **k)
+        with whole(top=True):
+            rect(px - 1.2, 236, px + 1.2, 470, C_ROCKB, layer=B4, z=0, **pared.plane().kw())
+            lantern(px, 226, layer=B4, z=2, **k)
         scene_loop(lambda q, g=g, j=j: bob(g, 0, 1.1, dx=9 if j % 2 else -9, kick_x=q), 80, 96)
-    piso = Layer("cosas flotando", 80, 96, mod=.62, enter="rise", enter_beats=1.2, exit="sink", exit_beats=1)
+    piso = Layer("cosas flotando", 80, 96, mod=.62, enter="wave", enter_beats=3, order="mix", ease=BACK_OUT, exit="sink", exit_beats=1)
     for j, rel in enumerate((330, 900, 1500, 2050)):
         g = L.new_group()
         k = {"layer": B3, "z": -2, **piso.plane(g).kw()}
         px, py = piso.bx(rel), (96, 60, 120, 78)[j]
-        if j % 2 == 0:
-            barrel(px, py, 40, 46, C_L4, C_L3, C_L3, **k)
-        else:                                                # cofre con brillo adentro
-            rect(px - 34, py, px + 34, py + 26, C_L4, **k)
-            poly([(px - 34, py + 30), (px + 34, py + 30), (px + 24, py + 58), (px - 24, py + 58)], C_L4, **k)
-            rect(px - 30, py + 25, px + 30, py + 31, C_WARM, **k)
-            glow(px, py + 30, 130, 90, C_WARMG, **{**k, "z": -1})
+        with whole():
+            if j % 2 == 0:
+                barrel(px, py, 40, 46, C_L4, C_L3, C_L3, **k)
+            else:                                                # cofre con brillo adentro
+                rect(px - 34, py, px + 34, py + 26, C_L4, **k)
+                poly([(px - 34, py + 30), (px + 34, py + 30), (px + 24, py + 58), (px - 24, py + 58)], C_L4, **k)
+                rect(px - 30, py + 25, px + 30, py + 31, C_WARM, **k)
+                glow(px, py + 30, 130, 90, C_WARMG, **{**k, "z": -1})
         scene_loop(lambda q, g=g, j=j: bob(g, 13, 1.4 + .2 * j, kick_x=q), 80, 96)
     fijo = Layer("polvo", 80, 96, enter="cut", exit="cut")
     plankton(fijo, 80, 96, n=20, ch=C_WARM, d=(2, 4))
@@ -505,59 +557,200 @@ def scene_bodega():
 # ============================== 96-128: jardín de medusas y el pulpo ==============================
 def scene_medusas():
     flash(96, .3, 1.0)
-    fijo = Layer("medusas lejanas", 96, 128, enter="rise", enter_beats=2, exit="lift", exit_beats=3)
+    fijo = Layer("medusas lejanas", 96, 128, enter="wave", enter_beats=5, order="mix", ease=SINE_OUT, exit="lift", exit_beats=3)
     # la medusa gigante respira con la música
     big, bt = L.new_group(), L.new_group()
     x, y = fijo.bx(520), 268
     kw = fijo.plane(big).kw()
-    glow(x, y - 80, 640, 520, C_LIFE2G, layer=B5, z=-20, **kw)
-    dome(x, y - 112, 300, 130, C_L1, layer=B5, z=-16, **kw)
-    for i in range(9):
-        oval(x - 150 + 300 * (i + .5) / 9, y - 112, 36, 24, C_L1, layer=B5, z=-16, **kw)
-    ell(x - 62, y - 48, 58, 26, C_TOPS, layer=B5, z=-15, **kw)
-    tentacles(x, y - 116, 250, 270, 9, C_L1, thick=5, sway=26, layer=B5, z=-17, **fijo.plane(big, bt).kw())
+    with whole():
+        glow(x, y - 80, 640, 520, C_LIFE2G, layer=B5, z=-20, **kw)
+        dome(x, y - 112, 300, 130, C_L1, layer=B5, z=-16, **kw)
+        for i in range(9):
+            oval(x - 150 + 300 * (i + .5) / 9, y - 112, 36, 24, C_L1, layer=B5, z=-16, **kw)
+        oval(x - 66, y - 46, 60, 24, C_L1G, rot=-24, layer=B5, z=-15, **kw)
+        oval(x - 24, y - 26, 20, 11, C_L1G, rot=-10, layer=B5, z=-15, **kw)
+        rim = [(x + 150 * math.cos(math.radians(a)), y - 112 + 130 * math.sin(math.radians(a))) for a in range(0, 73, 9)]
+        core = [(x - 8 + 112 * math.cos(math.radians(a)), y - 112 + 126 * math.sin(math.radians(a))) for a in range(70, -1, -10)]
+        poly(rim + core, C_L2, layer=B5, z=-15, grow=.6, **kw)      # sombra que sigue la curva de la campana
+        tentacles(x, y - 116, 250, 270, 9, C_L1, thick=5, sway=26, layer=B5, z=-17, **fijo.plane(big, bt).kw())
     scene_loop(lambda q: bob(big, 26, sec(4), kick_x=q), 96, 127)
     scene_loop(lambda q: bob(bt, -14, sec(2), kick_x=q), 96, 127)
-    move_at(big, 111, -900, 60, 12, EASE_IN)                  # se va cuando llega el pulpo
+    move_at(big, 106, -900, 60, 7, EASE_IN)                   # se va antes de que llegue el pulpo
     for i, (rel, yy, w, ch) in enumerate(((90, 170, 74, C_L1), (250, 300, 50, C_L1), (720, 130, 92, C_L1), (160, 90, 40, C_L2))):
         g, gt = L.new_group(), L.new_group()
-        jelly(fijo.bx(rel), yy, w, ch, C_LIFE2G if i % 2 else C_LIFEG, C_TOPS, tent=w * 1.1, layer=B4, z=-8, **fijo.plane(g).kw())
+        with whole():
+            jelly(fijo.bx(rel), yy, w, ch, C_LIFE2G if i % 2 else C_LIFEG, C_TOPS, tent=w * 1.1, layer=B5, z=-19, **fijo.plane(g).kw())
         scene_loop(lambda q, g=g, i=i: bob(g, 18 + 5 * i, 1.4 + .35 * i, kick_x=q), 96, 128)
     plankton(fijo, 96, 129, n=44, ch=C_LIFE, d=(2, 5), groups=4)
-    suelo = Layer("jardín", 96, 128, mod=.8, enter="rise", enter_beats=2, exit="lift", exit_beats=2.5)
+    suelo = Layer("jardín", 96, 128, mod=.8, enter="wave", enter_beats=4, order="center", ease=BACK_OUT, exit="lift", exit_beats=2.5)
     p = silhouette(suelo, 34, 24, C_L2, step=50, seed=31, layer=B5, z=-9)
     a, b = suelo.span()
     for i in range(12):                                      # tallos con punta que brilla
         x = a + (b - a) * (i + rng.uniform(.2, .8)) / 12
         y0, h = height(p, x), rng.uniform(40, 110)
         xx = suelo.bx(x)
-        line(spline([(xx, y0 - 8), (xx + 10, y0 + h * .5), (xx - 4, y0 + h)], 3, False), C_L2, w=6, layer=B5, z=-10, **suelo.plane().kw())
-        dot(xx - 4, y0 + h + 4, 13, C_LIFE if i % 3 else C_LIFE2, layer=B5, z=-8, **suelo.plane().kw())
-        glow(xx - 4, y0 + h + 4, 70, 70, C_LIFEG if i % 3 else C_LIFE2G, layer=B5, z=-7, **suelo.plane().kw())
+        with whole():
+            line(spline([(xx, y0 - 8), (xx + 10, y0 + h * .5), (xx - 4, y0 + h)], 3, False), C_L2, w=6, layer=B5, z=-10, **suelo.plane().kw())
+            dot(xx - 4, y0 + h + 4, 13, C_LIFE if i % 3 else C_LIFE2, layer=B5, z=-8, **suelo.plane().kw())
+            glow(xx - 4, y0 + h + 4, 70, 70, C_LIFEG if i % 3 else C_LIFE2G, layer=B5, z=-7, **suelo.plane().kw())
     ground_detail(97, 128, "rock")
 
 
+OCT_ARMS = [                       # recorrido de cada brazo desde el centro del pulpo (y es altura en pantalla) y grosor
+    ([(-50, 146), (-146, 128), (-246, 146), (-330, 200), (-394, 226), (-446, 200), (-446, 162), (-414, 152), (-398, 174)], 50, -38),
+    ([(-46, 132), (-132, 88), (-226, 72), (-316, 96), (-378, 92), (-408, 62), (-392, 38), (-366, 48)], 46, -36),
+    ([(-32, 122), (-78, 66), (-150, 30), (-232, 28), (-286, 48), (-300, 78), (-276, 92), (-258, 76)], 44, -26),
+    ([(-12, 118), (-26, 66), (-66, 20), (-104, -26)], 42, -24),
+    ([(50, 146), (122, 132), (178, 160), (212, 214), (198, 262), (164, 266), (154, 240), (172, 228)], 50, -38),
+    ([(46, 132), (112, 90), (182, 78), (236, 104), (282, 96)], 46, -36),
+    ([(32, 122), (76, 64), (138, 28), (196, 30), (222, 56), (206, 80), (184, 70)], 44, -26),
+    ([(12, 118), (30, 62), (66, 18), (98, -26)], 42, -24),
+]
+
+
+def octo_arm(lay, cx, pts, w0, z, base, gs, w1=7.0):
+    """Brazo de pulpo: cuerpo que se afina, lomo con luz, panza con ventosas. gs: grupos de sus tramos móviles."""
+    c = spline(pts, 8, False)
+    cum = [0.0]
+    for a, b in zip(c, c[1:]):
+        cum.append(cum[-1] + math.dist(a, b))
+    ln = cum[-1]
+    n = max(8, round(ln / 23))
+    q, i = [], 0
+    for j in range(n + 1):                                   # puntos parejos a lo largo del brazo
+        t = ln * j / n
+        while i < len(c) - 2 and cum[i + 1] < t:
+            i += 1
+        f = (t - cum[i]) / max(1e-6, cum[i + 1] - cum[i])
+        q.append((lay.bx(cx + c[i][0] + (c[i + 1][0] - c[i][0]) * f), c[i][1] + (c[i + 1][1] - c[i][1]) * f))
+    nor = []
+    for j in range(n + 1):
+        a, b = q[max(0, j - 1)], q[min(n, j + 1)]
+        d = math.dist(a, b) or 1
+        nor.append((-(b[1] - a[1]) / d, (b[0] - a[0]) / d))
+    up = 1 if pts[1][0] > pts[0][0] else -1                  # el lomo va hacia arriba, las ventosas hacia abajo
+    wd = [w1 + (w0 - w1) * (1 - j / n) ** .85 for j in range(n + 1)]
+
+    def at(j, s_):
+        return q[j][0] + nor[j][0] * wd[j] * s_ * up, q[j][1] + nor[j][1] * wd[j] * s_ * up
+    for j in range(n):
+        g = [None, *gs][min(len(gs), int((len(gs) + 1) * j / n))]
+        kw = {"layer": B5, **lay.plane(*base, *([g] if g else [])).kw()}
+        poly([at(j, .5), at(j + 1, .5), at(j + 1, -.5), at(j, -.5)], C_OCT, z=z, **kw)
+        oval(*q[j + 1], wd[j + 1] * 1.02, wd[j + 1] * 1.02, C_OCT, z=z, **kw)
+        poly([at(j, .44), at(j + 1, .44), at(j + 1, .2), at(j, .2)], C_OCTL, z=z + 1, grow=.8, **kw)
+        poly([at(j, -.2), at(j + 1, -.2), at(j + 1, -.5), at(j, -.5)], C_OCTD, z=z + 1, grow=.8, **kw)
+        r = wd[j] * .36
+        if r > 3:
+            for s_ in ((-.36,) if j % 2 else (-.2,)):
+                oval(*at(j, s_), r, r * .9, C_OCTS, z=z + 2, **kw)
+                if r > 6:
+                    oval(*at(j, s_), r * .5, r * .45, C_OCTD, z=z + 3, **kw, **HD)
+
+
 def scene_pulpo():
-    """112-128: los tentáculos de arriba son de alguien."""
-    lay = Layer("pulpo", 111.5, 128, enter="cut", exit="lift", exit_beats=2.5)
-    g, eye, lid = L.new_group(), L.new_group(), L.new_group()
-    kw = lay.plane(g).kw()
-    x = lay.bx(470)
-    poly(spline([(x - 200, 640), (x - 210, 520), (x - 150, 430), (x - 60, 396), (x + 60, 396), (x + 150, 430), (x + 210, 520), (x + 200, 640)], 3), C_L3, layer=B5, z=-14, **kw)
-    for i, (dx, ln, bend) in enumerate(((-150, 200, -70), (-84, 260, -26), (84, 250, 34), (156, 190, 84))):
-        octopus_arm(x + dx, 432, ln, 66, C_L3, C_L2, bend=bend, up=False, layer=B5, z=-15, **kw)
+    """112-128: los tentáculos del recorrido son de alguien. Se asoma, te mira, sale entero y al final huye en su tinta."""
+    lay = Layer("pulpo", 111.5, 130.5, enter="cut", exit="cut")
+    CX = 486
+    g, head, lid, pup = (L.new_group() for _ in range(4))
+    wave = [[L.new_group() for _ in range(6)] for _ in range(2)]
+    x = lay.bx(CX)
+
+    def kw(*gs, z=0):
+        return {"layer": B5, "z": z, **lay.plane(g, *gs).kw()}
+    # brazos: cada uno termina de estirarse por su cuenta
+    for i, (pts, w0, z) in enumerate(OCT_ARMS):
+        ga = L.new_group()
+        i0 = len(L.objects)
+        octo_arm(lay, CX, pts, w0, z, (g, ga), wave[i % 2])
+        sg = -1 if pts[-1][0] < 0 else 1
+        dx, dy = -sg * 34, -46 - 14 * (i % 3)
+        for o in L.objects[i0:]:
+            o[2], o[3] = round(o[2] + dx, 2), round(o[3] + dy, 2)
+        kk = 116.0 + .5 * ((i * 3) % 8) / 2
+        move_at(ga, kk, -dx, 0, 1.6, SINE_OUT)
+        move_at(ga, kk, 0, -dy, 1.6, BACK_OUT)
+    for w_, gs in enumerate(wave):                           # la onda corre de la raíz a la punta
+        for q, gg in enumerate(gs):
+            sg = 1 if w_ else -1
+            scene_loop(lambda a, gg=gg, q=q, sg=sg: bob(gg, sg * (1.4, 3.2, 5.2, 7.4, 9.8, 12.4)[q], sec(2), dx=(.5, 1.1, 1.8, 2.6, 3.5, 4.5)[q], delay=sec(.09) * q, kick_x=a), 112, 127.5)
+
+    def P(pts):
+        return [(x + a, b) for a, b in pts]
+    # membrana entre los brazos
+    poly(spline(P([(-60, 152), (-104, 134), (-112, 116), (-90, 104), (-70, 84), (-48, 84), (-24, 66), (0, 60), (24, 66), (48, 84), (70, 84), (90, 104), (112, 116), (104, 134), (60, 152)]), 4), C_OCTD,
+         **kw(z=-30))
+    # manto: bulbo con arrugas, luz de un lado y sombra del otro
+    mantle = [(-52, 122), (-84, 136), (-100, 164), (-92, 190), (-104, 214), (-116, 246), (-104, 282), (-68, 308), (-10, 320), (50, 312), (94, 286), (112, 248), (102, 214), (92, 190),
+              (100, 164), (84, 136), (52, 122), (0, 112)]
+    poly(spline(P(mantle), 3), C_OCT, **kw(head, z=-22))
+    poly(spline(P([(40, 312), (92, 287), (112, 248), (102, 214), (92, 190), (100, 164), (84, 136), (52, 122), (80, 146), (88, 172), (86, 204), (92, 236), (76, 274)]), 3), C_OCTD, **kw(head, z=-21))
+    poly(spline(P([(-104, 244), (-94, 276), (-62, 298), (-14, 309), (-34, 290), (-66, 272), (-82, 238), (-90, 216)]), 3), C_OCTL, **kw(head, z=-21))
+    for dx, dy, r in ((-40, 268, 22), (-8, 284, 14), (22, 262, 26), (-62, 240, 12), (-16, 244, 17), (48, 288, 12), (60, 252, 13), (4, 236, 9), (0, 196, 7)):
+        oval(x + dx, dy, r, r * .8, C_OCTD if dx < 30 else C_OCTX, rot=dx * .4, **kw(head, z=-20))
+        oval(x + dx - r * .14, dy + r * .14, r * .5, r * .34, C_OCTL if dx < 30 else C_OCT, rot=dx * .4, **kw(head, z=-19))
     for d in (-1, 1):
-        oval(x + d * 74, 452, 64, 46, C_WARM, rot=d * 14, layer=B5, z=-12, **lay.plane(g, eye).kw())
-        oval(x + d * 74, 452, 14, 38, C_INK, layer=B5, z=-11, **lay.plane(g, eye).kw())
-        glow(x + d * 74, 452, 190, 150, C_WARMG, layer=B5, z=-10, **lay.plane(g, eye).kw())
-    alpha(eye, 0, 0, x=P0)
-    move_at(g, 112, 0, -190, 6)                               # asoma la cabeza
-    alpha(eye, 1, .25, x=X(118))
-    for k in (120.4, 124):                                    # parpadea
-        alpha(eye, 0, .08, x=X(k))
-        alpha(eye, 1, .12, x=X(k + .35))
-    scene_loop(lambda q: bob(g, 10, sec(2), kick_x=q), 118.2, 127)
-    del lid
+        ex, ey = x + d * 52, 172
+        disc(ex, ey - 3, 36, C_OCTL, parts=(2, 3), **kw(head, z=-18))      # bulto del ojo: luz solo en el borde de abajo
+        disc(ex, ey - 1, 33, C_OCT, **kw(head, z=-17))
+        disc(ex, ey, 24.5, C_OCTX, **kw(head, z=-16))
+        disc(ex, ey, 21, C_WARM, **kw(head, z=-15))
+        disc(ex, ey, 15, C_WARML, **kw(head, z=-14))
+        rect(ex - 11, ey - 4.5, ex + 11, ey + 4.5, C_INK, **kw(head, pup, z=-13))    # pupila acostada, como la de un pulpo de verdad
+        for e in (-11, 11):
+            oval(ex + e, ey, 10, 11, C_INK, **kw(head, pup, z=-13))
+        oval(ex - 6, ey + 9, 7, 6, C_WHITE, **kw(head, z=-12))
+        # párpado del color de la piel: en reposo tapa el borde de arriba con gesto de pocos amigos
+        lo, hi = (9, 20) if d < 0 else (20, 9)
+        poly([(ex - 27, ey + 64), (ex + 27, ey + 64), (ex + 27, ey + lo), (ex, ey + 12), (ex - 27, ey + hi)], C_OCT, **kw(head, lid, z=-11))
+        line([(ex - 26, ey + hi), (ex, ey + 12), (ex + 26, ey + lo)], C_OCTX, w=3.6, **kw(head, lid, z=-10))
+        line(spline(P([(d * 52 - 30, 196), (d * 52 - 14, 207), (d * 52 + 6, 209), (d * 52 + 28, 200)]), 3, False), C_OCTD, w=2.6, **kw(head, z=-9))    # arruga
+    with_glow = L.new_group()
+    for d in (-1, 1):
+        glow(x + d * 52, 172, 170, 130, C_WARMG, **kw(head, with_glow, z=-8))
+    alpha(with_glow, 0, 0, x=P0)
+    # --- actuación ---
+    for o in L.objects:
+        gs = o.get(57, ())
+        if g in gs and o.get(36) != 1:
+            o[3] = round(o[3] - 430, 2)
+        if lid in gs and o.get(36) != 1:
+            o[3] = round(o[3] - 32, 2)                       # empieza con los ojos cerrados
+    move_at(g, 111.8, 0, 235, 3.0, BACK_OUT)                 # primero solo la coronilla
+    move_at(g, 116, 0, 195, 1.8, BACK_OUT)                   # y de pronto sale entero
+    move_at(lid, 118, 0, 32, .35, BACK_OUT)                  # abre los ojos con la frase
+    alpha(with_glow, 1, .2, x=X(118.05))
+    shake(2.5, .3, X(118))
+    for k, dx, dy in ((118.7, -7, -2), (121.0, 12, 0), (122.5, -12, 3), (124.6, 7, -1)):    # te sigue con la mirada
+        move_at(pup, k, dx, dy, .4, SINE_OUT)
+    for k in (120.5, 124, 124.5):                            # parpadea
+        move_at(lid, k, 0, -32, .16, EASE_IN)
+        move_at(lid, k + .2, 0, 32, .22, SINE_OUT)
+    ac = L.new_group()
+    put(1764, x, 190 - 430, C_HIDE, sx=.2, sy=.2, layer=B5, z=-59, **lay.plane(g, ac).kw())
+    scene_loop(lambda a: pingpong(sec(1), lambda q: scale(head, ac, 1.045, sec(1), group=q, easing=SINE_IN_OUT),
+                                  lambda q: scale(head, ac, 1 / 1.045, sec(1), group=q, easing=SINE_IN_OUT), kick_x=a), 112, 126)
+    # se encoge, dispara y deja su tinta
+    move_at(lid, 126.0, 0, -14, .3)
+    move_at(g, 126.0, 0, -44, 1.0, SINE_IN_OUT)
+    move_at(g, 127.0, 60, 620, 1.3, EASE_IN)
+    for i in range(7):
+        gi, gc = L.new_group(), L.new_group()
+        a = i * .9
+        ix, iy = x + 92 * math.cos(a) * (.4 + .1 * i), 150 + 60 * math.sin(a)
+        k_ = {"layer": B5, **lay.plane(gi).kw()}
+        for q in range(3):
+            oval(ix + 26 * math.cos(q * 2.1 + i), iy + 18 * math.sin(q * 2.1 + i), 78 - 10 * q, 62 - 6 * q, C_INKC, z=-6, **k_)
+        put(1764, ix, iy, C_HIDE, sx=.2, sy=.2, layer=B5, z=-59, **lay.plane(gc).kw())
+        for o in L.objects:
+            if gi in o.get(57, ()) and o.get(36) != 1:
+                o[2], o[3] = round(ix + (o[2] - ix) * .1, 3), round(iy + (o[3] - iy) * .1, 3)
+                o[128], o[129] = round(o[128] * .1, 4), round(o[129] * .1, 4)
+        alpha(gi, 0, 0, x=P0)
+        alpha(gi, 1, .02, x=X(127.15 + .06 * i))
+        scale(gi, gc, 14, .55, x=X(127.15 + .06 * i), easing=EXPO_OUT)
+        move(gi, 50 * math.cos(a), 30 * math.sin(a) - 20, 1.3, x=X(127.2 + .06 * i), easing=SINE_OUT)
+        alpha(gi, 0, .8, x=X(128.3 + .1 * i))
 
 
 # ============================== 128-160: la fosa ==============================
@@ -565,9 +758,12 @@ def canyon(lay, ch, base, amp, seed, z, top=True, step=54):
     silhouette(lay, base, amp, ch, step=step, seed=seed, z=z)
     if top:
         a, b = lay.span()
-        pts = ridge_noise(a, b, 330 - base * .35, amp * .9, step, seed + 9)
-        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
-            poly([(lay.bx(xa) - .3, 640), (lay.bx(xb) + .3, 640), (lay.bx(xb) + .3, yb), (lay.bx(xa) - .3, ya)], ch, layer=B5, z=z, grow=.3, **lay.plane().kw())
+        pts = ridge_noise(a, b + SPARE, 330 - base * .35, amp * .9, step, seed + 9)
+        with whole(top=True, ground=True):
+            for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+                hi = max(ya, yb)
+                rect(lay.bx(xa) - .3, hi, lay.bx(xb) + .3, 520, ch, layer=B5, z=z, **lay.plane().kw())
+                tri(lay.bx(xa) - .3, min(ya, yb), lay.bx(xb) + .3, hi + .3, "tr" if yb < ya else "tl", ch, layer=B5, z=z, **lay.plane().kw())
 
 
 def vent_plume(lay, rel, y, s, k0, k1, i):
@@ -585,23 +781,25 @@ def vent_plume(lay, rel, y, s, k0, k1, i):
 
 
 def scene_fosa():
-    lejos = Layer("cañón lejano", 128, 160, mod=.93, enter="rise", enter_beats=3, exit="cut")
+    lejos = Layer("cañón lejano", 128, 160, mod=.93, enter="wave", enter_beats=4, order="out", exit="cut")
     canyon(lejos, C_L1, 120, 56, 2, -14)
     # costillar de una ballena de hace mucho
     x, y = lejos.bx(840), 108
     kw = {"layer": B5, "z": -12, **lejos.plane().kw()}
-    line(spline([(x - 250, y + 6), (x - 100, y + 66), (x + 70, y + 74), (x + 200, y + 40)], 4, False), C_L2, w=14, **kw)
-    for i in range(9):
-        px = x - 190 + i * 40
-        py = y + 30 + 42 * math.sin((i + 1) / 10 * math.pi)
-        h = 60 + 66 * math.sin((i + 1.5) / 11 * math.pi)
-        line(spline([(px, py), (px + 26, py - h * .4), (px + 14, py - h)], 3, False), C_L2, w=8, **kw)
-    poly(spline([(x + 190, y + 58), (x + 260, y + 70), (x + 350, y + 26), (x + 372, y - 4), (x + 280, y - 2), (x + 200, y + 14)], 2), C_L2, **kw)
-    oval(x + 236, y + 38, 22, 18, C_L1, **{**kw, "z": -11})
-    medio = Layer("cañón", 128, 160, mod=.8, enter="rise", enter_beats=2.5, exit="cut")
+    with whole():
+        line(spline([(x - 250, y + 6), (x - 100, y + 66), (x + 70, y + 74), (x + 200, y + 40)], 4, False), C_L2, w=14, **kw)
+        for i in range(9):
+            px = x - 190 + i * 40
+            py = y + 30 + 42 * math.sin((i + 1) / 10 * math.pi)
+            h = 60 + 66 * math.sin((i + 1.5) / 11 * math.pi)
+            line(spline([(px, py), (px + 26, py - h * .4), (px + 14, py - h)], 3, False), C_L2, w=8, **kw)
+        poly(spline([(x + 190, y + 58), (x + 260, y + 70), (x + 350, y + 26), (x + 372, y - 4), (x + 280, y - 2), (x + 200, y + 14)], 2), C_L2, **kw)
+        oval(x + 236, y + 38, 22, 18, C_L1, **{**kw, "z": -11})
+    medio = Layer("cañón", 128, 160, mod=.8, enter="wave", enter_beats=3.4, order="right", ease=BACK_OUT, exit="cut")
     canyon(medio, C_L3, 50, 38, 6, -7, top=False)
     for i, (rel, y, s) in enumerate(((330, 84, .9), (960, 118, 1.15), (1560, 90, .8), (2250, 120, 1.1))):
-        vent_plume(medio, rel, y, s, 128, 160, i)
+        with whole():
+            vent_plume(medio, rel, y, s, 128, 160, i)
     fijo = Layer("chispas", 128, 160, enter="cut", exit="cut")
     plankton(fijo, 128, 160, n=26, ch=C_WARM, d=(2, 5), groups=3)
     # chorros que levantan las rocas (beats 131.75 y 135.3)
@@ -629,7 +827,7 @@ def scene_fosa():
 
 # ============================== 160-192: el cazador ==============================
 def scene_cazador():
-    lejos = Layer("garganta", 160, 192, mod=.88, enter="cut", exit="sink", exit_beats=3)
+    lejos = Layer("garganta", 160, 191, mod=.88, enter="wave", enter_beats=1.6, order="center", exit="sink", exit_beats=1.3)
     canyon(lejos, C_L1, 96, 50, 14, -14, step=60)
     # el pez abisal: medio cuerpo fuera de la pantalla, mandíbula que abre y cierra con el beat
     lay = Layer("cazador", 160, 193.5, enter="cut", exit="cut")
@@ -697,9 +895,9 @@ def scene_cazador():
 def scene_ballenas():
     fijo = Layer("rayos de luna", 192.5, 221, enter="cut", exit="cut")
     rays(fijo, 193, 219, ((200, 150, -110), (430, 210, -150), (690, 130, -120)))
-    lejos = Layer("montes", 192.5, 221.5, mod=.93, enter="rise", enter_beats=4, exit="sink", exit_beats=2)
+    lejos = Layer("montes", 192.5, 221.5, mod=.93, enter="wave", enter_beats=4, order="center", exit="sink", exit_beats=2)
     silhouette(lejos, 86, 40, C_L1, step=58, seed=41, z=-14)
-    medio = Layer("montes cercanos", 192.5, 221.5, mod=.8, enter="rise", enter_beats=3, exit="sink", exit_beats=2)
+    medio = Layer("montes cercanos", 192.5, 221.5, mod=.8, enter="wave", enter_beats=4, order="left", ease=BACK_OUT, exit="sink", exit_beats=2)
     p = silhouette(medio, 28, 22, C_L2, step=50, seed=45, layer=B5, z=-8)
     kelp_wall(medio, p, 5, (60, 130), C_L2, C_L3, 193, 221, layer=B5, z=-9)
     # la familia: tres ballenas a lo lejos, cada una a su paso
@@ -764,19 +962,20 @@ def sparkle(x, y, r, ch, **kw):
 def scene_cristal():
     flash(224, .5, 1.4)
     shake(4, .35, X(224))
-    lejos = Layer("cristales gigantes", 224, 256, mod=.92, enter="cut", exit="sink", exit_beats=2)
+    lejos = Layer("cristales gigantes", 224, 256, mod=.92, enter="wave", enter_beats=2.4, order="mix", ease=BACK_OUT, exit="sink", exit_beats=2)
     a, b = lejos.span()
     lit = [L.new_group() for _ in range(3)]
     x, i = a, 0
     while x < b:                                             # racimos enormes que salen de esquinas distintas
         up = i % 2 == 0
         y = -110 if up else 430
-        for j in range(3):
-            h, w, lean = rng.uniform(210, 360), rng.uniform(48, 86), rng.uniform(-.32, .32)
-            crystal(lejos.bx(x + j * 58), y, h * (1 - .22 * abs(j - 1)), w, C_L1, C_L1G, C_L2, lean=lean + (j - 1) * .16, up=up, layer=B5, z=-14 + (j == 1),
-                    **lejos.plane().kw())
-        gx, gy = x + 58, y + (190 if up else -190)
-        glow(lejos.bx(gx), gy, 230, 230, C_LIFEG if i % 3 else C_LIFE2G, layer=B5, z=-10, **lejos.plane(lit[i % 3]).kw())
+        with whole(top=not up):
+            for j in range(3):
+                h, w, lean = rng.uniform(210, 360), rng.uniform(48, 86), rng.uniform(-.32, .32)
+                crystal(lejos.bx(x + j * 58), y, h * (1 - .22 * abs(j - 1)), w, C_L1, C_L1G, C_L2, lean=lean + (j - 1) * .16, up=up, layer=B5, z=-14 + (j == 1),
+                        **lejos.plane().kw())
+            gx, gy = x + 58, y + (190 if up else -190)
+            glow(lejos.bx(gx), gy, 230, 230, C_LIFEG if i % 3 else C_LIFE2G, layer=B5, z=-10, **lejos.plane(lit[i % 3]).kw())
         x += rng.uniform(190, 290)
         i += 1
     for i, g in enumerate(lit):
@@ -785,12 +984,13 @@ def scene_cristal():
         g = lit[q % 3]
         alpha(g, 1, .05, x=X(q))
         alpha(g, .25, sec(1.6), x=X(q + .12))
-    medio = Layer("cristales", 224, 256, mod=.7, enter="cut", exit="sink", exit_beats=1.5)
+    medio = Layer("cristales", 224, 256, mod=.7, enter="wave", enter_beats=2.4, order="center", ease=BACK_OUT, exit="sink", exit_beats=1.5)
     a, b = medio.span()
     x, i = a, 0
     while x < b:
         up = (i * 7) % 5 < 3
-        crystal_cluster(medio.bx(x), -20 if up else 352, rng.uniform(1.3, 2.1), C_L3, C_L2, C_L4, up=up, n=3 + i % 2, layer=B4, z=-6, **medio.plane().kw())
+        with whole(top=not up):
+            crystal_cluster(medio.bx(x), -20 if up else 352, rng.uniform(1.3, 2.1), C_L3, C_L2, C_L4, up=up, n=3 + i % 2, layer=B4, z=-6, **medio.plane().kw())
         x += rng.uniform(170, 420)
         i += 1
     fijo = Layer("destellos", 224, 256, enter="cut", exit="cut")
@@ -809,12 +1009,13 @@ def scene_ascenso():
     flash(256, .35, 1.0)
     fijo = Layer("luz de arriba", 256, 288, enter="cut", exit="cut")
     rays(fijo, 256, 288, ((60, 150, -130), (250, 210, -160), (470, 160, -120), (690, 220, -170)))
-    lejos = Layer("laderas", 256, 288, mod=.93, enter="rise", enter_beats=2, exit="cut")
+    lejos = Layer("laderas", 256, 288, mod=.93, enter="wave", enter_beats=3, order="left", exit="cut")
     gl = L.new_group()
     a, b = lejos.span()
     for base, amp, ch, seed, z in ((210, 60, C_L1, 51, -14), (120, 46, C_L2, 55, -10)):
         pts = ridge_noise(a, b, base, amp, 54, seed)
-        ridge([(lejos.bx(x), y) for x, y in pts], -160, ch, layer=B5, z=z, **lejos.plane(gl).kw())
+        with whole(ground=True):
+            ridge([(lejos.bx(x), y) for x, y in pts], -160, ch, layer=B5, z=z, **lejos.plane(gl).kw())
         coral_forest(_Sub2(lejos, gl), pts, 7, ch, z=z - 1)
     move_at(gl, 258, 0, -230, 28, EASE_NONE)                  # todo va quedando abajo
     corr = Layer("corrientes", 256, 288, mod=.6, enter="cut", exit="cut")
@@ -857,15 +1058,15 @@ def scene_amanecer():
     move_at(gs, 288.5, 0, 66, 27)
     gc, gc2 = L.new_group(), L.new_group()
     for i, (rel, y, s) in enumerate(((60, 236, .9), (300, 262, 1.1), (560, 222, .7), (800, 252, 1.0), (980, 214, .8))):
-        cloud(lay, rel, y, s, C_FOAMC, gc if i % 2 else gc2)
+        cloud(lay, rel, y, s, C_FOAMC, gc if i % 2 else gc2, shade=C_CLDS)
     move_at(gc, 288.2, -130, 0, 30, EASE_NONE)
     move_at(gc2, 288.2, -200, 0, 30, EASE_NONE)
     sea_band(lay, 288, 319, y1=66, shine=430)
     far = Layer("islas", 288, 330, mod=.94, enter="cut", exit="stay")
     a, b = far.span()
     for rel, w, h in ((120, 230, 40), (700, 300, 58), (1060, 200, 32), (1340, 240, 48)):
-        poly(spline([(far.bx(rel), 62), (far.bx(rel + w * .22), 66 + h * .5), (far.bx(rel + w * .42), 66 + h), (far.bx(rel + w * .62), 66 + h * .78),
-                     (far.bx(rel + w * .84), 66 + h * .3), (far.bx(rel + w), 62)], 3, False), C_COAST, layer=B5, z=-27, **far.plane().kw())
+        ridge(spline([(far.bx(rel), 62), (far.bx(rel + w * .22), 66 + h * .5), (far.bx(rel + w * .42), 66 + h), (far.bx(rel + w * .62), 66 + h * .78),
+                      (far.bx(rel + w * .84), 66 + h * .3), (far.bx(rel + w), 62)], 4, False), 40, C_COAST, layer=B5, z=-27, **far.plane().kw())
     mid = Layer("veleros", 288, 330, mod=.82, enter="cut", exit="stay")
     for rel, y, s in ((520, 44, .9), (1010, 48, .7), (1400, 40, 1.05), (1900, 46, .8)):
         g = L.new_group()
@@ -913,12 +1114,7 @@ def scene_amanecer():
         scene_loop(lambda q, g=g, amp=amp, j=j: bob(g, 2, 1.2 + .25 * j, dx=amp, kick_x=q), 288, 318)
     ground_detail(288.5, 318, "wave")
     # el título sale del agua
-    ls = letters(lay, "ABISMO", 392, 146, 1.45, C_TITLE)
-    for i, g in enumerate(ls):
-        move(g, 0, -260, 0, x=P0 + 1)
-        alpha(g, 0, 0, x=P0)
-        alpha(g, 1, .1, x=X(310.4 + .4 * i))
-        move_at(g, 310.5 + .4 * i, 0, 260, 2.6, SINE_OUT)
+    title(lay, 146, C_TITLE, C_FOAMC, 310.5)
 
 
 # ============================== cámara y acentos ==============================
@@ -949,6 +1145,7 @@ def pulse_hsv(ch, h, a, b, c, x):
 
 # canales propios de estos momentos
 (C_RISE, C_LURE, C_LURE2, C_LUREG, C_FISH, C_FISHD, C_MOUTH, C_EYE, C_IRIS, C_IRIS2, C_LID, C_L1G, C_FOAMC, C_COAST, C_TOWN, C_TITLE, C_FISHR) = range(70, 87)
+C_OCT, C_OCTL, C_OCTD, C_OCTS, C_OCTX, C_CLD, C_CLDS, C_TSH, C_INKC = range(87, 96)
 
 
 def scene_channels():
@@ -969,10 +1166,19 @@ def scene_channels():
     L.set_channel(C_TOWN, WHITE, 1, False, copy=BG, hsv=hsv(s=1.05, v=.6))
     L.set_channel(C_TITLE, (112, 52, 84), 1, False)
     L.set_channel(C_FISHR, WHITE, 1, False, copy=C_ROCK, hsv=hsv(v=2.3))
-    L.set_channel(C_FOAMC, (255, 244, 230), .55, False)
+    L.set_channel(C_FOAMC, (255, 243, 224), 1, False)
+    # el pulpo: mismo rosa que sus tentáculos del recorrido, apagado para que no se confunda con lo que se juega
+    for ch, h_ in ((C_OCT, hsv(h=8, s=1.0, v=.5)), (C_OCTL, hsv(h=4, s=.86, v=.68)), (C_OCTD, hsv(h=10, s=1.1, v=.36)), (C_OCTS, hsv(s=.55, v=.78)),
+                   (C_OCTX, hsv(h=14, s=1.15, v=.25))):
+        L.set_channel(ch, WHITE, 1, False, copy=C_LIFE2, hsv=h_)
+    L.set_channel(C_CLD, WHITE, 1, False, copy=C_TOP, hsv=hsv(s=.62, v=1.0))
+    L.set_channel(C_CLDS, WHITE, 1, False, copy=C_TOP, hsv=hsv(s=.86, v=.9))
+    L.set_channel(C_TSH, WHITE, 1, False, copy=C_SEA, hsv=hsv(v=.72))
+    L.set_channel(C_INKC, (14, 8, 30), .8, False)
 
 
 def build_all(c):
+    AK.SEE_THROUGH.update((C_RISE, C_LURE, C_LUREG, C_INKC))  # translúcidos: sus piezas no se parten (se verían rayas)
     scene_channels()
     CURT.update(curtain_setup())
     backdrop()

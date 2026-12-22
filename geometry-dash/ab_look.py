@@ -13,11 +13,14 @@ import ab_physics as ph
 from ab_art import *  # noqa: F401,F403
 from ab_kit import *  # noqa: F401,F403
 from ab_kit import rng
+from ab_enter import *  # noqa: F401,F403
+import ab_enter as EN
 
 EASE_ID = {"in": EASE_IN, "out": SINE_OUT, "io": EASE_IN_OUT, "sine": SINE_IN_OUT}
 _anim_groups: dict[tuple, tuple] = {}
 EVENT_GROUP: dict[str, int] = {}
 TOP = 330.0                         # hasta dónde se dibuja lo que cuelga del techo
+C_PLANK, C_WHALEM = 42, 43          # tonos intermedios de la madera y del lomo de la ballena
 
 
 def anim_group(anim):
@@ -128,8 +131,10 @@ def terrain(c, roles, growth):
                     xa, xb = (xe, xe + ww) if side else (xe - ww, xe)
                     ya, yb = (yn, yn + d * hh)
                     tri(xa, min(ya, yb), xb, max(ya, yb), ("b" if d > 0 else "t") + ("l" if side else "r"), C_ROCKD, layer=B1, z=1)
-            if s["x1"] - s["x0"] >= 60 and rng.random() < .7:
-                growth(rng.uniform(s["x0"] + 16, s["x1"] - 16), y, hang)
+            if s["x1"] - s["x0"] >= 60 and rng.random() < .8:
+                xx = rng.uniform(s["x0"] + 16, s["x1"] - 16)
+                with grow(xx, y, slot(xx) + .5, .7, BACK_OUT, free=True, what="brote"):
+                    growth(xx, y, hang)
 
 
 def reef_growth(x, y, hang):
@@ -165,187 +170,302 @@ def trench_growth(x, y, hang):
 
 
 # ============================== plataformas ==============================
+def first_move(s):
+    """Beat en que empieza a moverse la caja de choque (None si no se mueve)."""
+    ks = [ph_k(a[0]) for a in s["anim"] or () if a[1] > 0 and a[5] is None]
+    return min(ks) if ks else None
+
+
+def lamp(x, y, k, kw, layer=B2, z=3):
+    """Farol: la caja llega apagada y se prende titilando en el beat k."""
+    rect(x - 5, y - 7, x + 5, y + 7, C_WARMD, layer=layer, z=z, **kw)
+    rect(x - 7, y + 7, x + 7, y + 10, C_ROCKB, layer=layer, z=z + 2, **kw)
+    rect(x - 7, y - 10, x + 7, y - 7, C_ROCKB, layer=layer, z=z + 2, **kw)
+    with lit(k):
+        rect(x - 5, y - 7, x + 5, y + 7, C_WARML, layer=layer, z=z + 1, **kw)
+        glow(x, y, 120, 120, C_WARMG, layer=layer, z=z - 2, **kw)
+
+
 def look_crate(s, y, kw):
-    i = 0
-    while i < s["n"]:                                        # cajas, barriles acostados y costales, revueltos
+    """Carga del muelle: cae revuelta, caja por caja."""
+    for i in range(s["n"]):
         x, t = s["x0"] + 30 * i, (0, 1, 0, 2, 1, 0, 2, 0, 1, 0)[i % 10]
-        if t == 0:
-            crate(x, y - 30, 30, C_ROCKM, C_ROCKL, C_ROCKD, layer=B1, z=2, **kw)
-        elif t == 1:
-            rect(x, y - 30, x + 30, y, C_ROCKD, layer=B1, z=1, **kw)
-            disc(x + 15, y - 15, 15, C_ROCKM, layer=B1, z=2, **kw)
-            ring(x + 15, y - 15, 15, C_ROCKL, oid=1836, layer=B1, z=3, **kw)
-            oval(x + 15, y - 15, 9, 9, C_ROCKB, layer=B1, z=3, **kw)
-        else:
-            rect(x, y - 30, x + 30, y, C_LIFE2D, layer=B1, z=2, **kw)
-            rect(x, y - 5, x + 30, y, C_LIFE2L, layer=B1, z=3, **kw)
-            line([(x + 6, y - 26), (x + 12, y - 14), (x + 8, y - 6)], C_LIFE2L, w=1.6, layer=B1, z=3, **kw)
-        i += 1
-    barrel(s["x1"] + 14, 0, 20, 26, C_ROCKD, C_ROCKM, C_ROCKB, layer=B2, z=2, **kw)
+        with part(70, sky(y - 30), slot(x) + .25 * (i % 2), .95, BOUNCE_OUT, SINE_OUT, what="caja"):
+            if t == 0:
+                crate(x, y - 30, 30.3, C_ROCKM, C_ROCKL, C_ROCKD, layer=B1, z=2, **kw)
+            elif t == 1:
+                rect(x, y - 30, x + 30.3, y, C_ROCKD, layer=B1, z=1, **kw)
+                disc(x + 15, y - 15, 15, C_ROCKM, layer=B1, z=2, **kw)
+                ring(x + 15, y - 15, 15, C_ROCKL, oid=1836, layer=B1, z=3, **kw)
+                oval(x + 15, y - 15, 9, 9, C_ROCKB, layer=B1, z=3, **kw)
+            else:
+                rect(x, y - 30, x + 30.3, y, C_LIFE2D, layer=B1, z=2, **kw)
+                rect(x, y - 5, x + 30.3, y, C_LIFE2L, layer=B1, z=3, **kw)
+                line([(x + 6, y - 26), (x + 12, y - 14), (x + 8, y - 6)], C_LIFE2L, w=1.6, layer=B1, z=3, **kw)
 
 
 _piers = [0]
 
 
 def look_pier(s, y, kw, broken=False):
+    """Muelle: los postes brincan del agua con su tramo de viga y las tablas caen al ritmo, como teclas."""
     i = _piers[0]
     _piers[0] += 1
     x0, x1 = s["x0"], s["x1"]
-    planks(x0 - 4, x1 + 4, y, 13, C_ROCKM, C_ROCKL, C_ROCKD, w=(26, 31, 22, 34)[i % 4], layer=B1, z=3, **kw)
-    rect(x0, y - 30, x1, y - 12, C_ROCKD, layer=B1, z=1, **kw)
-    n = max(1, int((x1 - x0) // 130))
+    base = y - 175 if broken else -34
+    n = max(1, round((x1 - x0 - 24) / 122))
     px = [x0 + 12 + (x1 - x0 - 24) * j / n for j in range(n + 1)]
     for j, x in enumerate(px):
-        post(x, -8 if not broken else y - 150, y - 12, 12, C_ROCKD, C_ROCKM, layer=B1, z=0, **kw)
-        if y > 70:
-            rect(x - 8, 14 + (j % 2) * 9, x + 8, 19 + (j % 2) * 9, C_ROCKB, layer=B1, z=2, **kw)
-    if y > 70:
-        for a, b in zip(px, px[1:]):
-            rope(a, y - 34, b, y - 34, 10, C_ROCKB, layer=B2, z=0, **kw)
+        k = slot(x - 30)
+        with part(0, -(y + 62), k, .8, BACK_OUT, what="poste"):
+            post(x, base, y - 12, 13, C_ROCKD, C_ROCKM, layer=B1, z=0, **kw)
+            rect(x - 9, y - 16, x + 9, y - 11, C_ROCKB, layer=B1, z=2, **kw)
+            rect(px[j - 1] if j else x0, y - 30, x if j < n else x1, y - 12, C_ROCKD, layer=B1, z=1, **kw)
+            rect(px[j - 1] if j else x0, y - 30, x if j < n else x1, y - 27, C_ROCKB, layer=B1, z=1, **kw)
+            if y > 70 and j:                                 # crucetas entre postes
+                a = px[j - 1]
+                line([(a, y - 30), (x, max(18, y - 86))], C_ROCKB, w=4.5, layer=B2, z=-1, **kw)
+                line([(a, max(18, y - 86)), (x, y - 30)], C_ROCKB, w=4.5, layer=B2, z=-1, **kw)
+            if y > 50:                                       # marcas de marea
+                rect(x - 7.5, 16 + (j % 2) * 7, x + 7.5, 21 + (j % 2) * 7, C_ROCKB, layer=B1, z=2, **kw)
+        splash(x, k + .12, h=62)
+    a0, b0 = x0 - 4, x1 + 4
+    m = max(2, round((b0 - a0) / quarter(K(x0))))
+    for q in range(m):                                       # una tabla por cada cuarto de beat
+        a, b = a0 + (b0 - a0) * q / m, a0 + (b0 - a0) * (q + 1) / m
+        tone = (C_ROCKM, C_ROCKM, C_PLANK, C_ROCKM, C_PLANK)[(q * 3 + i) % 5]
+        with part((0, 14, -8)[q % 3], sky(y - 13), slot(a) + .35, .75, BOUNCE_OUT, what="tabla"):
+            rect(a, y - 13, b + .4, y, tone, layer=B1, z=3, **kw)
+            rect(a, y - 4, b + .4, y, C_ROCKL, layer=B1, z=4, **kw)
+            rect(b - 1.7, y - 13, b + .2, y, C_ROCKD, layer=B1, z=5, **kw)
+            oval(a + 5, y - 8, 2.8, 2.8, C_ROCKB, layer=B1, z=5, **kw)
     if i % 3 == 1:                                           # farol en la punta (no en todos)
-        post(x1 - 10, y, y + 44, 4.5, C_ROCKD, C_ROCKM, layer=B2, z=1, **kw)
-        lantern(x1 - 10, y + 50, layer=B2, z=3, **kw)
-    elif i % 3 == 2:                                         # red secándose
-        for j in range(4):
-            rope(x0 + 14 + j * 9, y - 30, x0 + 52 - j * 3, y - 30, 9 + 3 * j, C_ROCKL, n=4, w=1.1, layer=B1, z=4, **kw)
+        k = slot(x1) + .75
+        with part(0, -74, k, .7, BACK_OUT, free=True, what="farol"):
+            post(x1 - 10, y - 8, y + 44, 4.5, C_ROCKD, C_ROCKM, layer=B2, z=1, **kw)
+            lamp(x1 - 10, y + 50, k + .8, kw)
+    elif i % 3 == 2 and y > 50:                              # salvavidas y soga enrollada, colgados de la viga
+        with part(0, sky(y - 40), slot(x0 + 70) + .75, .8, BOUNCE_OUT, free=True, what="salvavidas"):
+            cx = x0 + 64
+            ring(cx, y - 27, 13, C_LIFE, oid=1836, layer=B1, z=6, **kw)
+            for t in (45, 135, 225, 315):
+                oval(cx + 11 * math.cos(math.radians(t)), y - 27 + 11 * math.sin(math.radians(t)), 5, 5, C_LIFE2, layer=B1, z=7, **kw)
 
 
 def look_roof(s, y, kw):
+    """Toldo del mercado: los palos suben y las franjas se desenrollan una tras otra."""
     x0, x1 = s["x0"], s["x1"]
     w = x1 - x0
     for x in (x0 + 20, x1 - 20):
-        post(x, -8, y - 24, 9, C_ROCKB, C_ROCKD, layer=B2, z=0, **kw)
-    poly([(x0 - 16, y - 40), (x0 + 2, y), (x1 - 2, y), (x1 + 16, y - 40)], C_LIFE2, layer=B1, z=2, **kw)
-    n = int(w // 26)
-    for i in range(0, n, 2):                                 # toldo de franjas
+        with part(0, -(y + 30), slot(x0) + (.25 if x > x0 + 30 else 0), .7, BACK_OUT, free=x > x0 + 30, what="palo"):
+            post(x, -34, y - 24, 9, C_ROCKB, C_ROCKD, layer=B2, z=0, **kw)
+    n = max(4, round(w / quarter(K(x0)) * 1.5))
+    for i in range(n):
         a, b = x0 + 2 + (w - 4) * i / n, x0 + 2 + (w - 4) * (i + 1) / n
         a2, b2 = x0 - 16 + (w + 32) * i / n, x0 - 16 + (w + 32) * (i + 1) / n
-        poly([(a2, y - 40), (a, y), (b, y), (b2, y - 40)], C_LIFE, layer=B1, z=3, **kw)
-    for i in range(n):
-        a2, b2 = x0 - 16 + (w + 32) * i / n, x0 - 16 + (w + 32) * (i + 1) / n
-        oval((a2 + b2) / 2, y - 40, b2 - a2, 13, C_LIFE if i % 2 == 0 else C_LIFE2, layer=B1, z=3 if i % 2 == 0 else 2, **kw)
-    rect(x0, y - 4, x1, y, C_LIFEL, layer=B1, z=4, **kw)
+        ch = C_LIFE if i % 2 == 0 else C_LIFE2
+        with part(26, sky(y - 46), grid(slot(x0) + .4 + i / 8, .125), .75, BACK_OUT, SINE_OUT, what="franja"):
+            poly([(a2, y - 40), (a, y), (b + .4, y), (b2 + .4, y - 40)], ch, layer=B1, z=3, **kw)
+            rect(a - (2 if i == 0 else 0), y - 31, b + (2 if i == n - 1 else .4), y, ch, layer=B1, z=3, **kw)
+            oval((a2 + b2) / 2, y - 40, b2 - a2, 13, ch, layer=B1, z=3, **kw)
+            rect(a, y - 4, b + .4, y, C_LIFEL, layer=B1, z=4, **kw)
 
 
 def look_boat(s, y, kw):
+    """Bote: sale a flote cabeceando, sube el palo y suelta la vela."""
     x0, x1, k = s["x0"], s["x1"], K(s["x0"])
-    rowboat(x0, x1, y, C_ROCKM, C_ROCKL, C_ROCKD, layer=B1, z=3, **kw)
-    rect(x0, y - 30, x1, y - 4, C_ROCKM, layer=B1, z=2, **kw)
+    ks = slot(x0 - 12)
+    with part(120, -(y + 70), ks, 1.25, BACK_OUT, SINE_OUT, what="casco"):
+        rowboat(x0, x1, y, C_ROCKM, C_ROCKL, C_ROCKD, layer=B1, z=3, **kw)
+        rect(x0, y - 30, x1, y - 4, C_ROCKM, layer=B1, z=2, **kw)
+        for t in (.2, .5, .8):                               # cuadernas
+            rect(x0 + (x1 - x0) * t - 1.4, y - 25, x0 + (x1 - x0) * t + 1.4, y - 5, C_ROCKD, layer=B1, z=4, **kw)
+        for t in (.12, .88):                                 # defensas colgando
+            oval(x0 + (x1 - x0) * t, y - 20, 10, 15, C_LIFE, layer=B1, z=5, **kw)
+            rect(x0 + (x1 - x0) * t - .8, y - 14, x0 + (x1 - x0) * t + .8, y - 3, C_ROCKB, layer=B1, z=5, **kw)
+    for t in (.05, .5):
+        splash(x0 + (x1 - x0) * t, ks + .35 + t * .5, h=66)
     mx = (x0 + x1) / 2
     if s["anim"] and k < 32:                                 # el lomo de la ola que lo levanta
         pts = [(x0 - 190 + (x1 - x0 + 380) * i / 14, y - 26 - 74 * (abs(i - 7) / 7) ** 1.7) for i in range(15)]
-        poly(pts + [(x1 + 190, y - 230), (x0 - 190, y - 230)], C_SEAD, layer=B2, z=-3, **kw)
-        line(pts, C_SEAL, w=4, layer=B2, z=-2, **kw)
+        with part(0, -120, ks, 1.4, SINE_OUT, free=True, what="ola"):
+            poly(pts + [(x1 + 190, y - 230), (x0 - 190, y - 230)], C_SEAD, layer=B2, z=-3, **kw)
+            line(pts, C_SEAL, w=4, layer=B2, z=-2, **kw)
     elif s["anim"]:
         for xx in (x0 + 30, x1 - 30):
             rect(xx - 1.3, y, xx + 1.3, y + 330, C_ROCKB, layer=B2, z=-1, **kw)
             oval(xx, y + 8, 11, 11, C_ROCKB, layer=B2, z=0, **kw)
-    if x1 - x0 > 350 and not (s["anim"] and k > 32):                                        # los grandes llevan vela
+    if x1 - x0 > 350 and not (s["anim"] and k > 32):         # los grandes llevan vela
         s_ = min(1.25, (x1 - x0) / 420)
-        post(mx, y, y + 170 * s_, 6, C_ROCKB, C_ROCKD, layer=B2, z=1, **kw)
-        poly(spline([(mx + 6, y + 164 * s_), (mx + 66 * s_, y + 100 * s_), (mx + 92 * s_, y + 26), (mx + 6, y + 22)], 3, False),
-             C_LIFE, layer=B2, z=0, **kw)
-        poly([(mx - 6, y + 150 * s_), (mx - 62 * s_, y + 30), (mx - 6, y + 26)], C_LIFEL, layer=B2, z=0, **kw)
-        tri3((mx, y + 170 * s_), (mx, y + 158 * s_), (mx + 22, y + 164 * s_), C_LIFE2, layer=B2, z=1, **kw)
+        km = slot(mx) + .25
+        with part(0, -186 * s_, km, .8, BACK_OUT, free=True, what="palo"):
+            post(mx, y - 6, y + 170 * s_, 6, C_ROCKB, C_ROCKD, layer=B2, z=1, **kw)
+        with grow(mx, y + 164 * s_, km + .7, .9, BACK_OUT, free=True, groups=kw.get("groups"), what="vela"):
+            poly(spline([(mx + 6, y + 164 * s_), (mx + 66 * s_, y + 100 * s_), (mx + 92 * s_, y + 26), (mx + 6, y + 22)], 3, False),
+                 C_LIFE, layer=B2, z=0, **kw)
+            poly(spline([(mx + 30 * s_, y + 128 * s_), (mx + 66 * s_, y + 100 * s_), (mx + 92 * s_, y + 26), (mx + 54 * s_, y + 24)], 3, False),
+                 C_LIFED, layer=B2, z=0, **kw)
+            poly([(mx - 6, y + 150 * s_), (mx - 62 * s_, y + 30), (mx - 6, y + 26)], C_LIFEL, layer=B2, z=0, **kw)
+        with grow(mx, y + 164 * s_, km + 1.4, .5, BACK_OUT, free=True, groups=kw.get("groups"), what="banderín"):
+            tri3((mx, y + 170 * s_), (mx, y + 158 * s_), (mx + 24, y + 164 * s_), C_LIFE2, layer=B2, z=2, **kw)
     elif k < 32:
-        post(x0 + 26, y, y + 30, 4, C_ROCKB, C_ROCKD, layer=B2, z=1, **kw)
-        lantern(x0 + 26, y + 38, layer=B2, z=3, **kw)
+        with part(0, -54, ks + 1.0, .6, BACK_OUT, free=True, what="farol"):
+            post(x0 + 26, y - 6, y + 30, 4, C_ROCKB, C_ROCKD, layer=B2, z=1, **kw)
+            lamp(x0 + 26, y + 38, ks + 1.7, kw)
 
 
 _corals = [0]
 
 
 def look_coral(s, y, kw):
-    """Coral de mesa: losa plana sobre un tallo ramificado que llega al fondo."""
+    """Coral de mesa: brota del fondo cerrado y la losa se abre desde el centro, como una flor."""
     i = _corals[0]
     _corals[0] += 1
     x0, x1 = s["x0"], s["x1"]
     w, mx = x1 - x0, (x0 + x1) / 2
     a, l_, d_ = ((C_LIFE2, C_LIFE2L, C_LIFE2D), (C_LIFE, C_LIFEL, C_LIFED), (C_ROCKM, C_ROCKL, C_ROCKD))[i % 3]
-    rect(x0, y - 30, x1, y, a, layer=B1, z=2, **kw)
-    ellipse_arc(x0 + .5, y - 15, 13, 15, 0, a, oid=1837, layer=B1, z=2, **kw)
-    ellipse_arc(x0 + .5, y - 15, 13, 15, 3, a, oid=1837, layer=B1, z=2, **kw)
-    ellipse_arc(x1 - .5, y - 15, 13, 15, 1, a, oid=1837, layer=B1, z=2, **kw)
-    ellipse_arc(x1 - .5, y - 15, 13, 15, 2, a, oid=1837, layer=B1, z=2, **kw)
-    rect(x0 - 5, y - 5, x1 + 5, y, l_, layer=B1, z=4, **kw)
-    n = max(3, int(w / 24))
-    for j in range(n):                                       # pólipos por debajo del borde
-        xx = x0 + w * (j + .5) / n
-        oval(xx, y - 29, w / n * 1.05, 11 + 5 * math.sin(j * 1.9 + i), a, layer=B1, z=2, **kw)
-        if j % 2 == i % 2:
-            oval(xx, y - 15, 7.5, 5.5, l_, layer=B1, z=3, **kw)
-    base = -8 if not s["anim"] else y - 190
-    sw = min(46, w * .22)
-    poly([(mx - sw * .8, base), (mx + sw * .8, base), (mx + sw * .32, y - 54), (mx + w * .34, y - 28), (mx - w * .34, y - 28),
-          (mx - sw * .32, y - 54)], d_, layer=B1, z=0, **kw)
-    if i % 2 == 0 and not s["anim"]:
-        starfish(mx + w * .18, y - 16, 9, C_WARM, C_WARML, layer=B1, z=5, **kw)
+    ka = first_move(s)
+    k0 = slot(x0 - 12, .125) if ka is None else ka
+    base = -34 if not s["anim"] else y - 230
+    m = 3 if w < 170 else 5 if w < 320 else 7
+    n = m * max(1, round(w / m / 26))
+    sw = min(40, w * .2)
+
+    def body():
+        poly(spline([(mx - sw, base), (mx - sw * .5, y - 74), (mx - w * .16, y - 40), (mx - w * .3, y - 24), (mx + w * .3, y - 24), (mx + w * .16, y - 40),
+                     (mx + sw * .5, y - 74), (mx + sw, base)], 2, False), d_, layer=B1, z=0, **kw)
+        for sg, t in ((-1, .4), (1, .62)):                   # brazos del tallo
+            line([(mx + sg * sw * .5, y - 40 - 50 * t), (mx + sg * (sw * .7 + w * .16), y - 34 - 20 * t), (mx + sg * w * .33, y - 22)], d_, w=9 - 2 * t, layer=B1, z=0, **kw)
+        order = sorted(range(m), key=lambda q: abs(q - m // 2))
+        for r, q in enumerate(order):                        # rebanadas: del centro hacia afuera
+            xa, xb = x0 + w * q / m, x0 + w * (q + 1) / m
+            off = abs(q - m // 2)
+
+            def slab():
+                rect(xa - .4, y - 30, xb + .4, y, a, layer=B1, z=2 + (off == 0), **kw)
+                rect(xa - (5 if q == 0 else .4), y - 5, xb + (5 if q == m - 1 else .4), y, l_, layer=B1, z=4, **kw)
+                for e, xe in ((0, x0), (m - 1, x1)):
+                    if q == e:
+                        for qd in ((0, 3) if e == 0 else (1, 2)):
+                            ellipse_arc(xe + (.5 if e == 0 else -.5), y - 15, 13, 15, qd, a, oid=1837, layer=B1, z=2, **kw)
+                for j in range(n * q // m, n * (q + 1) // m):   # pólipos por debajo del borde
+                    xx = x0 + w * (j + .5) / n
+                    oval(xx, y - 29, w / n * 1.05, 11 + 5 * math.sin(j * 1.9 + i), a, layer=B1, z=2, **kw)
+            if off == 0:
+                slab()
+            else:
+                with part((mx - (xa + xb) / 2) * .97, -26 * off, k0 + .35 + .15 * off, .75, SINE_OUT, BACK_OUT, what="losa"):
+                    slab()
+    if s["anim"]:
+        body()
+    else:
+        with part(0, -(y + 40), k0, .85, BACK_OUT, what="coral"):
+            body()
+    for grp in (0, 1):                                       # puntitos que brotan ya abierto
+        with grow(mx, y - 14, k0 + 1.05 + .25 * grp, .5, BACK_OUT, free=True, groups=kw.get("groups"), what="pólipos"):
+            for j in range(grp, n, 2):
+                if j % 3 != 2:
+                    oval(x0 + w * (j + .5) / n, y - 15 + 3 * math.sin(j * 2.2), 7.5, 5.5, l_, layer=B1, z=5, **kw)
+            if grp and i % 2 == 0:
+                starfish(mx + w * .18, y - 16, 9, C_WARM, C_WARML, layer=B1, z=6, **kw)
 
 
 def look_arch(s, y, kw):
+    """Arco: suben las patas y la piedra clave cae y las cierra."""
     x0, x1 = s["x0"], s["x1"]
-    rock_mass(x0, x1, y, y + 66, True, ROCK, seed=2, **kw)
-    ridge(ridge_noise(x0, x1, y + 74, 16, 30, seed=1), y + 60, C_ROCKD, layer=B1, z=0, **kw)
-    for xx, dd in ((x0, -1), (x1, 1)):                       # las patas del arco, detrás
-        poly(spline([(xx - dd * 10, y + 70), (xx + dd * 40, y + 60), (xx + dd * 82, y - 30), (xx + dd * 96, y - 150),
-                     (xx + dd * 118, -10), (xx + dd * 30, -10), (xx + dd * 44, y - 140), (xx + dd * 24, y - 40), (xx - dd * 10, y)], 2),
-             C_L3, layer=B2, z=-2, **kw)
-        for t, r in ((0, 26), (.34, 18), (.62, 30)):         # huecos y musgo en la pata
-            oval(xx + dd * (74 - 20 * t), y - 60 - (y - 40) * t, r, r * .6, C_L4, rot=dd * 20, layer=B2, z=-1, **kw)
-        line(spline([(xx + dd * 44, y + 50), (xx + dd * 80, y - 30), (xx + dd * 94, y - 150), (xx + dd * 114, 0)], 3, False), C_L2, w=3.4,
-             layer=B2, z=-1, **kw)
-    if x1 - x0 > 200:
-        for t in (.16, .47, .8):
-            fan_coral(x0 + (x1 - x0) * t, y + 68, .9, C_LIFE2 if t != .47 else C_LIFE, C_LIFE2D if t != .47 else C_LIFED,
-                      layer=B1, z=-1, **kw)
+    k0 = slot(x0 - 110)
+    with part(0, 330 - y + 70, k0 + .6, .9, BOUNCE_OUT, what="dintel"):
+        rock_mass(x0, x1, y, y + 190, True, ROCK, seed=2, **kw)
+        for xe, side in ((x0, "r"), (x1, "l")):              # orillas en chaflán, sin cortes a escuadra
+            tri(*((xe - 34, y + 34, xe + .5, y + 96) if side == "r" else (xe - .5, y + 34, xe + 34, y + 96)), "t" + side, C_ROCKD, layer=B1, z=1, **kw)
+            rect(*((xe - 34, y + 95, xe + .5, y + 190) if side == "r" else (xe - .5, y + 95, xe + 34, y + 190)), C_ROCKD, layer=B1, z=1, **kw)
+    for q, (xx, dd) in enumerate(((x0, -1), (x1, 1))):       # las patas del arco, detrás
+        with part(0, -(y + 90), k0 if q == 0 else slot(x1 - 40), 1.0, BACK_OUT, free=True, what="pata"):
+            poly(spline([(xx - dd * 10, y + 70), (xx + dd * 40, y + 60), (xx + dd * 82, y - 30), (xx + dd * 96, y - 150),
+                         (xx + dd * 118, -34), (xx + dd * 30, -34), (xx + dd * 44, y - 140), (xx + dd * 24, y - 40), (xx - dd * 10, y)], 2),
+                 C_L3, layer=B2, z=-2, **kw)
+            for t, r in ((0, 26), (.34, 18), (.62, 30)):     # huecos y musgo en la pata
+                oval(xx + dd * (74 - 20 * t), y - 60 - (y - 40) * t, r, r * .6, C_L4, rot=dd * 20, layer=B2, z=-1, **kw)
+            line(spline([(xx + dd * 44, y + 50), (xx + dd * 80, y - 30), (xx + dd * 94, y - 150), (xx + dd * 114, 0)], 3, False), C_L2, w=3.4,
+                 layer=B2, z=-1, **kw)
+    puff(x0 + 20, y + 6, k0 + 1.0, ch=C_BUB)
+    if x1 - x0 > 200:                                        # corales que florecen colgados del dintel
+        for q, t in enumerate((.16, .47, .8)):
+            xx = x0 + (x1 - x0) * t
+            with grow(xx, y + 2, slot(xx) + .9, .7, BACK_OUT, free=True, groups=kw.get("groups"), what="anémona"):
+                anemone(xx, y + 2, .9, C_LIFE2 if q != 1 else C_LIFE, C_LIFE2L if q != 1 else C_LIFEL, n=5, up=False, layer=B1, z=5, **kw)
 
 
 def look_island(s, y, kw):
+    """Roca flotante: sube del fondo y sus piedritas la alcanzan."""
     x0, x1 = s["x0"], s["x1"]
     h = s["depth"] * 30
     w = x1 - x0
-    pts = [(x0 - 13, y - h * .5), (x0 - 4, y - 2), (x0 + 6, y)] + [(x1 - 6, y), (x1 + 4, y - 2), (x1 + 13, y - h * .5), (x1 + 2, y - h - 2)]
-    n = 7
-    pts += [(x1 - 10 - (w - 20) * j / n, y - h - (2 + 7 * abs(math.sin(j * 2.1)))) for j in range(1, n)]
-    pts += [(x0 - 2, y - h - 2)]
-    poly(pts, C_ROCKD, layer=B1, z=0, **kw)
-    poly([(x0 - 8, y - 20), (x0, y), (x1, y), (x1 + 8, y - 20), (x1 - w * .3, y - 30), (x0 + w * .4, y - 22)], C_ROCKM, layer=B1, z=1, **kw)
-    rect(x0, y - 5, x1, y, C_ROCKL, layer=B1, z=3, **kw)
-    for t, r in ((.2, 24), (.55, 34), (.82, 20)):
-        oval(x0 + w * t, y - h * .62, r, r * .6, C_ROCKB, layer=B1, z=2, **kw)
-    tube_coral(x0 + w * .3, y, .7, C_WARM, C_WARMD, n=3, layer=B2, z=2, **kw)
-    fan_coral(x0 + w * .72, y, .8, C_LIFE2, C_LIFE2D, layer=B2, z=2, **kw)
+    k0 = slot(x0 - 14)
+    with part(60, -(y + h * .4), k0, 1.25, BACK_OUT, SINE_OUT, what="isla"):
+        pts = [(x0 - 13, y - h * .5), (x0 - 4, y - 2), (x0 + 6, y)] + [(x1 - 6, y), (x1 + 4, y - 2), (x1 + 13, y - h * .5), (x1 + 2, y - h - 2)]
+        n = 7
+        pts += [(x1 - 10 - (w - 20) * j / n, y - h - (2 + 26 * math.sin(math.pi * j / n) + 7 * abs(math.sin(j * 2.1)))) for j in range(1, n)]
+        pts += [(x0 - 2, y - h - 2)]
+        poly(pts, C_ROCKD, layer=B1, z=0, **kw)
+        poly([(x0 - 8, y - 20), (x0, y), (x1, y), (x1 + 8, y - 20), (x1 - w * .3, y - 30), (x0 + w * .4, y - 22)], C_ROCKM, layer=B1, z=1, **kw)
+        rect(x0, y - 5, x1, y, C_ROCKL, layer=B1, z=3, **kw)
+        for t, r in ((.2, 24), (.55, 34), (.82, 20)):
+            oval(x0 + w * t, y - h * .62, r, r * .6, C_ROCKB, layer=B1, z=2, **kw)
+    for q, (t, dy, r) in enumerate(((.12, 26, 15), (.34, 46, 22), (.6, 54, 17), (.84, 34, 12))):
+        xx, yy = x0 + w * t, y - h - dy
+        with part(rng.uniform(20, 60), under(yy + r), k0 + .75 + .25 * q, 1.0, SINE_OUT, BACK_OUT, free=True, what="piedra"):
+            poly([(xx - r, yy + 4), (xx - r * .4, yy + r * .6), (xx + r * .7, yy + r * .5), (xx + r, yy - 2), (xx + r * .2, yy - r * .7)], C_ROCKD, layer=B2, z=1, **kw)
+    with grow(x0 + w * .3, y - 2, k0 + 1.4, .7, BACK_OUT, free=True, what="coral"):
+        tube_coral(x0 + w * .3, y, .7, C_WARM, C_WARMD, n=3, layer=B2, z=2, **kw)
+    with grow(x0 + w * .72, y - 2, k0 + 1.9, .7, BACK_OUT, free=True, what="coral"):
+        fan_coral(x0 + w * .72, y, .8, C_LIFE2, C_LIFE2D, layer=B2, z=2, **kw)
 
 
 _decks = [0]
 
 
 def look_deck(s, y, kw):
+    """Cubierta del barco: las tablas sueltas llegan flotando desde todos lados y encajan."""
     i = _decks[0]
     _decks[0] += 1
     x0, x1 = s["x0"], s["x1"]
-    planks(x0 - 6, x1 + 6, y, 11, C_ROCKM, C_ROCKL, C_ROCKD, w=36, layer=B1, z=3, **kw)
-    # costado del casco: tablones horizontales que se van perdiendo hacia el fondo
-    rect(x0, y - 30, x1, y - 10, C_ROCKD, layer=B1, z=1, **kw)
-    yy, inset = y - 30, 0
+    k0 = slot(x0 - 6)
+    a0, b0 = x0 - 6, x1 + 6
+    m = max(3, round((b0 - a0) / quarter(K(x0))))
+    for q in range(m):
+        a, b = a0 + (b0 - a0) * q / m, a0 + (b0 - a0) * (q + 1) / m
+        dx, dy = ((60, sky(y - 30)), (100, under(y)), (20, sky(y - 30)), (-30, under(y)))[(q + i) % 4]
+        with part(dx, dy, slot(a) + .35 + .25 * (q % 2), .9, SINE_OUT, EXPO_OUT, what="tabla"):
+            rect(a, y - 11, b + .4, y, C_ROCKM if (q + i) % 3 else C_PLANK, layer=B1, z=3, **kw)
+            rect(a, y - 4, b + .4, y, C_ROCKL, layer=B1, z=4, **kw)
+            rect(b - 1.7, y - 11, b + .2, y, C_ROCKD, layer=B1, z=5, **kw)
+            rect(max(x0, a), y - 30, min(x1, b) + .4, y - 10, C_ROCKD, layer=B1, z=1, **kw)
+    yy, inset, r = y - 30, 0, 0                              # costado del casco: tablones que se van perdiendo hacia el fondo
     while yy > 6:
         hh = min(24, yy)
-        rect(x0 + inset, yy - hh, x1 - inset * .6, yy - 2, C_ROCKD if int(yy / 24) % 2 else C_ROCKB, layer=B1, z=0, **kw)
+        with part((50, -30)[r % 2], -(yy + 40), k0 + .2 + .2 * ((int(y) // 24) - r if r < 5 else 0), .9, BACK_OUT, SINE_OUT, free=True, what="tablón"):
+            rect(x0 + inset, yy - hh - (30 if yy - hh < 7 else 0), x1 - inset * .6, yy - 1.6, C_ROCKD if int(yy / 24) % 2 else C_ROCKB, layer=B1, z=0, **kw)
+            for xx in (x0 + inset + 7, x1 - inset * .6 - 7):
+                oval(xx, yy - hh / 2, 3, 3, C_ROCKM, layer=B1, z=1, **kw)
         yy -= hh
         inset += 7
-    for xx in (x0 + 8, x1 - 8):
-        for j in (0, 1):
-            oval(xx, y - 16 - j * 9, 3.4, 3.4, C_ROCKB, layer=B1, z=2, **kw)
-    if x1 - x0 > 110 and y > 80:                             # ojo de buey con luz
+        r += 1
+    if x1 - x0 > 110 and y > 80:                             # ojo de buey: se prende la luz de adentro
         px = (x0 + x1) / 2
-        ring(px, y - 52, 13, C_ROCKL, oid=1836, layer=B1, z=3, **kw)
-        dot(px, y - 52, 20, C_WARM, layer=B1, z=2, **kw)
-        glow(px, y - 52, 76, 76, C_WARMG, layer=B1, z=4, **kw)
-    kelp(x0 + 5, y - 10, min(80, y - 6), C_LIFED, C_LIFEB, leaf=15, up=False, layer=B1, z=5, **kw)
+        with part(0, -(y - 20), k0 + .6, .9, BACK_OUT, free=True, what="ojo de buey"):
+            disc(px, y - 52, 13, C_ROCKB, layer=B1, z=2, **kw)
+            ring(px, y - 52, 15, C_ROCKL, oid=1836, layer=B1, z=5, **kw)
+            with lit(k0 + 1.8):
+                disc(px, y - 52, 11, C_WARM, layer=B1, z=3, **kw)
+                glow(px, y - 52, 84, 84, C_WARMG, layer=B1, z=6, **kw)
+    with grow(x0 + 5, y - 8, k0 + 1.5, .9, BACK_OUT, free=True, what="alga"):
+        kelp(x0 + 5, y - 10, min(80, y - 6), C_LIFED, C_LIFEB, leaf=15, up=False, layer=B1, z=5, **kw)
     if i % 2:
-        rope(x0 + 6, y + 26, x1 - 6, y + 26, 7, C_ROCKB, layer=B2, z=0, **kw)
-        for xx in (x0 + 6, x1 - 6):
-            post(xx, y, y + 30, 5, C_ROCKD, C_ROCKM, layer=B2, z=1, **kw)
+        with part(0, -44, k0 + 1.3, .7, BACK_OUT, free=True, what="barandal"):
+            rope(x0 + 6, y + 26, x1 - 6, y + 26, 7, C_ROCKB, layer=B2, z=0, **kw)
+            for xx in (x0 + 6, x1 - 6):
+                post(xx, y - 6, y + 30, 5, C_ROCKD, C_ROCKM, layer=B2, z=1, **kw)
 
 
 def look_mast(s, y, kw):
@@ -353,88 +473,144 @@ def look_mast(s, y, kw):
     x0, x1 = s["x0"], s["x1"]
     rect(x0 - 40, y - 26, x1 + 30, y, C_ROCKM, layer=B1, z=3, **kw)
     rect(x0 - 40, y - 5, x1 + 30, y, C_ROCKL, layer=B1, z=4, **kw)
+    rect(x0 - 40, y - 26, x1 + 30, y - 21, C_ROCKD, layer=B1, z=4, **kw)
     rect(x0, y - 30, x1, y - 24, C_ROCKD, layer=B1, z=3, **kw)
     for t in (.08, .5, .92):
         rect(x0 + (x1 - x0) * t - 5, y - 31, x0 + (x1 - x0) * t + 5, y + 1, C_WARMD, layer=B1, z=5, **kw)
     tri3((x0 - 40, y - 26), (x0 - 40, y), (x0 - 70, y - 9), C_ROCKD, layer=B1, z=3, **kw)
-    poly([(x0 + 20, y - 26), (x0 + 118, y - 26), (x0 + 104, y - 74), (x0 + 82, y - 58), (x0 + 60, y - 92), (x0 + 42, y - 60)],
-         C_LIFED, layer=B1, z=1, **kw)                       # vela rota
-    line([(x0 + 60, y - 28), (x0 + 60, y - 76)], C_LIFE, w=1.6, layer=B1, z=2, **kw)
+    kf = first_move(s) + s["anim"][0][1] / SPB               # cuando pega
+    for q, (a, b) in enumerate(((20, 60), (60, 118))):       # vela rota: se sacude al caer
+        g = L.new_group()
+        pts = ([(x0 + 20, y - 26), (x0 + 60, y - 26), (x0 + 60, y - 92), (x0 + 42, y - 60)] if q == 0 else
+               [(x0 + 60, y - 26), (x0 + 118, y - 26), (x0 + 104, y - 74), (x0 + 82, y - 58), (x0 + 60, y - 92)])
+        poly(pts, C_LIFED if q else C_LIFE2B, layer=B1, z=1, **{**kw, "groups": kw["groups"] + [g]})
+        move(g, 0, 34, .12, x=X(kf - .3), easing=SINE_OUT)
+        move(g, 0, -34, .5, x=X(kf + .05), easing=BOUNCE_OUT)
     rope(x1 - 60, y - 26, x1 + 24, y - 26, 22, C_ROCKB, layer=B1, z=1, **kw)
+    yl = y + sum(a[3] for a in s["anim"])
+    for t in (.05, .5, .95):
+        puff(x0 + (x1 - x0) * t, yl - 24, kf - .06 + .08 * t, n=4, r=(30, 80))
 
 
 def look_plank(s, y, kw, lift=False):
+    """Tabla que cuelga de cadenas. hang: se corre por debajo, así que el cuerpo va hacia arriba."""
     x0, x1 = s["x0"], s["x1"]
-    rect(x0 - 5, y - 30, x1 + 5, y, C_ROCKM, layer=B1, z=2, **kw)
-    rect(x0 - 5, y - 5, x1 + 5, y, C_ROCKL, layer=B1, z=3, **kw)
-    rect(x0 - 5, y - 30, x1 + 5, y - 26, C_ROCKD, layer=B1, z=3, **kw)
-    for xx in (x0 + 18, x1 - 18):
-        rect(xx - 6, y - 31, xx + 6, y + 1, C_WARMD, layer=B1, z=4, **kw)
-        oval(xx, y - 15, 5, 5, C_ROCKB, layer=B1, z=5, **kw)
-    line([(x0 + 30, y - 14), (x1 - 30, y - 17)], C_ROCKD, w=1.6, layer=B1, z=3, **kw)
-    if lift:                                                 # barriles amarrados que la hacen flotar
-        for t in (.25, .5, .75):
-            barrel(x0 + (x1 - x0) * t, y - 62, 34, 32, C_ROCKD, C_ROCKM, C_ROCKB, layer=B1, z=1, **kw)
-    else:                                                    # cadenas al techo del casco
+    if s["hang"]:
+        y += 30
+    k0 = slot(x0 - 5)
+
+    def board():
+        rect(x0 - 5, y - 30, x1 + 5, y, C_ROCKM, layer=B1, z=2, **kw)
+        rect(x0 - 5, y - 5, x1 + 5, y, C_ROCKL if not s["hang"] else C_ROCKD, layer=B1, z=3, **kw)
+        rect(x0 - 5, y - 30, x1 + 5, y - 25, C_ROCKD if not s["hang"] else C_ROCKL, layer=B1, z=3, **kw)
         for xx in (x0 + 18, x1 - 18):
+            rect(xx - 6, y - 31, xx + 6, y + 1, C_WARMD, layer=B1, z=4, **kw)
+            oval(xx, y - 15, 5, 5, C_ROCKB, layer=B1, z=5, **kw)
+        for q in range(1, int((x1 - x0) // 62) + 1):         # vetas
+            xx = x0 + 62 * q - 20
+            line([(xx - 22, y - 13 - 2 * (q % 2)), (xx + 16, y - 16 + 3 * (q % 2))], C_ROCKD, w=1.6, layer=B1, z=3, **kw)
+    if lift:                                                 # barriles que suben a flote uno por uno y luego les cae la tabla
+        for q, t in enumerate((.18, .5, .82)):
+            xx = x0 + (x1 - x0) * t
+            with part(24, under(y - 28), k0 + .2 * q, .9, BACK_OUT, SINE_OUT, what="barril"):
+                barrel(xx, y - 62, 38, 33, C_ROCKD, C_ROCKM, C_ROCKB, layer=B1, z=1, **kw)
+                rope(xx - 19, y - 34, xx + 19, y - 34, -4, C_WARMD, n=4, w=2, layer=B1, z=3, **kw)
+        with part(0, sky(y - 30), k0 + .55, .75, BOUNCE_OUT, what="tabla"):
+            board()
+        return
+    with part(0, 330 - y + 70, k0 + .15, 1.05, BACK_OUT, what="tabla colgada"):
+        board()
+        for xx in (x0 + 18, x1 - 18):                        # cadenas hasta el techo del casco
             yy = y
-            while yy < 236:
+            while yy < 420:
                 ring(xx, yy + 7, 5, C_ROCKB, oid=1836, layer=B2, z=1, **kw)
                 yy += 13
 
 
 def look_overhang(s, y, kw):
-    rock_mass(s["x0"], s["x1"], y, y + 90, True, ROCK, seed=5, **kw)
-    ridge(ridge_noise(s["x0"] - 10, s["x1"] + 10, y + 96, 14, 30, seed=3), y + 80, C_ROCKD, layer=B1, z=0, **kw)
-    for xx in (s["x0"] - 9, s["x1"] + 9):
-        tri3((xx - 12, y + 50), (xx + 12, y + 50), (xx, y - 26), C_ROCKD, layer=B1, z=0, **kw)
+    """Losa que se desprende y queda trabada en el techo."""
+    x0, x1 = s["x0"], s["x1"]
+    k0 = slot(x0 - 20)
+    with part(0, 330 - y + 60, k0, 1.0, BOUNCE_OUT, what="losa"):
+        rock_mass(x0, x1, y, y + 90, True, ROCK, seed=5, **kw)
+        ridge(ridge_noise(x0 - 10, x1 + 10, y + 96, 14, 30, seed=3), y + 80, C_ROCKD, layer=B1, z=0, **kw)
+        for xx in (x0 - 9, x1 + 9):
+            tri3((xx - 12, y + 50), (xx + 12, y + 50), (xx, y - 26), C_ROCKD, layer=B1, z=0, **kw)
+    for t in (.1, .55):
+        puff(x0 + (x1 - x0) * t, y - 4, k0 + .42 + t * .3, n=5, ch=C_ROCKL, size=(3, 8), rise=-30)
 
 
 def look_vent(s, y, kw):
     """Chimenea submarina: el chorro la levanta contigo encima."""
     x0, x1 = s["x0"], s["x1"]
     low = y - 210
-    poly([(x0 - 26, low), (x1 + 26, low), (x1, y - 30), (x1, y), (x0, y), (x0, y - 30)], C_ROCKD, layer=B1, z=0, **kw)
-    poly([(x0 - 8, low), (x0 + 30, low), (x0 + 34, y), (x0, y), (x0, y - 30)], C_ROCKM, layer=B1, z=1, **kw)
-    rect(x0, y - 6, x1, y, C_WARM, layer=B1, z=3, **kw)
-    glow((x0 + x1) / 2, y - 4, (x1 - x0) * 1.5, 60, C_WARMG, layer=B1, z=4, **kw)
-    for j in range(3):
-        xx = x0 + (x1 - x0) * (.3 + .22 * j)
-        line([(xx, y - 6), (xx + 6, y - 34 - j * 9), (xx - 3, y - 60 - j * 12)], C_WARM, w=2.4, layer=B1, z=3, **kw)
+    with part(0, -(y + 40), slot(x0 - 26), 1.0, BACK_OUT, what="chimenea"):
+        poly([(x0 - 26, low), (x1 + 26, low), (x1, y - 30), (x1, y), (x0, y), (x0, y - 30)], C_ROCKD, layer=B1, z=0, **kw)
+        poly([(x0 - 8, low), (x0 + 30, low), (x0 + 34, y), (x0, y), (x0, y - 30)], C_ROCKM, layer=B1, z=1, **kw)
+        with lit(slot(x0 - 26) + 1.1):
+            rect(x0, y - 6, x1, y, C_WARM, layer=B1, z=3, **kw)
+            glow((x0 + x1) / 2, y - 4, (x1 - x0) * 1.5, 60, C_WARMG, layer=B1, z=4, **kw)
+            for j in range(3):
+                xx = x0 + (x1 - x0) * (.3 + .22 * j)
+                line([(xx, y - 6), (xx + 6, y - 34 - j * 9), (xx - 3, y - 60 - j * 12)], C_WARM, w=2.4, layer=B1, z=3, **kw)
+        rect(x0, y - 6, x1, y, C_ROCKB, layer=B1, z=2, **kw)
 
 
 def look_basalt(s, y, kw, glowing=True):
-    """Columnas hexagonales de distinto tono."""
+    """Columnas hexagonales que suben una por una, como los tubos de un órgano, y al final se prende la lava."""
     x0, n = s["x0"], s["n"] * 2
-    base = -8.0
+    k0 = slot(x0, .125)
+    veins = []
     for i in range(n):
         a = x0 + 15 * i
         t = (i * 5 + int(x0)) % 7
-        rect(a, base, a + 15.4, y, (C_ROCKM, C_ROCKD, C_ROCKD, C_ROCKB, C_ROCKM, C_ROCKB, C_ROCKD)[t], layer=B1, z=1, **kw)
-        rect(a, y - 5, a + 15.4, y, C_ROCKL if t % 2 else C_ROCKM, layer=B1, z=3, **kw)
+        with part(0, -(y + 46 + 18 * (i % 3)), max(k0, slot(a, .125)) + .125 * (i % 4), .75, BACK_OUT, what="columna"):
+            rect(a, -40, a + 15.4, y, (C_ROCKM, C_ROCKD, C_ROCKD, C_ROCKB, C_ROCKM, C_ROCKB, C_ROCKD)[t], layer=B1, z=1, **kw)
+            rect(a, -40, a + 2.2, y, C_ROCKL if t % 3 == 0 else C_ROCKM, layer=B1, z=2, **kw)
+            rect(a, y - 5, a + 15.4, y, C_ROCKL if t % 2 else C_ROCKM, layer=B1, z=3, **kw)
         if glowing and t in (2, 5) and y > 60:
-            h = 20 + 9 * (i % 4)
-            rect(a - 1, y - 24 - h, a + 1.2, y - 20, C_WARM, layer=B1, z=4, **kw)
+            veins.append((a, 20 + 9 * (i % 4)))
     if glowing:
-        glow(x0 + 7.5 * n, y - 36, 15 * n + 40, 100, C_WARMB, layer=B1, z=5, **kw)
+        with lit(slot(x0 + 7 * n) + 1.2):
+            for a, h in veins:
+                rect(a - 1, y - 24 - h, a + 1.6, y - 20, C_WARM, layer=B1, z=4, **kw)
+            m = max(1, round(15 * n / 200))
+            for q in range(m):
+                glow(x0 + 15 * n * (q + .5) / m, y - 36, 15 * n / m + 60, 100, C_WARMB, layer=B1, z=5, **kw)
+
+
+def stagger(s, i, n, amp=70.0, beats=.55, what="pieza", far=None):
+    """Entrada de algo que sale del piso o del techo (d): lo que se mueve con su caja solo agrega el remate."""
+    d = -1 if s["hang"] else 1
+    ka = first_move(s)
+    if ka is None:
+        y = s["top"] * 30.0
+        ln = (330 - y if d < 0 else y) + 74
+        return part(0, -d * ln, slot(s["x0"] - 14, .125) + .15 * i, .8, BACK_OUT, what=what)
+    return part(0, -d * amp, ka + .3 + .2 * i, .9, BACK_OUT, what=what)
 
 
 def look_column(s, y, kw):
-    """Pilares de basalto que se apartan: con remate y vetas de lava."""
+    """Pilares de basalto que se cierran: cada tubo por su cuenta, y el remate los sella con chispa."""
     x0, x1, hang = s["x0"], s["x1"], s["hang"]
     d = -1 if hang else 1
-    far = (TOP + 160 if hang else -170) if s["anim"] else (TOP if hang else -8)
+    far = (TOP + 160 if hang else -170) if s["anim"] else (TOP + 70 if hang else -80)
     n = s["n"] * 2
     for i in range(n):
         a = x0 + 15 * i
-        rect(a, min(y, far), a + 15.3, max(y, far), (C_ROCKM, C_ROCKD, C_ROCKB, C_ROCKD)[(i + s["id"]) % 4], layer=B1, z=1, **kw)
-    ya, yb = sorted((y, y - d * 13))
-    rect(x0 - 5, ya, x1 + 5, yb, C_ROCKL, layer=B1, z=3, **kw)
-    ya, yb = sorted((y - d * 13, y - d * 19))
-    rect(x0 - 2, ya, x1 + 2, yb, C_ROCKB, layer=B1, z=3, **kw)
+        with stagger(s, i % 3, n, amp=36, what="pilar"):
+            rect(a, min(y, far), a + 15.4, max(y, far), (C_ROCKM, C_ROCKD, C_ROCKB, C_ROCKD)[(i + s["id"]) % 4], layer=B1, z=1, **kw)
+            rect(a, min(y, far), a + 2, max(y, far), (C_ROCKL, C_ROCKM)[(i + s["id"]) % 2], layer=B1, z=2, **kw)
+    with stagger(s, 1.5, n, amp=70, what="remate"):
+        ya, yb = sorted((y, y - d * 13))
+        rect(x0 - 5, ya, x1 + 5, yb, C_ROCKL, layer=B1, z=3, **kw)
+        ya, yb = sorted((y - d * 13, y - d * 19))
+        rect(x0 - 2, ya, x1 + 2, yb, C_ROCKB, layer=B1, z=3, **kw)
+    ka = first_move(s)
     xx = x0 + (x1 - x0) * (.35 if s["id"] % 2 else .62)
-    line([(xx, y - d * 22), (xx + 6, y - d * 44), (xx - 4, y - d * 66), (xx + 3, y - d * 92)], C_WARM, w=3, layer=B1, z=4, **kw)
-    glow(xx, y - d * 56, 60, 110, C_WARMG, layer=B1, z=5, **kw)
+    with lit((slot(x0, .125) + 1.0) if ka is None else ka + 1.2):
+        line([(xx, y - d * 22), (xx + 6, y - d * 44), (xx - 4, y - d * 66), (xx + 3, y - d * 92)], C_WARM, w=3, layer=B1, z=4, **kw)
+        glow(xx, y - d * 56, 60, 110, C_WARMG, layer=B1, z=5, **kw)
 
 
 # ---- columnas con punta: cada columna de 30 es una pieza con su punta ----
@@ -444,49 +620,71 @@ def tip_columns(s, y):
 
 
 def look_tentacle(s, y, kw, sway):
+    """Tentáculo del pulpo: grueso en la raíz, se afina y termina en gancho. Llega estirándose."""
     cols, d = tip_columns(s, y)
-    far = y - d * 420 if s["anim"] else (TOP if s["hang"] else -8)
+    far = y - d * 420 if s["anim"] else (TOP + 80 if s["hang"] else -90)
+    reach = abs(far - y)
     for i, (x, yb, tip) in enumerate(cols):
-        a, l_ = (C_LIFE2D, C_LIFE2) if i % 2 == 0 else (C_LIFE2, C_LIFE2L)
-        ya, yy = sorted((yb, far))
-        rect(x - 15.5, ya, x + 15.5, yy, a, layer=B1, z=1, **kw)
-        poly(spline([(x - 15.5, yb), (x - 12, yb + d * 14), (x - 2, tip), (x + 4, tip - d * 2), (x + 13, yb + d * 12), (x + 15.5, yb)], 2, False),
-             a, layer=B1, z=1, **kw)
-        rect(x - 15.5, ya, x - 10, yy, l_, layer=B1, z=2, **kw)
-        yq, j = yb - d * 4, 0
-        while abs(yq - yb) < min(260, abs(far - yb)):        # ventosas cada vez más grandes
-            r = min(12, 7 + j)
-            oval(x + 6, yq, r, r * .9, l_, layer=B1, z=2, **kw)
-            oval(x + 6, yq, r * .45, r * .4, C_LIFE2D, layer=B1, z=3, **kw)
-            yq -= d * (r + 7)
-            j += 1
+        a, l_, dk = (C_LIFE2, C_LIFE2L, C_LIFE2D)
+        lean = 1 if (i + s["id"]) % 2 else -1
+        zb = i % 2 * 4
+
+        def edge(sg, t):                                     # medio ancho a la distancia t de la punta
+            return x + sg * (15.6 + 9 * (t / 240) ** 1.2 + 2.2 * math.sin(t / 21 + (0 if sg > 0 else 2.2)) * min(1, t / 60)), yb - d * t
+        ts = [0] + [t for t in range(30, int(min(reach, 330)), 34)] + [min(reach, 330)]
+
+        def tip_at(sg, u):                                   # u: 0 en la base de la punta, 1 en la punta
+            return x + lean * (9 * u ** 2.2 - 3 * math.sin(math.pi * u)) + sg * (15.6 * (1 - u) ** .62 + 1.2 * u), yb + d * 28 * u
+        us = (.16, .34, .52, .7, .86, 1)
+        hook = [tip_at(-1, u) for u in us] + [tip_at(1, u) for u in us[::-1]]
+        with stagger(s, i, len(cols), amp=64, what="tentáculo"):
+            poly([edge(-1, t) for t in ts[::-1]] + [edge(1, t) for t in ts], a, layer=B1, z=zb + 1, **kw)
+            poly([edge(-1, 0)] + hook + [edge(1, 0)], a, layer=B1, z=zb + 1, grow=.4, **kw)
+            oval(*tip_at(0, .98), 5, 5, a, layer=B1, z=zb + 1, **kw)
+            poly([edge(-lean, t) for t in ts] + [((edge(-lean, t)[0] * .62 + x * .38), yb - d * t) for t in ts[::-1]], dk, layer=B1, z=zb + 2, **kw)
+            yq, j = 2.0, 0
+            while yq < min(250, reach - 8):                  # ventosas cada vez más grandes, en dos hileras
+                r = min(13, 7.5 + j * .8)
+                sx_ = x + lean * (3 if j % 2 else 9)
+                oval(sx_, yb - d * yq, r, r * .86, l_, layer=B1, z=zb + 3, **kw)
+                oval(sx_, yb - d * yq, r * .5, r * .42, dk, layer=B1, z=zb + 4, **kw)
+                yq += r * .92 + 2
+                j += 1
 
 
 def look_anemone(s, y, kw, sway):
+    """Tubo de roca con anémona: el tubo brota y la corona se abre al último."""
     cols, d = tip_columns(s, y)
-    far = y - d * 420 if s["anim"] else (TOP if s["hang"] else -8)
+    far = y - d * 420 if s["anim"] else (TOP + 80 if s["hang"] else -90)
     for i, (x, yb, tip) in enumerate(cols):
         ya, yy = sorted((yb, far))
         a, b = (C_ROCKM, C_ROCKD) if i % 2 == 0 else (C_ROCKD, C_ROCKM)
-        rect(x - 15.5, ya, x + 15.5, yy, a, layer=B1, z=1, **kw)
-        rect(x + 6, ya, x + 15.5, yy, b, layer=B1, z=2, **kw)
-        yq = yb - d * 22
-        while (yq - far) * d > 0 and abs(yq - yb) < 300:
-            rect(x - 17, yq - 2.5, x + 17, yq + 2.5, C_ROCKL, layer=B1, z=3, **kw)
-            yq -= d * 31
-        for j in range(7):                                   # tentáculos cortos alrededor de la punta
-            t = j / 6 - .5
-            ln = 30 * (1 - .75 * t * t) - (0 if j != 3 else -1)
-            qx, qy = x + t * 36, yb + d * ln
-            seg(x + t * 24, yb - d * 2, qx, qy, C_LIFE, thick=1.6, layer=B1, z=4, **kw)
-            oval(qx, qy, 7, 7, C_LIFEL, layer=B1, z=5, **kw)
+        with stagger(s, i, len(cols), amp=60, what="tubo"):
+            rect(x - 15.5, ya, x + 15.5, yy, a, layer=B1, z=1, **kw)
+            rect(x + 6, ya, x + 15.5, yy, b, layer=B1, z=2, **kw)
+            yq = yb - d * 22
+            while (yq - far) * d > 0 and abs(yq - yb) < 300:
+                rect(x - 17, yq - 2.5, x + 17, yq + 2.5, C_ROCKL, layer=B1, z=3, **kw)
+                yq -= d * 31
+            for j in range(5):                               # la corona cerrada
+                t = j / 4 - .5
+                tri3((x + t * 24 - 4, yb), (x + t * 24 + 4, yb), (x + t * 10, yb + d * 22), C_LIFED, layer=B1, z=4, **kw)
+            ka = first_move(s)
+            with grow(x, yb, (slot(x - 14) + .7) if ka is None else ka + .9, .6, BACK_OUT, s0=.3, groups=kw.get("groups"), what="corona"):
+                for j in range(7):                           # tentáculos cortos alrededor de la punta
+                    t = j / 6 - .5
+                    ln = 30 * (1 - .75 * t * t) - (0 if j != 3 else -1)
+                    qx, qy = x + t * 36, yb + d * ln
+                    seg(x + t * 24, yb - d * 2, qx, qy, C_LIFE, thick=1.6, layer=B1, z=4, **kw)
+                    oval(qx, qy, 7, 7, C_LIFEL, layer=B1, z=5, **kw)
         glow(x, yb + d * 18, 76, 76, C_LIFEG, layer=B1, z=0, **kw)
 
 
 def look_fang(s, y, kw, sway):
-    """Colmillo: ancho en la encía y curvo hacia la punta (no un poste con punta)."""
+    """Colmillo curvo: primero se abulta la encía y luego salen de golpe."""
     cols, d = tip_columns(s, y)
-    far = y - d * 420 if s["anim"] else (TOP if s["hang"] else -8)
+    far = y - d * 420 if s["anim"] else (TOP + 60 if s["hang"] else -70)
+    ka = first_move(s)
     for i, (x, yb, tip) in enumerate(cols):
         w = 16.5
         reach = abs(far - yb)
@@ -495,55 +693,76 @@ def look_fang(s, y, kw, sway):
         tx, ty = x + lean * .6, tip + d * 2
         ym = yb - d * reach * .45
 
-        def side(sg, t=1.0):
-            return [(x + sg * rw * t, far), (x + sg * (w + (rw - w) * .34) * t, ym), (x + sg * w * t, yb), (x + sg * w * .7 * t + lean * .22, yb + d * 13)]
-        poly(spline(side(-1) + [(tx, ty)] + side(1)[::-1], 2, False), C_HAZ, layer=B1, z=1 + i % 2, **kw)
-        poly(spline(side(-1, .97) + [(tx, ty - d * 3)] + side(-1, .42)[::-1], 2, False), C_HAZL, layer=B1, z=1 + i % 2, **kw)
-        poly(spline(side(1, .98) + [(tx, ty - d * 2)] + side(1, .62)[::-1], 2, False), C_HAZD, layer=B1, z=1 + i % 2, **kw)
-        if i % 2 == 0:
-            line([(x + 3, yb - d * 4), (x + 5, yb - d * 30), (x + 1, yb - d * 52)], C_HAZD, w=1.6, layer=B1, z=3, **kw)
+        def side(sg, t=1.0):                                 # orilla de la raíz a la punta; t: qué tan pegada al eje
+            out = [(x + sg * rw * t, far), (x + sg * (w + (rw - w) * .34) * t, ym), (x + sg * w * t, yb)]
+            return out + [(x + (tx - x) * u ** 1.5 + sg * w * t * (1 - u) ** .7, yb + (ty - yb) * u) for u in (.25, .5, .72, .9)]
+        ln = (330 - y if d < 0 else y) + 70
+        with (part(0, -d * ln, slot(x - 20, .125) + .45 + .125 * i, .5, EXPO_OUT, what="colmillo") if ka is None
+              else part(0, -d * 80, ka + .55 + .2 * i, .6, BACK_OUT, what="colmillo")):
+            zz = 1 + 3 * (i % 2)
+            poly(side(-1) + [(tx, ty)] + side(1)[::-1], C_HAZ, layer=B1, z=zz, grow=.5, **kw)
+            poly(side(-1, .96) + side(-1, .42)[::-1], C_HAZL, layer=B1, z=zz + 1, grow=.4, **kw)
+            poly(side(1, .97) + side(1, .62)[::-1], C_HAZD, layer=B1, z=zz + 1, grow=.4, **kw)
+            if i % 2 == 0:
+                line([(x + 3, yb - d * 4), (x + 5, yb - d * 30), (x + 1, yb - d * 52)], C_HAZD, w=1.6, layer=B1, z=zz + 2, **kw)
     root = (TOP - 30 if s["hang"] else 24)                   # encía
-    if not s["anim"]:
-        a, b = s["x0"] - 22, s["x1"] + 22
-        n = max(2, int((b - a) / 26))
+    a, b = s["x0"] - 22, s["x1"] + 22
+    n = max(2, int((b - a) / 26))
+    with part(0, -d * 74, (slot(a, .125) if ka is None else ka - .1), .6, BACK_OUT, free=True, what="encía"):
         pts = [(a - 10, far)] + [(a + (b - a) * j / n, root + d * (7 if j % 2 else -5)) for j in range(n + 1)] + [(b + 10, far)]
-        poly(spline(pts, 2, False), C_LIFE2D, layer=B1, z=4)
-        line(spline(pts[1:-1], 2, False), C_LIFE2, w=2.4, layer=B1, z=5)
+        if s["anim"]:
+            pts[0], pts[-1] = (a - 10, root - d * 90), (b + 10, root - d * 90)
+        poly(spline(pts, 3, False), C_LIFE2D, layer=B1, z=7)
+        line(spline(pts[1:-1], 3, False), C_LIFE2, w=2.4, layer=B1, z=8)
 
 
 def look_shard(s, y, kw, sway):
+    """Espina de cristal: dos mitades que chocan y se sueldan con un destello."""
     cols, d = tip_columns(s, y)
-    far = y - d * 420 if s["anim"] else (TOP if s["hang"] else -8)
+    far = y - d * 420 if s["anim"] else (TOP + 80 if s["hang"] else -90)
+    ka = first_move(s)
     for i, (x, yb, tip) in enumerate(cols):
         ya, yy = sorted((yb, far))
-        rect(x - 16, ya, x + 3, yy, C_ROCKM, layer=B1, z=1, **kw)
-        rect(x + 3, ya, x + 16, yy, C_ROCKD, layer=B1, z=1, **kw)
-        tri3((x - 16, yb), (x + 3, yb), (x + (i % 2) * 4 - 2, tip + d * 2), C_ROCKL, layer=B1, z=2, **kw)
-        tri3((x + 3, yb), (x + 16, yb), (x + (i % 2) * 4 - 2, tip + d * 2), C_ROCKM, layer=B1, z=2, **kw)
-        seg(x - 9, yb - d * 4, x - 9, yb - d * (60 + 22 * (i % 3)), C_ROCKL, thick=1.6, layer=B1, z=2, **kw)
-        line([(x - 16, yb - d * (84 + 20 * i)), (x + 3, yb - d * (104 + 20 * i)), (x + 16, yb - d * (92 + 20 * i))], C_ROCKL, w=2,
-             layer=B1, z=2, **kw)
-    glow((s["x0"] + s["x1"]) / 2, y, (s["x1"] - s["x0"]) + 80, 120, C_LIFEG, layer=B1, z=0, **kw)
+        with stagger(s, i, len(cols), amp=90, what="cristal"):
+            rect(x - 16, ya, x + 3.3, yy, C_ROCKM, layer=B1, z=1, **kw)
+            tri3((x - 16, yb), (x + 3, yb), (x + (i % 2) * 4 - 2, tip + d * 2), C_ROCKL, layer=B1, z=2, **kw)
+            seg(x - 9, yb - d * 4, x - 9, yb - d * (60 + 22 * (i % 3)), C_ROCKL, thick=1.6, layer=B1, z=2, **kw)
+        with stagger(s, i + 1.2, len(cols), amp=120, what="cristal"):
+            rect(x + 3, ya, x + 16, yy, C_ROCKD, layer=B1, z=1, **kw)
+            tri3((x + 3, yb), (x + 16, yb), (x + (i % 2) * 4 - 2, tip + d * 2), C_ROCKM, layer=B1, z=2, **kw)
+            line([(x - 16, yb - d * (84 + 20 * i)), (x + 3, yb - d * (104 + 20 * i)), (x + 16, yb - d * (92 + 20 * i))], C_ROCKL, w=2,
+                 layer=B1, z=2, **kw)
+    with lit((slot(s["x0"], .125) + 1.2) if ka is None else ka + 1.3, flicker=False):
+        glow((s["x0"] + s["x1"]) / 2, y, (s["x1"] - s["x0"]) + 80, 120, C_LIFEG, layer=B1, z=0, **kw)
 
 
 def look_crystal(s, y, kw):
-    """Repisa de cristal: facetas alternadas y puntas del lado donde no corre la araña."""
+    """Repisa de cristal: sus facetas llegan volando de todos lados y se arman, como un vidrio roto al revés."""
     x0, x1, hang = s["x0"], s["x1"], s["hang"]
     d = 1 if hang else -1                                    # hacia dónde crece el cuerpo
     yb = y + d * 30
-    n = max(2, int((x1 - x0) / 34))
-    rect(x0, min(y, yb), x1, max(y, yb), C_ROCKM, layer=B1, z=1, **kw)
+    n = max(3, round((x1 - x0) / 40))
+    k0 = slot(x0 - 10, .125)
     for i in range(n):
         a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
-        tri3((a, y), (b, y), ((a + b) / 2 + 5, yb), C_ROCKD if (i + s["id"]) % 2 else C_ROCKL, layer=B1, z=2, **kw)
-    rect(x0, min(y, y + d * 4), x1, max(y, y + d * 4), C_LIFE, layer=B1, z=4, **kw)
-    for xx, dd in ((x0, -1), (x1, 1)):
-        tri3((xx, y), (xx, yb), (xx + dd * 17, (y + yb) / 2), C_ROCKD, layer=B1, z=1, **kw)
+        ang = (i * 2.399 + s["id"]) % (2 * math.pi)          # ángulo dorado: ninguna llega igual que su vecina
+        r = 90 + 60 * ((i * 7 + s["id"]) % 5) / 4
+        with part(abs(r * math.cos(ang)) * .8 + 20, d * abs(r * math.sin(ang)) + d * 60, max(k0, slot(a, .125)) + .1 * ((i * 3) % 4), .8, EXPO_OUT, what="faceta"):
+            rect(a, min(y, yb), b + .4, max(y, yb), C_ROCKM, layer=B1, z=1, **kw)
+            tri3((a, y), (b, y), ((a + b) / 2 + 5, yb), C_ROCKD if (i + s["id"]) % 2 else C_ROCKL, layer=B1, z=2, **kw)
+            rect(a, min(y, y + d * 4), b + .4, max(y, y + d * 4), C_LIFE, layer=B1, z=4, **kw)
+            for q, (xx, dd) in enumerate(((x0, -1), (x1, 1))):
+                if i == (0 if q == 0 else n - 1):
+                    tri3((xx, y), (xx, yb), (xx + dd * 17, (y + yb) / 2), C_ROCKD, layer=B1, z=1, **kw)
     m = max(1, int((x1 - x0) / 95))
     for i in range(m):
-        crystal_cluster(x0 + (x1 - x0) * (i + .5) / m + rng.uniform(-12, 12), yb - d * 4, rng.uniform(.55, .95), C_ROCKM, C_ROCKL, C_ROCKD,
-                        up=hang, n=2 + (i + s["id"]) % 2, layer=B1, z=-4, **kw)
-    glow((x0 + x1) / 2, y, (x1 - x0) + 50, 60, C_LIFEG, layer=B1, z=-5, **kw)
+        cx = x0 + (x1 - x0) * (i + .5) / m + rng.uniform(-12, 12)
+        with grow(cx, yb - d * 4, slot(cx) + .8 + .2 * (i % 2), .7, BACK_OUT, free=True, groups=kw.get("groups"), what="racimo"):
+            crystal_cluster(cx, yb - d * 4, rng.uniform(.55, .95), C_ROCKM, C_ROCKL, C_ROCKD, up=hang, n=2 + (i + s["id"]) % 2, layer=B1, z=-4, **kw)
+    with lit(k0 + 1.35, flicker=False):
+        m = max(1, round((x1 - x0) / 190))
+        for i in range(m):
+            glow(x0 + (x1 - x0) * (i + .5) / m, y, (x1 - x0) / m + 60, 60, C_LIFEG, layer=B1, z=-5, **kw)
 
 
 # ---- criaturas que se montan ----
@@ -555,98 +774,136 @@ def look_turtle(s, y, kw, flap):
     w = x1 - x0
     h = min(74, max(38, w * .27))
     base = kw.get("groups", [])
+    row = sorted((o["x0"] for o in STRUCTS if o["role"] == "turtle"), reverse=True)
+    zz = 8 + 9 * row.index(x0)                                # la de atrás va por delante: su cabeza nunca queda metida en la siguiente
+    nxt = min((o for o in STRUCTS if o["role"] in RIDES and o["x0"] > x0), key=lambda o: o["x0"], default=None)
+
+    def end_top(o):
+        return o["top"] * 30 + sum(a[3] for a in o["anim"] or ())
+    gap = 999 if nxt is None else nxt["x0"] - x1 - (56 if nxt["role"] == "whale" else 0)
+    k = {"layer": B1}
     shell = [(x0 - 12, y - h * .72), (x0 - 8, y - h * .36), (x0 + 2, y - 6), (x0 + 10, y), (x1 - 10, y), (x1 - 2, y - 6), (x1 + 8, y - h * .36),
              (x1 + 12, y - h * .72), (x1 - w * .12, y - h * .98), (x0 + w * .12, y - h * .98)]
-    poly(shell, C_LIFE2D, layer=B1, z=3, groups=base)
-    rect(x0 + 8, y - 5, x1 - 8, y, C_LIFE2, layer=B1, z=5, groups=base)
+    poly(shell, C_LIFE2D, z=zz + 2, groups=base, **k)
+    rect(x0, y - 30, x1, y, C_LIFE2D, z=zz + 2, groups=base, **k)
+    rect(x0 + 2, y - 5, x1 - 2, y, C_LIFE2, z=zz + 4, groups=base, **k)
     m = max(3, int(w / 62))
     for i in range(m):                                       # placas del caparazón
         cx, r = x0 + w * (i + .5) / m, w / m * .37
         yy = y - h * .42
-        poly([(cx - r, yy), (cx - r * .5, yy + h * .24), (cx + r * .5, yy + h * .24), (cx + r, yy), (cx + r * .5, yy - h * .24), (cx - r * .5, yy - h * .24)],
-             C_LIFE2B, layer=B1, z=4, groups=base)
-    seg(x0 - 6, y - h * .76, x1 + 6, y - h * .76, C_LIFE2, thick=1.7, layer=B1, z=4, groups=base)
-    poly([(x0 + w * .06, y - h * .9), (x1 - w * .06, y - h * .9), (x1 - w * .2, y - h * 1.18), (x0 + w * .2, y - h * 1.18)], C_LIFEL, layer=B1, z=2,
-         groups=base)
+        hexa = [(-1, 0), (-.5, .24), (.5, .24), (1, 0), (.5, -.24), (-.5, -.24)]
+        poly([(cx + a * r, yy + b * h) for a, b in hexa], C_LIFE2B, z=zz + 3, groups=base, **k)
+        poly([(cx + a * r * .66, yy + b * h * .66 + 1.5) for a, b in hexa], C_LIFE2, z=zz + 4, groups=base, **k)
+    seg(x0 - 6, y - h * .76, x1 + 6, y - h * .76, C_LIFE2, thick=1.7, z=zz + 3, groups=base, **k)
+    poly([(x0 + w * .06, y - h * .9), (x1 - w * .06, y - h * .9), (x1 - w * .2, y - h * 1.18), (x0 + w * .2, y - h * 1.18)], C_LIFEL, z=zz + 1,
+         groups=base, **k)
     hs = h / 44
-    hx, hy = x1 + 26 * hs, y - h * .5
-    hz = -8 if any(o is not s and o["role"] == "turtle" and abs(o["x0"] - x1) < 5 for o in STRUCTS) else 0   # asoma detrás de su vecina
-    oval(x1 + 8 * hs, hy - 5 * hs, 36 * hs, 20 * hs, C_LIFED, layer=B1, z=1 + hz, groups=base)
-    oval(hx, hy + 2 * hs, 38 * hs, 26 * hs, C_LIFE, rot=-10, layer=B1, z=2 + hz, groups=base)
-    oval(hx + 7 * hs, hy + 6 * hs, 6 * hs, 7 * hs, C_INK, layer=B1, z=4 + hz, groups=base)
-    oval(hx + 8.2 * hs, hy + 7.4 * hs, 2 * hs, 2 * hs, C_WHITE, layer=B1, z=5 + hz, groups=base)
-    seg(hx + 6 * hs, hy - 5 * hs, hx + 18 * hs, hy - 3 * hs, C_LIFED, thick=.6 * hs, layer=B1, z=4 + hz, groups=base)
+    low = nxt is not None and end_top(nxt) - end_top(s) >= 30
+    if gap < 56 * hs and not low and gap >= 36:               # hay poco lugar: cabeza más chica
+        hs = (gap - 3) / 52
+    hx, hy = x1 + 30 * hs, y - h * (.84 if low and gap < 56 * hs else .5)
     ga = base + [flap]
     fs = max(1.0, h / 40)
-    for bx, k in ((x1 - w * .16, 1), (x0 + w * .16, .72)):
-        poly(spline([(bx + 14 * fs * k, y - h * .86), (bx - 12 * fs * k, y - h * .9), (bx - 52 * fs * k, y - h * .9 - 40 * fs * k),
-                     (bx - 40 * fs * k, y - h * .9 - 50 * fs * k), (bx - 4 * fs * k, y - h * .9 - 30 * fs * k)], 2), C_LIFE, layer=B1, z=1, groups=ga)
+    for bx, q in ((x1 - w * .16, 1), (x0 + w * .16, .72)):
+        poly(spline([(bx + 14 * fs * q, y - h * .86), (bx - 12 * fs * q, y - h * .9), (bx - 52 * fs * q, y - h * .9 - 40 * fs * q),
+                     (bx - 40 * fs * q, y - h * .9 - 50 * fs * q), (bx - 4 * fs * q, y - h * .9 - 30 * fs * q)], 2), C_LIFE, z=zz, groups=ga, **k)
         for t in (.3, .55):
-            oval(bx - 40 * fs * k * t, y - h * .92 - 34 * fs * k * t, 7 * fs * k, 5 * fs * k, C_LIFED, layer=B1, z=2, groups=ga)
+            oval(bx - 40 * fs * q * t, y - h * .92 - 34 * fs * q * t, 7 * fs * q, 5 * fs * q, C_LIFED, z=zz + 1, groups=ga, **k)
+    if gap < 36 and not low:                                  # viene pegada a otra: se mete en su caparazón y solo asoma los ojos
+        cx, cy = x1 - 13 * hs, y - h * .4
+        ell(cx, cy, 34 * hs, 27 * hs, C_LIFE2B, z=zz + 5, groups=base, **k)
+        ell(cx, cy - .5 * hs, 29 * hs, 22 * hs, C_INK, z=zz + 6, groups=base, **k)
+        for dx in (-5.4, 6):
+            oval(cx + dx * hs, cy + 1.5 * hs, 7.4 * hs, 8.4 * hs, C_WHITE, z=zz + 7, groups=base, **k)
+            oval(cx + (dx + 1.2) * hs, cy + 1.5 * hs, 3.6 * hs, 5 * hs, C_INK, z=zz + 8, groups=base, **k)
+        return
+    poly(spline([(x1 - 16 * hs, hy + 8 * hs), (x1 + 10 * hs, hy + 7 * hs), (hx, hy + 14 * hs), (hx + 16 * hs, hy + 9 * hs), (hx + 21 * hs, hy - 1 * hs), (hx + 14 * hs, hy - 9 * hs),
+                 (hx - 4 * hs, hy - 11 * hs), (x1 + 6 * hs, hy - 13 * hs), (x1 - 16 * hs, hy - 12 * hs)], 2), C_LIFE, z=zz + 1, groups=base, **k)
+    for dx, dy, r in ((-24, 0, 7), (-14, -5, 6), (-6, 6, 6), (-16, 3.5, 4.5)):
+        oval(hx + dx * hs, hy + dy * hs, r * hs, r * .75 * hs, C_LIFED, z=zz + 2, groups=base, **k)
+    oval(hx + 8 * hs, hy + 5 * hs, 7.4 * hs, 8.2 * hs, C_WHITE, z=zz + 5, groups=base, **k)
+    oval(hx + 9.2 * hs, hy + 5 * hs, 4.8 * hs, 6.2 * hs, C_INK, z=zz + 6, groups=base, **k)
+    line([(hx + 2 * hs, hy + 8.6 * hs), (hx + 8 * hs, hy + 10.4 * hs), (hx + 13 * hs, hy + 8 * hs)], C_LIFED, w=2 * hs, z=zz + 7, groups=base, **k)
+    line([(hx + 5 * hs, hy - 5.5 * hs), (hx + 13 * hs, hy - 4 * hs), (hx + 19 * hs, hy - 1 * hs)], C_LIFED, w=1.7 * hs, z=zz + 5, groups=base, **k)
 
 
 def look_whale(s, y, kw, flap):
-    """La ballena del viaje: el lomo es plano donde se corre."""
+    """La ballena del viaje: el lomo es plano donde se corre; la cola cae por debajo para no cruzarse contigo."""
     x0, x1 = s["x0"], s["x1"]
     g = kw.get("groups", [])
-    body = [(x0 - 60, y - 40), (x0 - 24, y - 14), (x0 + 6, y), (x1 - 30, y), (x1 + 10, y - 7), (x1 + 58, y - 26), (x1 + 86, y - 56), (x1 + 82, y - 84),
-            (x1 + 34, y - 112), (x1 - 120, y - 140), (x0 + 420, y - 144), (x0 + 240, y - 122), (x0 + 90, y - 84), (x0 - 50, y - 58)]
-    poly(body, C_ROCKD, layer=B1, z=2, groups=g)
-    rect(x0, y - 5, x1 - 26, y, C_ROCKM, layer=B1, z=4, groups=g)
-    belly = [(x1 + 84, y - 72), (x1 + 78, y - 88), (x1 + 34, y - 112.5), (x1 - 120, y - 140.5), (x0 + 420, y - 144.5), (x0 + 270, y - 127), (x0 + 420, y - 114),
+    k = {"layer": B1}
+    body = [(x0 - 52, y - 62), (x0 - 30, y - 30), (x0 - 12, y - 8), (x0 + 4, y), (x1 - 4, y), (x1 + 22, y - 9), (x1 + 62, y - 28), (x1 + 86, y - 56), (x1 + 82, y - 84),
+            (x1 + 34, y - 112), (x1 - 120, y - 140), (x0 + 420, y - 144), (x0 + 240, y - 126), (x0 + 90, y - 100), (x0 - 30, y - 86)]
+    poly(body, C_ROCKD, z=2, groups=g, **k)
+    rect(x0, y - 30, x1, y, C_ROCKD, z=2, groups=g, **k)
+    rect(x0, y - 5, x1, y, C_ROCKM, z=4, groups=g, **k)
+    poly([(x0 + 60, y - 5), (x1 - 40, y - 5), (x1 - 180, y - 24), (x0 + 300, y - 20)], C_WHALEM, z=3, groups=g, **k)       # luz que resbala por el lomo
+    belly = [(x1 + 84, y - 72), (x1 + 78, y - 88), (x1 + 34, y - 112.5), (x1 - 120, y - 140.5), (x0 + 420, y - 144.5), (x0 + 270, y - 131), (x0 + 420, y - 114),
              (x1 - 160, y - 106), (x1 - 20, y - 90)]
-    poly(belly, C_LIFEL, layer=B1, z=3, groups=g)
+    poly(belly, C_LIFEL, z=3, groups=g, **k)
     for i in range(6):
-        line([(x1 + 60 - i * 12, y - 86 - i * 4.4), (x1 - 40 - i * 10, y - 100 - i * 4.6), (x1 - 190 - i * 14, y - 112 - i * 4.4)], C_ROCKB, w=2, layer=B1, z=4,
-             groups=g)
-    line([(x1 + 84, y - 66), (x1 + 30, y - 78), (x1 - 34, y - 76), (x1 - 62, y - 62)], C_ROCKM, w=3, layer=B1, z=4, groups=g)
-    oval(x1 - 74, y - 50, 15, 12, C_INK, layer=B1, z=5, groups=g)
-    oval(x1 - 71, y - 47, 4.6, 4.6, C_WHITE, layer=B1, z=6, groups=g)
-    line([(x1 - 90, y - 40), (x1 - 74, y - 38), (x1 - 60, y - 43)], C_ROCKM, w=2, layer=B1, z=5, groups=g)
+        line([(x1 + 60 - i * 12, y - 86 - i * 4.4), (x1 - 40 - i * 10, y - 100 - i * 4.6), (x1 - 190 - i * 14, y - 112 - i * 4.4)], C_ROCKB, w=2, z=4, groups=g, **k)
+    line([(x1 + 84, y - 66), (x1 + 30, y - 78), (x1 - 34, y - 76), (x1 - 62, y - 62)], C_ROCKM, w=3, z=4, groups=g, **k)
+    oval(x1 - 74, y - 50, 24, 19, C_ROCKB, z=4, groups=g, **k)
+    oval(x1 - 74, y - 50, 15, 12, C_INK, z=5, groups=g, **k)
+    oval(x1 - 71, y - 47, 4.6, 4.6, C_WHITE, z=6, groups=g, **k)
+    line([(x1 - 90, y - 38), (x1 - 74, y - 35), (x1 - 58, y - 41)], C_ROCKM, w=2.4, z=5, groups=g, **k)
     for px, py, r in ((.16, 34, 11), (.27, 22, 8), (.33, 44, 14), (.46, 28, 9), (.52, 60, 12), (.63, 36, 15), (.7, 22, 7), (.12, 52, 8)):
-        oval(x0 + (x1 - x0) * px, y - py, r * 1.6, r, C_ROCKB, layer=B1, z=3, groups=g)
+        oval(x0 + (x1 - x0) * px, y - py, r * 1.6, r, C_ROCKB, z=3, groups=g, **k)
     fg = g + [flap]
     poly(spline([(x1 - 200, y - 100), (x1 - 250, y - 104), (x1 - 330, y - 176), (x1 - 366, y - 190), (x1 - 318, y - 196), (x1 - 262, y - 158)], 2), C_ROCKB,
-         layer=B1, z=5, groups=fg)
-    poly(spline([(x0 - 40, y - 34), (x0 - 86, y - 28), (x0 - 134, y + 14), (x0 - 176, y + 22), (x0 - 150, y - 16), (x0 - 146, y - 46), (x0 - 170, y - 84),
-                 (x0 - 130, y - 78), (x0 - 88, y - 58), (x0 - 40, y - 62)], 2), C_ROCKD, layer=B1, z=1, groups=fg)
+         z=5, groups=fg, **k)
+    poly(spline([(x0 + 40, y - 40), (x0 - 40, y - 46), (x0 - 104, y - 92), (x0 - 142, y - 104), (x0 - 200, y - 96), (x0 - 168, y - 126), (x0 - 150, y - 176), (x0 - 122, y - 134),
+                 (x0 - 60, y - 96), (x0 + 40, y - 92)], 2), C_ROCKD, layer=B2, z=-2, groups=fg)
 
 
 def look_manta(s, y, kw, flap):
     x0, x1 = s["x0"], s["x1"]
     g = kw.get("groups", [])
+    k = {"layer": B1}
     mx = (x0 + x1) / 2
-    poly([(x0 - 6, y - 16), (x0 + 12, y), (x1 - 12, y), (x1 + 6, y - 16), (x1 - 160, y - 34), (mx + 120, y - 62), (mx - 120, y - 62), (x0 + 160, y - 34)],
-         C_ROCKD, layer=B1, z=2, groups=g)
-    rect(x0, y - 30, x1, y, C_ROCKD, layer=B1, z=2, groups=g)
-    rect(x0 + 8, y - 5, x1 - 8, y, C_ROCKM, layer=B1, z=4, groups=g)
-    poly([(mx - 118, y - 62.5), (mx + 118, y - 62.5), (mx + 230, y - 44), (mx + 90, y - 40), (mx - 90, y - 40), (mx - 230, y - 44)], C_LIFEL, layer=B1, z=3, groups=g)
+    poly([(x0 - 6, y - 16), (x0 + 6, y), (x1 - 6, y), (x1 + 6, y - 16), (x1 - 160, y - 34), (mx + 120, y - 62), (mx - 120, y - 62), (x0 + 160, y - 34)],
+         C_ROCKD, z=2, groups=g, **k)
+    rect(x0, y - 30, x1, y, C_ROCKD, z=2, groups=g, **k)
+    rect(x0 + 2, y - 5, x1 - 2, y, C_ROCKM, z=4, groups=g, **k)
+    poly([(mx - 118, y - 62.5), (mx + 118, y - 62.5), (mx + 230, y - 44), (mx + 90, y - 40), (mx - 90, y - 40), (mx - 230, y - 44)], C_LIFEL, z=3, groups=g, **k)
     for i in range(-4, 5):
-        oval(mx + i * 104 + 18 * math.sin(i), y - 15, 14 + 6 * (i % 3), 8, C_ROCKM, layer=B1, z=3, groups=g)
+        oval(mx + i * 104 + 18 * math.sin(i), y - 15, 14 + 6 * (i % 3), 8, C_ROCKM, z=3, groups=g, **k)
+        oval(mx + i * 104 + 52 + 9 * math.sin(i * 2), y - 20, 8, 5, C_ROCKB, z=3, groups=g, **k)
     for i in (-2, -1, 0, 1, 2):                              # branquias
-        seg(mx + i * 22 - 5, y - 58, mx + i * 22 + 3, y - 46, C_ROCKB, thick=.8, layer=B1, z=4, groups=g)
+        seg(mx + i * 22 - 5, y - 58, mx + i * 22 + 3, y - 46, C_ROCKB, thick=.8, z=4, groups=g, **k)
     fg = g + [flap]
-    poly(spline([(x0 + 10, y - 2), (x0 - 60, y + 6), (x0 - 150, y + 40), (x0 - 120, y - 4), (x0 - 30, y - 26)], 2), C_ROCKD, layer=B1, z=1, groups=fg)
-    poly(spline([(x1 - 10, y - 2), (x1 + 60, y + 6), (x1 + 150, y + 40), (x1 + 120, y - 4), (x1 + 30, y - 26)], 2), C_ROCKD, layer=B1, z=1, groups=fg)
+    poly(spline([(x0 + 60, y - 6), (x0 + 6, y - 12), (x0 - 40, y - 52), (x0 - 92, y - 118), (x0 - 128, y - 142), (x0 - 70, y - 124), (x0 + 6, y - 62), (x0 + 90, y - 32)], 3), C_ROCKD, z=1, groups=fg, **k)
+    poly(spline([(x1 - 30, y - 2), (x1 + 60, y + 6), (x1 + 150, y + 40), (x1 + 120, y - 4), (x1 + 30, y - 26), (x1 - 30, y - 28)], 2), C_ROCKD, z=1, groups=fg, **k)
 
 
 def look_buoy(s, y, kw):
+    """Boya: salta desde el fondo y se queda meciéndose."""
     x0, x1 = s["x0"], s["x1"]
     mx = (x0 + x1) / 2
-    poly([(x0 - 12, y - 48), (x1 + 12, y - 48), (x1, y), (x0, y)], C_LIFE2, layer=B1, z=2, **kw)
-    poly([(x0 - 7, y - 30), (x1 + 7, y - 30), (x1 + 3, y - 14), (x0 - 3, y - 14)], C_LIFE, layer=B1, z=3, **kw)
-    rect(x0 - 2, y - 5, x1 + 2, y, C_ROCKL, layer=B1, z=4, **kw)
-    ell(mx, y - 50, x1 - x0 + 56, 20, C_ROCKD, layer=B1, z=3, **kw)
+    k0 = slot(x0 - 12)
+    with part(0, -(y + 60), k0, 1.3, ELASTIC_OUT, what="boya"):
+        poly([(x0 - 12, y - 48), (x1 + 12, y - 48), (x1 + .5, y), (x0 - .5, y)], C_LIFE2, layer=B1, z=2, **kw)
+        poly([(x0 - 7, y - 30), (x1 + 7, y - 30), (x1 + 3, y - 14), (x0 - 3, y - 14)], C_LIFE, layer=B1, z=3, **kw)
+        rect(x0 - 2, y - 5, x1 + 2, y, C_ROCKL, layer=B1, z=4, **kw)
+        for t in (.12, .37, .63, .88):
+            oval(x0 + (x1 - x0) * t, y - 38, 7, 7, C_LIFE2L, layer=B1, z=4, **kw)
+        ell(mx, y - 50, min(190, x1 - x0 + 56), 20, C_ROCKD, layer=B1, z=3, **kw)
+    for t in (.1, .5, .9):
+        splash(x0 + (x1 - x0) * t, k0 + .1, h=84)
 
 
 def look_lily(s, y, kw):
-    """Salvavidas que hace de trampolín."""
+    """Salvavidas que hace de trampolín: alguien lo avienta desde la derecha."""
     mx = (s["x0"] + s["x1"]) / 2
     w = s["x1"] - s["x0"] + 6
-    ell(mx, y - 9, w, 20, C_LIFE, layer=B1, z=2, **kw)
-    for t in (-.36, 0, .36):
-        oval(mx + w * t, y - 9 + (2 if t else -3), 15, 15 if t else 13, C_LIFE2, layer=B1, z=3, **kw)
-    ell(mx, y - 7, w * .55, 7, C_ROCKD, layer=B1, z=4, **kw)
+    k0 = slot(s["x0"])
+    with part(150, sky(y - 20), k0, .9, BOUNCE_OUT, SINE_OUT, what="salvavidas"):
+        ell(mx, y - 9, w, 20, C_LIFE, layer=B1, z=2, **kw)
+        for t in (-.36, 0, .36):
+            oval(mx + w * t, y - 9 + (2 if t else -3), 15, 15 if t else 13, C_LIFE2, layer=B1, z=3, **kw)
+        ell(mx, y - 7, w * .55, 7, C_ROCKD, layer=B1, z=4, **kw)
+    splash(mx, k0 + .34, h=60)
 
 
 LOOKS = {"crate": look_crate, "pier": look_pier, "pier2": look_pier, "roof": look_roof, "boat": look_boat, "coral": look_coral, "coral2": look_coral,
@@ -659,6 +916,7 @@ RIDES = {"turtle": look_turtle, "whale": look_whale, "manta": look_manta}
 
 def style_structs(c):
     STRUCTS[:] = c.structs
+    EN.ANIMATED.update(g for g, _, _ in _anim_groups.values())
     terrain(c, ("reef",), reef_growth)
     terrain(c, ("reef2",), reef_growth)
     terrain(c, ("trench",), trench_growth)
@@ -673,8 +931,12 @@ def style_structs(c):
         if role in ("reef", "reef2", "trench"):
             if s["anim"]:
                 hang = s["hang"]
-                rock_mass(s["x0"], s["x1"], y, y + (420 if hang else -420), hang, ROCK, seed=s["id"], holes=False, **kw)
-                reef_growth((s["x0"] + s["x1"]) / 2, y, hang) if False else None
+                with part(0, (60 if hang else -60), first_move(s) + .35, .85, BACK_OUT, what="roca"):
+                    rock_mass(s["x0"], s["x1"], y, y + (420 if hang else -420), hang, ROCK, seed=s["id"], holes=False, **kw)
+                xm = (s["x0"] + s["x1"]) / 2
+                with grow(xm, y, first_move(s) + 1.0, .5, BACK_OUT, free=True, groups=kw["groups"], what="coral"):
+                    (anemone(xm, y, .8, C_LIFE2, C_LIFE2L, n=5, up=False, layer=B1, z=4, **kw) if hang else
+                     fan_coral(xm, y, .55, C_LIFE2, C_LIFE2D, layer=B1, z=4, **kw))
             elif role == "reef2" and not s.get("terrain"):
                 rock_mass(s["x0"], s["x1"], y, TOP if s["hang"] else -8, s["hang"], ROCK)
             continue
@@ -689,7 +951,10 @@ def style_structs(c):
             k0, k1 = K(s["x0"]) - 3, K(s["x1"]) + 4
             amp = {"turtle": 13, "whale": 24, "manta": 26}[role]
             scene_loop(lambda x: bob(flap, amp, 0.95 if role != "turtle" else 0.72, kick_x=x), k0, k1)
-            RIDES[role](s, y, kw, flap)
+            # llegan nadando en curva desde el fondo, cada una con su peso
+            dx, dy, beats = {"turtle": (90, -(y + 60), 1.7), "whale": (150, -250, 3.0), "manta": (170, -230, 2.6)}[role]
+            with part(dx, dy, slot(s["x0"] - 40), beats, SINE_OUT, BACK_OUT, what=role):
+                RIDES[role](s, y, kw, flap)
         elif role == "clam":
             pass
         else:
@@ -710,11 +975,12 @@ def style_jelly(s, y):
     i = _faces[0]
     _faces[0] += 1
     h = w * .4
+    n0 = len(L.objects)
     glow(x, y - h * .7, w * 1.8, w * 1.5, chg, layer=B1, z=-3, groups=[g])
     tentacles(x, y - h + 4, w * .76, 62 + 16 * (i % 3), 5, ch, layer=B1, z=-2, groups=[g, gt])
-    n = 18                                                   # campana redondeada (superelipse): llena hasta donde pisas
-    bell = [(x + w / 2 * math.copysign(abs(math.cos(math.pi * j / n)) ** .66, math.cos(math.pi * j / n)),
-             y - h + (h + 1) * math.sin(math.pi * j / n) ** .66) for j in range(n + 1)]
+    ns = 18                                                  # campana redondeada (superelipse): llena hasta donde pisas
+    bell = [(x + w / 2 * math.copysign(abs(math.cos(math.pi * j / ns)) ** .66, math.cos(math.pi * j / ns)),
+             y - h + (h + 1) * math.sin(math.pi * j / ns) ** .66) for j in range(ns + 1)]
     poly(bell, ch, layer=B1, z=1, groups=[g])
     nb = 6
     for j in range(nb):
@@ -723,6 +989,17 @@ def style_jelly(s, y):
     if i % 3 == 0:
         for d in (-1, 1):
             oval(x + d * w * .13, y - h * .66, 5, 7, C_INK, layer=B1, z=3, groups=[g])
+    objs = [o for o in L.objects[n0:] if o.get(36) != 1]
+    EN._keep(objs)
+    kin = max(.1, min(grid(K(x - w / 2 - AHEAD), .5), K(x - w / 2) - 2.5))
+    rise = min(y + 40, 190)
+    for o in objs:                                           # espera abajo y sube en tres contracciones
+        o[2], o[3] = round(o[2] + 36, 2), round(o[3] - rise, 2)
+    for q, part_ in enumerate((.42, .33, .25)):
+        move(g, -36 * part_, rise * part_ + 8, sec(.38), x=X(kin + .5 * q), easing=EXPO_OUT)
+        move(g, 0, -8, sec(.12), x=X(kin + .5 * q + .38), easing=SINE_IN_OUT)
+        move(gt, 0, -13, sec(.3), x=X(kin + .5 * q), easing=SINE_OUT)
+        move(gt, 0, 13, sec(.2), x=X(kin + .5 * q + .3), easing=SINE_IN_OUT)
     xa = X(k)
     move(g, 0, -15, 0.09, x=xa, easing=SINE_OUT)
     move(g, 0, 21, 0.16, x=X(k + .2), easing=SINE_IN_OUT)
@@ -827,7 +1104,7 @@ def style_spikes(c):
     kinds = [(10, ("crab",)), (32, ("splinter", "urchin", "splinter")), (64, ("urchin", "firecoral", "urchin")), (80, ("splinter", "urchin")),
              (96, ("iron",)), (128, ("urchin", "firecoral")), (160, ("obsidian",)), (224, ("urchin", "firecoral", "urchin")), (256, ("gem",)),
              (290, ("urchin", "firecoral", "urchin")), (330, ("fin",))]
-    prev = None
+    prev, n_sp = None, 0
     row = [i["x"] for i in c.world.items if i["id"] == ph.SPIKE and 132.9 < K(i["x"]) < 137.3 and not i.get("flip") and not i.get("role")]
     lava(min(row), max(row))
     for it in sorted((i for i in c.world.items if i["id"] in (ph.SPIKE, ph.SMALL)), key=lambda i: i["x"]):
@@ -836,20 +1113,30 @@ def style_spikes(c):
         k, x, y = K(it["x"]), it["fx"], it["fy"]
         kw = {"groups": it["fg"]} if it["fg"] else {}
         up = not it.get("flip")
+        yb = y - (15 if up else -15)
         if it["id"] == ph.SMALL:
-            spike_shape("barnacle", x, y + (9 if up else -9), up, 1, kw)
+            with grow(x, y - (6 if up else -6), slot(x) + .75, .45, BACK_OUT, groups=it["fg"], what="percebe"):
+                spike_shape("barnacle", x, y + (9 if up else -9), up, 1, kw)
             continue
         if 132.9 < k < 137.3 and up:
             continue                                         # esa fila es un río de lava (ver lava())
         opts = next(v for lim, v in kinds if k < lim)
         kind = rng.choice([o for o in opts if o != prev] or opts) if len(set(opts)) > 1 and rng.random() < .7 else rng.choice(opts)
         prev = kind
-        if kind == "crab":
-            crab(x, y - 15, **kw)
+        if kind == "crab":                                   # el cangrejo sale caminando de lado y se asoma
+            with part(74, -58, slot(x) + .25, 1.1, BACK_OUT, SINE_OUT, what="cangrejo"):
+                crab(x, y - 15, **kw)
             continue
         if not up and kind in ("urchin", "firecoral") and k < 64:
             kind = "stalactite"
-        spike_shape(kind, x, y, up, rng.uniform(.9, 1.5) if kind == "gem" else rng.uniform(.88, 1.1), kw)
+        size = rng.uniform(.9, 1.5) if kind == "gem" else rng.uniform(.88, 1.1)
+        if kind == "fin":                                    # la aleta llega cortando el agua
+            with part(130, -8, slot(x) + .1, 1.2, SINE_OUT, what="aleta"):
+                spike_shape(kind, x, y, up, size, kw)
+            continue
+        with grow(x, yb, slot(x, .125) + .7 + .125 * (n_sp % 3), .5, BACK_OUT, groups=it["fg"], what="pico"):
+            spike_shape(kind, x, y, up, size, kw)
+        n_sp += 1
 
 
 # ============================== orbes, portales, pads ==============================
@@ -866,6 +1153,12 @@ def style_orbs(c):
             x1 = it["x"] - 2
             anchor = L.new_group()
             put(1764, x, y, C_HIDE, sx=.2, sy=.2, layer=B1, z=-9, groups=[anchor] + extra)
+            ki = min(slot(it["x"]) + .5, K(it["x"]) - 1.6)    # la burbuja se infla alrededor del orbe
+            for o in L.objects:
+                if g in o.get(57, ()) and o.get(36) != 1:
+                    o[2], o[3] = round(x + (o[2] - x) * .1, 3), round(y + (o[3] - y) * .1, 3)
+                    o[128], o[129] = round(o.get(128, 1) * .1, 4), round(o.get(129, 1) * .1, 4)
+            scale(g, anchor, 10, sec(.7), x=max(P0, X(ki)), easing=BACK_OUT)
             scale(g, anchor, 1.9, .28, x=x1, easing=SINE_OUT)
             alpha(g, 0, .28, x=x1)
             alpha(gb, 0, .2, x=x1)

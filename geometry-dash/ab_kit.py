@@ -1,5 +1,10 @@
 """Herramientas de decoración de ABISMO.
 
+IMPORTANTE (se aprendió con capturas del juego real): Geometry Dash guarda los objetos en columnas de
+100 unidades según su CENTRO y solo dibuja las columnas cercanas a la pantalla. Una tabla de 800 de
+largo no aparece hasta que su centro se acerca. Por eso rect(), seg() y tri3() parten solas las piezas
+largas, y finish_deco() revisa que no quede ninguna.
+
 Reutiliza las piezas y triggers de remaster_kit, pero con el mapa de este nivel (que cambia de
 velocidad) y con su propio sistema de color: siluetas planas y degradados suaves en vez de neón.
 Lo nuevo es poly(): dibuja cualquier silueta (una ballena, un casco de barco) con triángulos.
@@ -16,10 +21,10 @@ close_to_me.X, close_to_me.K = ab_song.X, ab_song.K
 import remaster_kit as RK  # noqa: E402
 from ab_song import K, SPB, T, X, sec, speed_at  # noqa: E402,F401
 from gdlevel import (B1, B2, B3, B4, B5, BG, EASE_IN, EASE_IN_OUT, EASE_NONE, EASE_OUT, GROUND, GROUND2,  # noqa: E402,F401
-                     LINE, SINE_IN_OUT, SINE_OUT, T1, T2, T3)
+                     LINE, SINE_IN_OUT, SINE_OUT, T1, T2, T3, BACK_OUT, BOUNCE_OUT, EXPO_OUT, ELASTIC_OUT)
 from remaster_kit import (BLACK, L, P0, WHITE, _num, alpha, arc, blinkers, bob, cone, disc, dot, ellipse_arc,  # noqa: E402,F401
-                          flow, glow, hsv, loop, mix, move, pingpong, prune_dead_triggers, pulse, put, rect,
-                          ring, rise_fade, rng, rotate, scale, scale_flow, seg, shake, spawn, spin_loop,
+                          flow, glow, hsv, loop, mix, move, pingpong, prune_dead_triggers, pulse, put,
+                          ring, rise_fade, rng, rotate, scale, scale_flow, shake, spawn, spin_loop,
                           stop, toggle, trig, tri, zoom)
 
 L.name = "ABISMO"
@@ -49,6 +54,8 @@ COPIES = {
     C_RAY: (C_TOP, hsv(s=0.6), 0.1, True), C_BUB: (C_TOP, hsv(s=0.35), 0.55, True),
     C_ROCKL: (C_ROCK, hsv(s=0.85, v=1.45), 1, False), C_ROCKM: (C_ROCK, hsv(), 1, False),
     C_ROCKD: (C_ROCK, hsv(v=0.68), 1, False), C_ROCKB: (C_ROCK, hsv(v=0.42), 1, False),
+    42: (C_ROCK, hsv(s=0.92, v=1.18), 1, False),
+    43: (C_ROCK, hsv(s=0.98, v=.84), 1, False),
     C_LIFEL: (C_LIFE, hsv(s=0.65, v=1.25), 1, False), C_LIFED: (C_LIFE, hsv(v=0.62), 1, False),
     C_LIFEG: (C_LIFE, hsv(), 0.42, True), C_LIFEB: (C_LIFE, hsv(v=0.36), 1, False),
     C_LIFE2L: (C_LIFE2, hsv(s=0.65, v=1.25), 1, False), C_LIFE2D: (C_LIFE2, hsv(v=0.62), 1, False),
@@ -133,10 +140,90 @@ def setup_colors():
         prev = pl
 
 
+# ============================== piezas que siempre se ven ==============================
+MAX_W, MAX_H = 150.0, 190.0         # lo más grande que puede ser una pieza sin arriesgar que no se dibuje
+ITEM: dict[int, int] = {}           # id(objeto) -> figura a la que pertenece (ver whole)
+
+
+def see_through(ch):
+    """Los colores translúcidos no se parten: el empalme se notaría como una raya."""
+    if ch in COPIES:
+        return COPIES[ch][2] < 1 or COPIES[ch][3]
+    if ch in FIXED:
+        return FIXED[ch][1] < 1 or FIXED[ch][2]
+    return ch in SEE_THROUGH
+
+
+SEE_THROUGH: set[int] = set()
+
+
+def rect(x0, y0, x1, y1, ch, split=None, **kw):
+    """Rectángulo; si es más largo que lo que el juego dibuja bien, se parte en tramos."""
+    w, h = x1 - x0, y1 - y0
+    if split is False or (split is None and see_through(ch)) or (w <= MAX_W and h <= MAX_H):
+        return RK.rect(x0, y0, x1, y1, ch, **kw)
+    nx, ny = max(1, math.ceil(w / MAX_W)), max(1, math.ceil(h / MAX_H))
+    for i in range(nx):
+        for j in range(ny):
+            RK.rect(x0 + w * i / nx - (.5 if i else 0), y0 + h * j / ny - (.5 if j else 0), x0 + w * (i + 1) / nx, y0 + h * (j + 1) / ny, ch, **kw)
+
+
+def seg(xa, ya, xb, yb, ch, thick=1.0, oid=1202, **kw):
+    n = max(1, math.ceil(abs(xb - xa) / MAX_W), math.ceil(abs(yb - ya) / MAX_H))
+    if n == 1 or see_through(ch):
+        return RK.seg(xa, ya, xb, yb, ch, thick=thick, oid=oid, **kw)
+    for i in range(n):
+        a, b = i / n, (i + 1) / n
+        RK.seg(xa + (xb - xa) * a, ya + (yb - ya) * a, xa + (xb - xa) * b, ya + (yb - ya) * b, ch, thick=thick, oid=oid, **kw)
+
+
+FROM_TOP: set[int] = set()          # figuras que cuelgan del techo
+GROUND_ITEMS: set[int] = set()            # siluetas largas (cerros, techo de cueva): entran de una pieza, no en franjas
+
+
+class whole:
+    """with whole(): lo que se dibuje adentro es UNA figura (en la entrada de su capa se mueve junta)."""
+    _n = 0
+
+    def __init__(self, top=False, ground=False):
+        self.top, self.ground = top, ground
+
+    def __enter__(self):
+        self.i = len(L.objects)
+
+    def __exit__(self, *a):
+        whole._n += 1
+        if self.top:
+            FROM_TOP.add(whole._n)
+        if self.ground:
+            GROUND_ITEMS.add(whole._n)
+        for o in L.objects[self.i:]:
+            if o.get(36) != 1:
+                ITEM[id(o)] = whole._n
+
+
+def finish_deco():
+    """Opciones que necesita TODA la decoración en el juego: sin brillo automático (96) y sin el
+    desvanecido ni el efecto de entrada de la orilla (64, 67), porque aquí cada pieza trae el suyo."""
+    for o in L.objects:
+        if o.get(36) != 1:
+            o[64] = o[67] = 1
+            if o.get(134) == 1:
+                o[96] = 1
+
+
 # ============================== siluetas libres ==============================
 def tri3(a, b, c, ch, grow=1.1, **kw):
-    """Triángulo cualquiera con dos triángulos rectángulos (693)."""
+    """Triángulo cualquiera con dos triángulos rectángulos (693). Los muy grandes se parten a la mitad."""
     pts = [a, b, c]
+    if (max(q[0] for q in pts) - min(q[0] for q in pts) > MAX_W * 1.25 or max(q[1] for q in pts) - min(q[1] for q in pts) > MAX_H) \
+            and not see_through(ch):
+        i = max(range(3), key=lambda j: math.dist(pts[j], pts[(j + 1) % 3]))
+        p, q, r = pts[i], pts[(i + 1) % 3], pts[(i + 2) % 3]
+        m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        tri3(p, m, r, ch, grow=grow, **kw)
+        tri3(m, q, r, ch, grow=grow, **kw)
+        return
     # base = lado más largo; la altura cae dentro de él
     best = max(range(3), key=lambda i: math.dist(pts[i], pts[(i + 1) % 3]))
     p, q, r = pts[best], pts[(best + 1) % 3], pts[(best + 2) % 3]
@@ -240,12 +327,14 @@ def oval(x, y, w, h, ch, rot=0.0, **kw):
 def dome(x, y, w, h, ch, **kw):
     """Media elipse (tapa) con la base en y."""
     for q in (0, 1):
-        ellipse_arc(x + (0.3 if q == 0 else -0.3), y, w / 2, h, q, ch, oid=1837, **kw)
+        ov = .3 + w / 400                                    # encima lo justo para que no se vea la unión
+        ellipse_arc(x + (ov if q == 0 else -ov), y, w / 2, h, q, ch, oid=1837, **kw)
 
 
 def ell(x, y, w, h, ch, **kw):
     for q in (0, 1, 2, 3):
-        ellipse_arc(x + (0.3 if q in (0, 3) else -0.3), y + (-0.3 if q in (0, 1) else 0.3), w / 2, h / 2, q, ch,
+        ov, ow = .3 + w / 400, .3 + h / 400
+        ellipse_arc(x + (ov if q in (0, 3) else -ov), y + (-ow if q in (0, 1) else ow), w / 2, h / 2, q, ch,
                     oid=1837, **kw)
 
 
@@ -256,12 +345,51 @@ def line(pts, ch, w=3.0, **kw):
 
 # ============================== capas que siguen al jugador ==============================
 class Layer(RK.Layer):
-    """Igual que en el remaster, pero contando el tiempo por beats (el nivel cambia de velocidad)."""
+    """Igual que en el remaster, pero contando el tiempo por beats (el nivel cambia de velocidad).
+    enter="wave" o "rain": la capa entra por partes, en el orden que diga 'order'."""
+
+    def __init__(self, *a, order="left", ease=EXPO_OUT, **kw):
+        super().__init__(*a, **kw)
+        self.order, self.ease = order, ease
 
     def span(self, margin=120.0):
         """Rango (desde el borde izquierdo) que llega a verse mientras la capa está activa."""
         extra = 300.0 if self.exit in ("sink", "lift") else 0.0
         return -margin, RK.SCREEN_W + margin + (1 - self.mod) * (self.x_off - self.x_on + extra)
+
+    def bins(self, x_ref, n=9):
+        """Reparte lo que se ve de la capa cuando el jugador va en x_ref en n franjas (cada figura completa
+        va en una sola). Regresa {franja: [objetos]} y lo que queda fuera de la vista en None."""
+        left = x_ref - RK.CAM_LEFT if self.mod >= .999 else (x_ref - self.x_on) * (1 - self.mod) + self.left
+        objs = [o for o in L.objects if o.get(36) != 1 and self.g in o.get(57, ())]
+        xs = {}
+        for o in objs:
+            xs.setdefault(ITEM.get(id(o), id(o)), []).append(o[2])
+        out = {}
+        for o in objs:
+            v = xs[ITEM.get(id(o), id(o))]
+            r = (sum(v) / len(v) - left) / 760
+            b = "suelo" if ITEM.get(id(o)) in GROUND_ITEMS else min(n - 1, max(0, int(r * n))) if -.15 < r < 1.15 else None
+            out.setdefault((b, ITEM.get(id(o)) in FROM_TOP), []).append(o)
+        return out
+
+    def wave(self, objs_by_bin, d, k, beats, easing, order):
+        """Cada franja se mueve d por su cuenta, una tras otra."""
+        n = 9
+        rank = {"left": lambda i: i, "right": lambda i: n - 1 - i, "center": lambda i: abs(i - 4) * 1.6, "out": lambda i: (4 - abs(i - 4)) * 1.6,
+                "mix": lambda i: (i * 5) % n}[order]
+        for (i, top), objs in objs_by_bin.items():
+            g = L.new_group()
+            for o in objs:
+                o[57] = list(o.get(57, [])) + [g]
+                if top:                                      # estas figuras cuelgan: llegan desde arriba
+                    o[3] = round(o[3] + 2 * d, 2)
+            if i == "suelo":                                 # el terreno abre camino y las figuras brotan después
+                move(g, 0, -d if top else d, sec(beats * .7), x=X(k) + 1, easing=EXPO_OUT)
+                continue
+            r = 0 if i is None else rank(i)
+            step = beats * .55 / (n - 1)
+            move(g, 0, -d if top else d, 0 if i is None else sec(beats * .5), x=X(k + (0 if i is None else step * r)) + 1, easing=easing)
 
     def triggers(self):
         k0, k1 = K(self.x_on), K(self.x_off)
@@ -274,8 +402,18 @@ class Layer(RK.Layer):
             d = 420 if self.enter == "rise" else -420
             move(self.g, 0, self.drop - d, 0, x=self.x_on)
             move(self.g, 0, d, sec(self.enter_beats), x=self.x_on + 1, easing=SINE_OUT)
+        elif self.enter in ("wave", "rain"):                 # sube (o baja) por partes, como una ola
+            d = 420 if self.enter == "wave" else -420
+            move(self.g, 0, self.drop - d, 0, x=self.x_on)
+            self.wave(self.bins(self.x_on), d, k0, self.enter_beats, self.ease, self.order)
         if self.exit in ("sink", "lift"):
-            d = -420 if self.exit == "sink" else 420
+            d = -420 if self.exit == "sink" else 600         # al subir tiene que librar toda la pantalla
+            hung = [o for o in L.objects if ITEM.get(id(o)) in FROM_TOP and o.get(36) != 1 and self.g in o.get(57, ())]
+            if hung and d < 0:                               # lo que cuelga se va por arriba, no cruzando la pantalla
+                gt = L.new_group()
+                for o in hung:
+                    o[57] = list(o[57]) + [gt]
+                move(gt, 0, -2 * d, sec(eb), x=self.x_off, easing=EASE_IN)
             move(self.g, 0, d, sec(eb), x=self.x_off, easing=EASE_IN)
             move(self.g, 0, -self.drop - d, 0, x=X(k1 + eb) + 6)
         elif self.exit == "cut":
