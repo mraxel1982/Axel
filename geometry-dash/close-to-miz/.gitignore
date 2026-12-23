@@ -1,0 +1,16 @@
+# archivos de entrada, resultados y programas compilados: no se guardan
+entrada/
+salida/
+gdsim/gdsim
+gdsim/gdsim_vis
+gdsim/gdsim_pos
+gdsim/v8.txt
+v9/cam_v8.txt
+v9/v9.txt
+v9/v9f.txt
+work/vis2.txt*
+work/vid/
+*.png
+*.jpg
+*.mp4
+__pycache__/
