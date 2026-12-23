@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"; mkdir -p datos
 test -f ../entrada/Close_to_Miz_version_9.gmd || { echo "Falta entrada/Close_to_Miz_version_9.gmd"; exit 1; }
-for n in gdsim gdsim_vis gdsim_pos gdsim_visg; do g++ -O2 -march=native -std=c++17 -pthread -o ../gdsim/$n ../gdsim/$n.cpp & done; wait
+for n in gdsim gdsim_vis gdsim_pos gdsim_visg gdsim_perf; do g++ -O2 -march=native -std=c++17 -pthread -o ../gdsim/$n ../gdsim/$n.cpp & done; wait
 python3 -I - "$PWD" <<'PY'
 import sys
 H = sys.argv[1]; sys.path[:0] = [H, H + '/../lib']

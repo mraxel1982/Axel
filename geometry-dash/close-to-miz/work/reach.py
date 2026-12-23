@@ -4,7 +4,8 @@ import os; RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import sys, math, numpy as np
 sys.path.insert(0,RAIZ + '/lib')
 from v8 import lev,f,groups,TimeMap
-hd,ob=lev('v8')
+try: hd,ob=lev('v8')
+except FileNotFoundError: hd,ob={},[]                       # solo hace falta al usarlo suelto; monedas.py pone el nivel que se revisa
 HB={'1':(30,30),'1755':(30,30),'8':(6,12)}
 def rects(x0,x1):
     R=[]
@@ -52,6 +53,20 @@ def solve(kind,x0,x1,y0,ylo,yhi,v,coin,goal,m,mini=1.0,start=None):
         S=N; x=xn
         if not S.any(): return False,False
     g=(np.abs(Y-goal[0])<goal[1]); return bool(S[0][g].any()),bool(S[1][g].any())
+def solve_wave(x0,x1,ylo,yhi,v,coin,goal,m,mini=False,start=None,half=6):
+    """la ola: siempre sube o baja a 45 grados (el doble si es mini). Tocar suelo, techo o pilar = muerte (en el juego en suelo y techo se desliza)."""
+    R=rects(x0-60,x1+60); dx=v/240; q=16 if mini else 8; dy=dx*(2 if mini else 1)/q; Y=np.arange(ylo,yhi,dy); ny=len(Y); S=np.zeros((2,ny),bool)
+    S[0]=np.ones(ny,bool) if start is None else np.abs(Y-start[0])<start[1]; x=x0
+    while x<x1:
+        N=np.zeros_like(S); N[:,q:]|=S[:,:-q]; N[:,:-q]|=S[:,q:]; xn=x+dx; bad=np.zeros(ny,bool)
+        for a,b,c_,d in R:
+            if a-m<xn+half and b+m>x-half: bad|=(Y+half>c_-m)&(Y-half<d+m)
+        N[:,bad]=False
+        if coin and coin[0]-20<xn+half and coin[0]+20>x-half:
+            t=(Y+half>coin[1]-20)&(Y-half<coin[1]+20); N[1][t]|=N[0][t]
+        S=N; x=xn
+        if not S.any(): return False,False
+    g=np.abs(Y-goal[0])<goal[1]; return bool(S[0][g].any()),bool(S[1][g].any())
 if __name__=='__main__':
     TM=TimeMap(ob,0)
     for name,a in {'moneda 1 (nave)':('ship',11700,12700,280,180,420,387.42,(12204,302),(285,60)),

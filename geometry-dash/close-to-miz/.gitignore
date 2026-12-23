@@ -24,3 +24,9 @@ v10/fondos/pincel
 *.exr
 *.wav
 *.npy
+gdsim/gdsim_perf
+v11/sal/
+v11/ver/
+v11/malla/ruedas.json
+v11/geo/tri
+*.so
