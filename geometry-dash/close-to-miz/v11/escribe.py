@@ -3,16 +3,23 @@ import os; RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import sys, re, zlib, struct, base64, hashlib, xml.etree.ElementTree as ET
 sys.path.insert(0, RAIZ + '/lib')
 import gmd
+from collections import Counter
 V9 = RAIZ + '/entrada/Close_to_Miz_version_9.gmd'
 NAME = 'Close to Miz'
 DESC = 'Dos luces que se buscan al ritmo de Close to Me (my!lane). Mundos 3D, una carrera de noche, 8 modos y 3 monedas secretas. Cambia la cancion 80273 con Jukebox desde el segundo 0.'
 def pack(s):
     d = s.encode('ascii'); c = zlib.compressobj(9, zlib.DEFLATED, -15)
     return base64.urlsafe_b64encode(b'\x1f\x8b\x08\0\0\0\0\0\0\x0b' + c.compress(d) + c.flush() + struct.pack('<II', zlib.crc32(d), len(d))).decode()
+def celdas(lvl, tope=3000):
+    """al terminar de cargar, el juego cuenta los objetos de cada cuadro de 100x100 y con mas de 4000 en uno saca del nivel (solo al jugar, no en el editor)."""
+    C = Counter()
+    for o in lvl.strip(';').split(';')[1:]: v = o.split(','); d = dict(zip(v[::2], v[1::2])); C[int(max(0, float(d['2'])) // 100), int(max(0, float(d['3'])) // 100)] += 1
+    (a, b), n = C.most_common(1)[0]; print('cuadro mas lleno: x', a * 100, 'y', b * 100, 'con', n, 'objetos'); assert n <= tope, 'demasiados objetos juntos: el juego sacaria del nivel'
 def main(src, out):
     lvl = open(src).read().strip(); raw = gmd.read_gmd(V9); old = gmd.load(V9)[2]
     lvl = lvl.rstrip(';') + ';' if old.endswith(';') else lvl.rstrip(';')
     assert len(DESC) <= 180 and DESC.isascii()
+    celdas(lvl)
     k4, k3 = pack(lvl), base64.urlsafe_b64encode(DESC.encode()).decode()
     def put(s, k, v):
         r, n = re.subn(r'(<k>%s</k><s>)[^<]*(</s>)' % k, lambda m: m.group(1) + v + m.group(2), s); assert n == 1, k; return r

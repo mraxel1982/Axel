@@ -154,9 +154,14 @@ def t_derrape(sh):
     p0 = A[0]; g = L.group(); X, Y = S(p0[0], 0, p0[1]); cen = C.punto(X, Y, [C.g, g_, g]); q = C.ink(1, z=zc).sub(gr=g); sombra(q, p0); C.n += estampa(q, 'derrape', 'lejos', X0, Y0, clases=cl, orden=True, amin=.1); luces(q, p0); zA = 34.0; F = zA / p0[1]; xa, ya = S(-1.9, 0, zA); T.scale(max(.06, t0 - .3), g, cen, F, F, 0, div=True); T.move(max(.06, t0 - .3), g, xa - X, ya - Y, 0)
     from via import fit
     F_, r_ = fit(zA, p0[1]); T.scale(t0 + .02, g, cen, F, F, TA - .03, 2, r_); T.move(t0 + .02, g, X - xa, Y - ya, TA - .03, 2, r_); T.toggle(ts, g, False)
-    G = [L.group() for _ in range(n)]
+    # el juego cuenta los objetos de cada cuadro de 100x100 al cargar y, con mas de 4000 en uno, te saca del nivel: dos de cada tres dibujos esperan mas arriba y bajan a su sitio, todavia ocultos, justo antes de la toma
+    G = [L.group() for _ in range(n)]; ALTO = {1: (L.group(), 300), 2: (L.group(), 600)}; [T.move(max(.06, t0 - .27), gb, 0, -dy, 0) for gb, dy in ALTO.values()]
     for i, g in enumerate(G):
-        t = ts + i / FPS; p = A[i]; q = C.ink(1, z=zc).sub(gr=g); sombra(q, p); C.n += estampa(q, 'derrape', f'f{i:02d}', X0, Y0, clases=cl, orden=True, amin=.12); luces(q, p); T.toggle(max(.05, t0 - .3), g, False) if i else T.toggle(max(.05, t0 - .3), g, False); T.toggle(t, g, True)
+        i0 = len(L.new); t = ts + i / FPS; p = A[i]; q = C.ink(1, z=zc).sub(gr=g); sombra(q, p); C.n += estampa(q, 'derrape', f'f{i:02d}', X0, Y0, clases=cl, orden=True, amin=.12); luces(q, p); T.toggle(max(.05, t0 - .3), g, False) if i else T.toggle(max(.05, t0 - .3), g, False); T.toggle(t, g, True)
         if i + 1 < n: b = A[i + 1]; u, v = S(p[0], 0, p[1]), S(b[0], 0, b[1]); c = C.punto(*u, [C.g, g_, g]); T.move(t, g, v[0] - u[0], v[1] - u[1], 1 / FPS); T.scale(t, g, c, p[1] / b[1], p[1] / b[1], 1 / FPS); T.toggle(t + 1 / FPS, g, False)
+        if i % 3:
+            gb, dy = ALTO[i % 3]
+            for o in L.new[i0:]:
+                if o['1'] not in TRIG: o['3'] = num(float(o['3']) + dy); o['57'] = o['57'] + f'.{gb}'
     C.k.z = zc + 480; C.capa('hojas'); som = L.group(); k = C.ink(0, z=zc - 1); k.box(-420, -200, 420, 200, (.012, .009, .014), gr=som); T.alpha(max(.05, t0 - .3), som, 0); T.alpha(tn - .24, som, 1, .18); [T.toggle(tn - .055, g, False) for p, g in C.G.items() if p not in (0, 1, 1.35)]       # la mole del coche tapa la luz de la calle
     T.color(tn - .055, pi_, red(.0), .05); T.shake(ts + .05, 1.6, .5); T.shake(ts + .55, 3.4, tn - ts - .50); C.pulsa([(55, (0,))], r=1.8); neg = L.group(); k = C.ink(0); k.z += 5; k.box(-420, -200, 420, 200, (0, 0, 0), gr=neg); T.alpha(max(.05, t0 - .3), neg, 0); T.alpha(tn - .030, neg, 1, .03); sh.rec['derrape'] = tn + .02; return C

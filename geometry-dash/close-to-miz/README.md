@@ -58,6 +58,7 @@ python3 -I ../work/pinchos.py $N ../work/pinchos.png     # cada pincho pegado a 
 python3 -I ../work/monedas.py $N                         # las 3 monedas se pueden coger, y con qué margen
 python3 -I ../work/poscmp_todo.py $PWD/../v10/datos/v9t.txt $N   # qué cambió de lo que se toca respecto a la v9
 python3 -I ../work/valida.py $N                          # formato de cada objeto
+python3 -I ../work/celdas.py $N                          # objetos juntos en cada cuadro de 100x100
 python3 -I ../work/beatsync.py $N                        # golpes visuales que caen en el ritmo
 python3 -I ../work/sync16.py $N                          # lo mismo, por instrumento y semicorchea
 python3 -I ../work/perf.py $N                            # objetos en pantalla
@@ -72,6 +73,10 @@ python3 ../work/cubo.py $N ../work/cubo.txt 60 82 110.5  # recorrido del cubo en
 python3 ../work/video11.py $N ../salida/parte.mp4 cancion.mp3 82 110.5 60 1600 720 20 ../work/cubo.txt   # video
 python3 -I ../work/suave.py ../salida/parte.mp4 60 82    # todos los cuadros avanzan y no hay destellos sueltos
 ```
+
+Al terminar de cargar, el juego cuenta los objetos de cada cuadro de 100x100 y, si uno pasa de 4000 (8000 cuando casi no
+hay cuadros vacíos), saca del nivel. Solo pasa al jugar, no en el editor. `escribe.py` se niega a escribir un nivel con más
+de 3000 en un cuadro.
 
 El simulador es una aproximación: solo dibuja el cubo si se le da su recorrido, y no sustituye a probar el nivel en
 el juego.
