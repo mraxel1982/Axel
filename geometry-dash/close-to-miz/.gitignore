@@ -14,3 +14,13 @@ work/vid/
 *.jpg
 *.mp4
 __pycache__/
+gdsim/gdsim_visg
+v10/datos/
+v10/sal/
+v10/ren/
+v10/fondos/pincel
+*.f32
+*.npz
+*.exr
+*.wav
+*.npy

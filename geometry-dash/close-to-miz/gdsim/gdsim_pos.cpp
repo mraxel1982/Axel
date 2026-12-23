@@ -136,7 +136,7 @@ static void loadLevel(const char*fn){ifstream f(fn);string s((istreambuf_iterato
     int id=atoi(k[1].c_str());auto sh=shapes.find(id);bool trig=sh!=shapes.end()&&sh->second.trig;
     vector<int>g;if(k.count(57)){istringstream gs(k[57]);string t;while(getline(gs,t,'.')){int q=atoi(t.c_str());if(q>0&&q<=10000)g.push_back(q);}}
     double x=k.count(2)?strtod(k[2].c_str(),0):0,y=k.count(3)?strtod(k[3].c_str(),0):0;
-    if(spd(id)>0){speeds.push_back({x,spd(id)});}
+    if(spd(id)>0){double hw=id==200?17.5:id==201?16.5:id==202?25.5:id==203?32.5:34.5;speeds.push_back({x-hw+15,spd(id)});}
     if(trig){Trig t;t.x=x;t.y=y;t.id=id;t.idx=idx++;t.ord=k.count(115)?atoi(k[115].c_str()):0;t.g=g;t.spawn=k.count(62)&&k[62]=="1";t.touch=k.count(11)&&k[11]=="1";t.multi=k.count(87)&&k[87]=="1";t.k=k;for(int q:g)GT[q].push_back(TR.size());TR.push_back(t);continue;}
     Obj b;b.id=id;b.x=x;b.y=y;float r=k.count(6)?strtof(k[6].c_str(),0):0;b.rx=k.count(131)?strtof(k[131].c_str(),0):r;b.ry=k.count(132)?strtof(k[132].c_str(),0):r;
     float s0=k.count(32)?strtof(k[32].c_str(),0):1;b.sx=k.count(128)?strtof(k[128].c_str(),0):s0;b.sy=k.count(129)?strtof(k[129].c_str(),0):s0;
