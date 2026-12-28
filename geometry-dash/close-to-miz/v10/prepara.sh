@@ -12,5 +12,6 @@ open(H + '/datos/v9.txt', 'w').write(gmd.load(H + '/../entrada/Close_to_Miz_vers
 import core
 core.Level().save_txt(H + '/datos/v9t.txt')        # la v9 con los portales de velocidad puestos justo en el golpe
 PY
-(cd ../gdsim && ./gdsim --level ../v10/datos/v9t.txt --t0 0 --t1 154 --fps 60 --cam 2>/dev/null | grep '^[0-9.]* px' > ../v10/datos/cam.txt)
+# --viejo: el recorrido de la camara se midio con los tiempos de antes de la v13; asi el decorado cae siempre en el mismo sitio
+(cd ../gdsim && ./gdsim --viejo --level ../v10/datos/v9t.txt --t0 0 --t1 154 --fps 60 --cam 2>/dev/null | grep '^[0-9.]* px' > ../v10/datos/cam.txt)
 echo "listo: $(wc -l < datos/cam.txt) posiciones de camara"
