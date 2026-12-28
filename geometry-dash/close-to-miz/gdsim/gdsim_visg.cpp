@@ -113,7 +113,7 @@ static void loadShapes(const char*fn){ifstream f(fn);string ln;while(getline(f,l
   S(35,K_SOLID);C(35,{1,.9f,.1f});S(140,K_SOLID);C(140,{1,.35f,1});S(67,K_SOLID);C(67,{.15f,.8f,1});S(1332,K_SOLID);C(1332,{1,.2f,.15f});
 }
 // ---------- nivel
-struct Obj{int id=0;double x=0,y=0;float rx=0,ry=0,sx=1,sy=1;bool fx=false,fy=false,hide=false;int c1=0,c2=0;HSVm h1,h2;int zl=0,zo=0,idx=0;vector<int>g;const Shape*s=nullptr;bool high=false;bool parent=false;};
+struct Obj{int key=0;int id=0;double x=0,y=0;float rx=0,ry=0,sx=1,sy=1;bool fx=false,fy=false,hide=false;int c1=0,c2=0;HSVm h1,h2;int zl=0,zo=0,idx=0;vector<int>g;const Shape*s=nullptr;bool high=false;bool parent=false;};
 typedef unordered_map<int,string> KV;
 struct Trig{double x,y;int id;int idx;int ord;KV k;vector<int>g;bool spawn=false,touch=false,multi=false,done=false;
   float F_(int a,float d=0)const{auto i=k.find(a);return i==k.end()?d:strtof(i->second.c_str(),nullptr);} int I(int a,int d=0)const{auto i=k.find(a);return i==k.end()?d:atoi(i->second.c_str());} bool has(int a)const{return k.count(a);}};
@@ -123,6 +123,10 @@ static vector<vector<int>> G(10001);static vector<vector<int>> GT(10001);static 
 struct Speed{double x;float v;};static vector<Speed> speeds;static float v0=311.58f;
 static vector<pair<double,double>> pathXY; // trayectoria opcional del jugador (x,y)
 static map<int,string> HD;
+// claves de color: como PlayLayer al crear objetos y en updateVisibility
+struct Clave{bool lio=false;RGB c;float op=1;bool on=false;vector<pair<int,int>> m;map<string,int> s;};static vector<Clave> KY(1);static map<string,int> kDic;static int kSig=1;
+static int claveDe(const string&k155,const string&k156,const string&cs){int q=atoi(k155.c_str());if(q>0){kSig=max(kSig,q);kSig=max(kSig,atoi(k156.c_str()));}else{auto it=kDic.find(cs);if(it!=kDic.end())q=it->second;else{q=kSig++;kDic[cs]=q;}}if((int)KY.size()<=q)KY.resize(q+1);KY[q].s[cs]++;return q;}
+static string claveTxt(int c,const HSVm&h){string s=to_string(c);if(h.on){char b[64];snprintf(b,64,".%.2f %.2f %.2f%d%d",h.h,h.s,h.v,h.sa,h.va);s+=b;}return s;}
 static float spd(int id){switch(id){case 200:return 251.16008f;case 201:return 311.58f;case 202:return 387.42014f;case 203:return 468.f;case 1334:return 576.0002f;}return 0;}
 static void loadLevel(const char*fn){ifstream f(fn);string s((istreambuf_iterator<char>(f)),{});size_t p=0;int n=0;int idx=0;
   while(p<s.size()){size_t e=s.find(';',p);if(e==string::npos)e=s.size();string o=s.substr(p,e-p);p=e+1;if(o.empty())continue;
@@ -136,7 +140,7 @@ static void loadLevel(const char*fn){ifstream f(fn);string s((istreambuf_iterato
     vector<int>g;if(k.count(57)){istringstream gs(k[57]);string t;while(getline(gs,t,'.')){int q=atoi(t.c_str());if(q>0&&q<=10000)g.push_back(q);}}
     double x=k.count(2)?strtod(k[2].c_str(),0):0,y=k.count(3)?strtod(k[3].c_str(),0):0;
     if(spd(id)>0){double hw=id==200?17.5:id==201?16.5:id==202?25.5:id==203?32.5:34.5;speeds.push_back({x-hw+15,spd(id)});}
-    if(trig){Trig t;t.x=x;t.y=y;t.id=id;t.idx=idx++;t.ord=k.count(115)?atoi(k[115].c_str()):0;t.g=g;t.spawn=k.count(62)&&k[62]=="1";t.touch=k.count(11)&&k[11]=="1";t.multi=k.count(87)&&k[87]=="1";t.k=k;for(int q:g)GT[q].push_back(TR.size());TR.push_back(t);continue;}
+    if(trig){Trig t;t.x=x;t.y=y;t.id=id;t.idx=idx++;t.ord=k.count(115)?atoi(k[115].c_str()):0;t.g=g;t.spawn=k.count(62)&&k[62]=="1";t.touch=k.count(11)&&k[11]=="1";t.multi=k.count(87)&&k[87]=="1";t.k=k;for(int q:g)GT[q].push_back(TR.size());{int q=claveDe(k.count(155)?k[155]:"",k.count(156)?k[156]:"",to_string(sh->second.mc));KY[q].m.push_back({-1-(int)TR.size(),t.idx});}TR.push_back(t);continue;}
     Obj b;b.id=id;b.x=x;b.y=y;float r=k.count(6)?strtof(k[6].c_str(),0):0;b.rx=k.count(131)?strtof(k[131].c_str(),0):r;b.ry=k.count(132)?strtof(k[132].c_str(),0):r;
     float s0=k.count(32)?strtof(k[32].c_str(),0):1;b.sx=k.count(128)?strtof(k[128].c_str(),0):s0;b.sy=k.count(129)?strtof(k[129].c_str(),0):s0;
     b.fx=k.count(4)&&k[4]=="1";b.fy=k.count(5)&&k[5]=="1";b.hide=k.count(135)&&k[135]=="1";b.high=k.count(103)&&k[103]=="1";
@@ -144,8 +148,9 @@ static void loadLevel(const char*fn){ifstream f(fn);string s((istreambuf_iterato
     b.c1=k.count(21)?atoi(k[21].c_str()):(S?S->mc:1004);b.c2=k.count(22)?atoi(k[22].c_str()):1;
     if(k.count(41)&&k[41]=="1"&&k.count(43))b.h1=parseHSV(k[43]);if(k.count(42)&&k[42]=="1"&&k.count(44))b.h2=parseHSV(k[44]);
     b.zl=k.count(24)?atoi(k[24].c_str()):0;if(b.zl==0)b.zl=S?S->zl:5;b.zo=k.count(25)?atoi(k[25].c_str()):(S?S->zo:0);
-    b.g=g;b.idx=idx++;int oi=O.size();O.push_back(b);for(int q:g)G[q].push_back(oi);
+    b.g=g;b.idx=idx++;int oi=O.size();b.key=claveDe(k.count(155)?k[155]:"",k.count(156)?k[156]:"",claveTxt(b.c1,b.h1));KY[b.key].m.push_back({oi,b.idx});O.push_back(b);for(int q:g)G[q].push_back(oi);
   }
+  for(auto&q:KY){q.lio=q.s.size()>1;if(!q.lio)q.m.clear();q.s.clear();}
   CH[1010].base={0,0,0};CH[1011].base={1,1,1};CH[1005].base={.1f,.85f,1};CH[1006].base={1,1,1};CH[1007].base={1,1,1};CH[1007].blend=true;if(CH[1004].base.r+CH[1004].base.g+CH[1004].base.b==0)CH[1004].base={1,1,1};
   for(auto&c:CH){c.cur=c.base;c.curop=c.op;}
   sort(speeds.begin(),speeds.end(),[](const Speed&a,const Speed&b){return a.x<b.x;});
@@ -216,14 +221,19 @@ static void fire(const Trig&t){if(grpOff(t.g))return;float dur=max(0.f,t.F_(10,0
    default:unhandled[t.id]++;}
 }
 static long movedObjs=0;static void moveG(int g,double dx,double dy){if(dx!=0||dy!=0)movedObjs+=G[g].size();for(int i:G[g]){O[i].x+=dx;O[i].y+=dy;}}
+// estirar con centro deforma cada pieza de verdad (tambien las giradas), no solo su ancho y su alto
+static void afin(Obj&o,double kx,double ky){double rx=o.rx*PI/180,ry=o.ry*PI/180;double ax=o.sx*cos(ry)*kx,ay=-o.sx*sin(ry)*ky,bx=o.sy*sin(rx)*kx,by=o.sy*cos(rx)*ky;
+  if(fabs(ry)>1e-7||kx<0||ky<0){double n=atan2(-ay,ax)*180/PI;o.sx=hypot(ax,ay);o.ry+=remainder(n-o.ry,360.0);}else o.sx*=kx;
+  if(fabs(rx)>1e-7||kx<0||ky<0){double n=atan2(bx,by)*180/PI;o.sy=hypot(bx,by);o.rx+=remainder(n-o.rx,360.0);}else o.sy*=ky;}
 static void step(float dt){ppx=px;double adv=vel*dt;px+=adv;while(spp<speeds.size()&&px+15>=speeds[spp].x-15){vel=speeds[spp].v;spp++;}tnow+=dt;
   while(trp<trOrder.size()&&TR[trOrder[trp]].x<=px){auto&t=TR[trOrder[trp]];trp++;if(t.spawn||t.touch)continue;fire(t);}
   for(size_t i=0;i<spq.size();){spq[i].t-=dt;if(spq[i].t<=0){int g=spq[i].g;spq.erase(spq.begin()+i);auto L=GT[g];for(int j:L)fire(TR[j]);}else i++;}
   double dpx=px-ppx;
-  for(size_t i=0;i<cm.size();i++){auto&c=cm[i];if(c.dead||c.type==4)continue;c.el+=dt;float u=c.dur>0?c.el/c.dur:1;float f=u>=1?1:ease(c.ez,c.rate,u);
+  static const int ORD[3]={3,2,1};for(int ty:ORD)for(size_t i=0;i<cm.size();i++){auto&c=cm[i];if(c.dead||c.type!=ty)continue;c.el+=dt;  // en cada paso el juego hace primero las escalas, luego los giros, luego los movimientos y al final los que siguen
+float u=c.dur>0?c.el/c.dur:1;float f=u>=1?1:ease(c.ez,c.rate,u);
     if(c.type==1){double dx=c.a*(f-c.prev),dy=c.b*(f-c.prev);if(c.lx){dx=dpx*c.mx;}if(c.ly){dy=0;}moveG(c.tgt,dx,dy);}
     else if(c.type==2){float d=c.a*(f-c.prev);const Obj*r=refObj(c.ref);if(d!=0){double cx=0,cy=0;if(r){cx=r->x;cy=r->y;}double a=-d*PI/180,cs=cos(a),sn=sin(a);for(int j:G[c.tgt]){Obj&o=O[j];if(r){double ax=o.x-cx,ay=o.y-cy;o.x=cx+ax*cs-ay*sn;o.y=cy+ax*sn+ay*cs;}if(!c.lockrot){o.rx+=d;o.ry+=d;}}}}
-    else if(c.type==3){float sx1=1+(c.a-1)*f,sx0=1+(c.a-1)*c.prev,sy1=1+(c.b-1)*f,sy0=1+(c.b-1)*c.prev;if(fabsf(sx0)<1e-5f)sx0=1e-5f;if(fabsf(sy0)<1e-5f)sy0=1e-5f;double kx=sx1/sx0,ky=sy1/sy0;const Obj*r=refObj(c.ref);double cx=0,cy=0;if(r){cx=r->x;cy=r->y;}for(int j:G[c.tgt]){Obj&o=O[j];if(r){o.x=cx+(o.x-cx)*kx;o.y=cy+(o.y-cy)*ky;}if(!c.onlymove){o.sx*=kx;o.sy*=ky;}}}
+    else if(c.type==3){float sx1=1+(c.a-1)*f,sx0=1+(c.a-1)*c.prev,sy1=1+(c.b-1)*f,sy0=1+(c.b-1)*c.prev;if(fabsf(sx0)<1e-5f)sx0=1e-5f;if(fabsf(sy0)<1e-5f)sy0=1e-5f;double kx=sx1/sx0,ky=sy1/sy0;const Obj*r=refObj(c.ref);double cx=0,cy=0;if(r){cx=r->x;cy=r->y;}for(int j:G[c.tgt]){Obj&o=O[j];if(r){o.x=cx+(o.x-cx)*kx;o.y=cy+(o.y-cy)*ky;}if(!c.onlymove){if(r)afin(o,kx,ky);else{o.sx*=kx;o.sy*=ky;}}}}
     c.prev=f;if(u>=1)c.dead=true;}
   for(size_t i=0;i<cm.size();i++){auto&c=cm[i];if(c.dead||c.type!=4)continue;c.el+=dt;const Obj*r=refObj(c.ref);if(r){double dx=(r->x-c.sx0)*c.mx,dy=(r->y-c.sy0)*c.my;c.sx0=r->x;c.sy0=r->y;moveG(c.tgt,dx,dy);}if(c.el>=c.dur)c.dead=true;}
   cm.erase(remove_if(cm.begin(),cm.end(),[](const Cmd&c){return c.dead;}),cm.end());
@@ -276,7 +286,8 @@ static void rasterItem(const Item&t,int Y0,int Y1){
       if(al<=0.002f)continue;al*=t.al;blendPx(p,t.col.r*L,t.col.g*L,t.col.b*L,al,t.add);}}
 }
 #include <map>
-static map<int,pair<float,float>> GV;static bool visMode=false;static vector<float> TB;static vector<float> visBest,visSum;static vector<int> visFr,visA,visB;static int visK=0;
+static map<int,pair<float,float>> GV;static bool visMode=false;static vector<float> TB;static vector<float> visBest,visSum;static vector<int> visFr,visA,visB,visDr;static bool visDib=false; // --dib: una columna mas, en cuantos cuadros se dibujo
+static int visK=0;
 static void rasterVis(const Item&t,int Y0,int Y1,float&mx,double&sm){
   if(t.k==K_GRAD){if(t.blendMode!=0){mx=1;sm=1e6;return;}for(int q=0;q<2;q++){const float*P=t.P;int ia=q?1:0,ib=q?2:1,ic=q?3:2;float x0=P[2*ia],y0=P[2*ia+1],x1=P[2*ib],y1=P[2*ib+1],x2=P[2*ic],y2=P[2*ic+1];int ca=ia&1,cb=ib&1,cc_=ic&1;
       float det=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2);if(fabsf(det)<1e-6f)continue;int ya=max(Y0,(int)ceilf(min(y0,min(y1,y2))-.5f)),yb=min(Y1-1,(int)floorf(max(y0,max(y1,y2))-.5f));
@@ -299,8 +310,8 @@ static void rasterVis(const Item&t,int Y0,int Y1,float&mx,double&sm){
 }
 static void visPass(){if((int)TB.size()!=W*H)TB.resize(W*H);fill(TB.begin(),TB.end(),1.f);int nb=24;atomic<int> nx{0};int N=items.size();vector<vector<float>> M(nb);vector<vector<double>> S(nb);
   auto wk=[&]{int b;while((b=nx++)<nb){M[b].assign(N,0);S[b].assign(N,0);int y0=b*H/nb,y1=(b+1)*H/nb;for(int i=N-1;i>=0;i--){auto&t=items[i];if(t.y1<y0-1||t.y0>y1+1)continue;rasterVis(t,y0,y1,M[b][i],S[b][i]);}}};vector<thread> th;int NT=max(1u,thread::hardware_concurrency());for(int i=0;i<NT;i++)th.emplace_back(wk);for(auto&t:th)t.join();
-  if(visBest.size()!=O.size()){visBest.assign(O.size(),0);visSum.assign(O.size(),0);visFr.assign(O.size(),0);visA.assign(O.size(),-1);visB.assign(O.size(),-1);}
-  for(int i=0;i<N;i++){int k=items[i].objIdx;if(k<=-1000){float m=0;double q=0;for(int b=0;b<nb;b++){m=max(m,M[b][i]);q+=S[b][i];}auto&gv=GV[-1000-k];gv.first=max(gv.first,m);gv.second=max(gv.second,(float)q);continue;}if(k<0)continue;float m=0;double q=0;for(int b=0;b<nb;b++){m=max(m,M[b][i]);q+=S[b][i];}visBest[k]=max(visBest[k],m);visSum[k]=max(visSum[k],(float)q);if(m>.012f){visFr[k]++;if(visA[k]<0)visA[k]=visK;visB[k]=visK;}}visK++;}
+  if(visBest.size()!=O.size()){visBest.assign(O.size(),0);visSum.assign(O.size(),0);visFr.assign(O.size(),0);visDr.assign(O.size(),0);visA.assign(O.size(),-1);visB.assign(O.size(),-1);}
+  for(int i=0;i<N;i++){int k=items[i].objIdx;if(k<=-1000){float m=0;double q=0;for(int b=0;b<nb;b++){m=max(m,M[b][i]);q+=S[b][i];}auto&gv=GV[-1000-k];gv.first=max(gv.first,m);gv.second=max(gv.second,(float)q);continue;}if(k<0)continue;visDr[k]++;float m=0;double q=0;for(int b=0;b<nb;b++){m=max(m,M[b][i]);q+=S[b][i];}visBest[k]=max(visBest[k],m);visSum[k]=max(visSum[k],(float)q);if(m>.012f){visFr[k]++;if(visA[k]<0)visA[k]=visK;visB[k]=visK;}}visK++;}
 static vector<int> layerOrd={-5,-3,-1,1,3,5,7,9,11};
 static bool showCam=false;static bool stats=false;static bool showHit=false,showPlayer=true,noShader=false;static int onlyZL=0;
 static void renderFrame(){items.clear();double sx=shake.dx,sy=shake.dy;VW.cx=cam.x+cam.ox+sx;VW.cy=cam.y+cam.oy+sy;VW.k=H/320.f*cam.zoom;VW.cs=cosf(-cam.rot*PI/180);VW.sn=sinf(-cam.rot*PI/180);
@@ -309,13 +320,17 @@ static void renderFrame(){items.clear();double sx=shake.dx,sy=shake.dy;VW.cx=cam
   for(int g:touched)grpPulse[g].clear();touched.clear();
   auto pint=[&](const Pulse&p){if(p.el<p.fi)return p.el/p.fi;if(p.el<p.fi+p.ho)return 1.f;return p.fo>0?1-(p.el-p.fi-p.ho)/p.fo:0.f;};
   for(auto&p:pu){if(p.grp){if(p.tgt>0&&p.tgt<=10000){if(grpPulse[p.tgt].empty())touched.push_back(p.tgt);grpPulse[p.tgt].push_back(&p);}}else if(p.tgt>0&&p.tgt<1200){auto&c=CH[p.tgt];float k=pint(p);RGB to=p.c;if(p.useHSV){RGB b=p.copy>0?CH[p.copy].cur:c.cur;to=p.h.on?applyHSV(b,p.h):b;}c.cur={c.cur.r+(to.r-c.cur.r)*k,c.cur.g+(to.g-c.cur.g)*k,c.cur.b+(to.b-c.cur.b)*k};}}
+  {double hw=W*.5/VW.k,hh=H*.5/VW.k,c=fabs(VW.cs),s=fabs(VW.sn),bx=hw*c+hh*s,by=hw*s+hh*c;
+   for(auto&q:KY){q.on=false;if(!q.lio)continue;long best=1L<<62;int bi=0;for(auto&e:q.m){double x,y,rx,ry;if(e.first<0){auto&t=TR[-1-e.first];x=t.x;y=t.y;rx=ry=15;}else{const Obj&o=O[e.first];bool off=false;for(int g:o.g)if(gOff[g]){off=true;break;}if(off)continue;x=o.x;y=o.y;float w=(o.s?o.s->w:30)*fabsf(o.sx)*.5f,h=(o.s?o.s->h:30)*fabsf(o.sy)*.5f,a=o.rx*PI/180;rx=w*fabsf(cosf(a))+h*fabsf(sinf(a));ry=w*fabsf(sinf(a))+h*fabsf(cosf(a));}
+      if(fabs(x-VW.cx)>bx+rx||fabs(y-VW.cy)>by+ry)continue;long sx=(long)floor(max(0.,x)/100),sy=(long)floor(max(0.,y)/100);long o=((sx*2000+sy)<<24)+e.second;if(o<best){best=o;bi=e.first;}}
+    if(best==1L<<62)continue;q.on=true;if(bi<0){q.c={1,1,1};q.op=1;}else{const Obj&o=O[bi];const Chan&c=CH[o.c1>0&&o.c1<1200?o.c1:1004];q.c=o.h1.on?applyHSV(c.cur,o.h1):c.cur;q.op=c.curop;}}}
   RGB bg=CH[1000].cur;for(int i=0;i<W*H;i++){FB[3*i]=bg.r;FB[3*i+1]=bg.g;FB[3*i+2]=bg.b;}
   static vector<vector<int>> buck;buck.assign(18,{});
-  for(int i:sorted_){const Obj&o=O[i];if(o.hide&&!showHit)continue;if(!o.s||o.s->k==K_NONE)continue;if(onlyZL&&o.zl!=onlyZL)continue;float a=1;bool off=false;for(int g:o.g){if(gOff[g]){off=true;break;}a*=gAlpha[g];if(a<.003f){off=true;break;}}if(off)continue;const Chan&c=CH[o.c1>0&&o.c1<1200?o.c1:1004];if(a*c.curop<.003f&&!(o.hide))continue;int li=0;while(li<9&&layerOrd[li]!=o.zl)li++;if(li==9)li=5;buck[li*2+(c.blend&&!(o.s&&!o.s->tint)?0:1)].push_back(i);}
+  for(int i:sorted_){const Obj&o=O[i];if(o.hide&&!showHit)continue;if(!o.s||o.s->k==K_NONE)continue;if(onlyZL&&o.zl!=onlyZL)continue;float a=1;bool off=false;for(int g:o.g){if(gOff[g]){off=true;break;}a*=gAlpha[g];if(a<.003f){off=true;break;}}if(off)continue;const Chan&c=CH[o.c1>0&&o.c1<1200?o.c1:1004];if(a*(KY[o.key].on?KY[o.key].op:c.curop)<.003f&&!(o.hide))continue;int li=0;while(li<9&&layerOrd[li]!=o.zl)li++;if(li==9)li=5;buck[li*2+((c.blend||(o.c1>=1005&&o.c1<=1007))&&!(o.s&&!o.s->tint)?0:1)].push_back(i);}
   vector<Grad*> gs;for(auto&g:grads)gs.push_back(&g);stable_sort(gs.begin(),gs.end(),[](Grad*a,Grad*b){return a->zo!=b->zo?a->zo<b->zo:a->ord<b->ord;});
   auto emitGrad=[&](int layer){for(Grad*g:gs)if(g->layer==layer){float a=1;bool off=false;for(int q:g->gr){if(gOff[q])off=true;a*=gAlpha[q];}if(off||a<.003f)continue;Item t;t.k=K_GRAD;bool ok=true;for(int j=0;j<4;j++){const Obj*r=refObj(g->g[j]);if(!r){ok=false;break;}w2s(r->x,r->y,t.P[2*j],t.P[2*j+1]);}if(!ok)continue;const Chan&A=CH[min(1199,max(1,g->c1))],&B=CH[min(1199,max(1,g->c2))];t.col=g->h1.on?applyHSV(A.cur,g->h1):A.cur;t.c2=g->h2.on?applyHSV(B.cur,g->h2):B.cur;t.al=A.curop*a;t.al2=B.curop*a;t.blendMode=g->blend;t.add=false;t.objIdx=-1000-g->id;t.y0=min(min(t.P[1],t.P[3]),min(t.P[5],t.P[7]));t.y1=max(max(t.P[1],t.P[3]),max(t.P[5],t.P[7]));items.push_back(t);}};
   emitGrad(1);emitGrad(2);
-  for(int li=0;li<9;li++){for(int b=0;b<2;b++)for(int i:buck[li*2+b]){const Obj&o=O[i];float a=1;for(int g:o.g)a*=gAlpha[g];int ci=o.c1>0&&o.c1<1200?o.c1:1004;const Chan&c=CH[ci];RGB col=o.s->tint?c.cur:o.s->fix;float al=a*(o.s->tint?c.curop:1);if(o.h1.on&&o.s->tint)col=applyHSV(col,o.h1);
+  for(int li=0;li<9;li++){for(int b=0;b<2;b++)for(int i:buck[li*2+b]){const Obj&o=O[i];float a=1;for(int g:o.g)a*=gAlpha[g];int ci=o.c1>0&&o.c1<1200?o.c1:1004;const Chan&c=CH[ci];RGB col=o.s->tint?c.cur:o.s->fix;float al=a*(o.s->tint?c.curop:1);if(o.h1.on&&o.s->tint)col=applyHSV(col,o.h1);if(KY[o.key].on&&o.s->tint){col=KY[o.key].c;al=a*KY[o.key].op;}
       for(int g:o.g)for(Pulse*p:grpPulse[g]){if(p->detOnly)continue;float k=pint(*p);RGB to=p->c;if(p->useHSV){RGB bs=p->copy>0?CH[p->copy].cur:col;to=p->h.on?applyHSV(bs,p->h):bs;}col={col.r+(to.r-col.r)*k,col.g+(to.g-col.g)*k,col.b+(to.b-col.b)*k};}
       if(o.hide&&showHit){if(al<.02f)al=.6f;}
       addItem(o,al,col,b==0);}
@@ -336,7 +351,7 @@ static void shaders(){if(noShader)return;float asp=(float)W/H;float pX,pY;w2s(px
   float inv=shd.vinv,gr=shd.vgray,sp=shd.vsep;if(inv>.001f||gr>.001f||sp>.001f)par([&](int a,int b){for(int i=a*W;i<b*W;i++){float*p=&FB[i*3];if(gr>.001f){float l=.299f*p[0]+.587f*p[1]+.114f*p[2];for(int c=0;c<3;c++)p[c]+=(l-p[c])*gr;}if(sp>.001f){float l=.299f*p[0]+.587f*p[1]+.114f*p[2];float q[3]={min(1.f,l*1.2f),l*.95f,l*.7f};for(int c=0;c<3;c++)p[c]+=(q[c]-p[c])*sp;}if(inv>.001f)for(int c=0;c<3;c++)p[c]+=(1-2*p[c])*inv;}});
 }
 static string visOut;
-int main(int argc,char**argv){string lvl,shp="shapes.txt",out="-",times,dump;float t0=0,t1=1,fps=30;for(int i=1;i<argc;i++){string a=argv[i];auto nx=[&]{return string(argv[++i]);};if(a=="--level")lvl=nx();else if(a=="--shapes")shp=nx();else if(a=="--t0")t0=stof(nx());else if(a=="--t1")t1=stof(nx());else if(a=="--fps")fps=stof(nx());else if(a=="--w")W=stoi(nx());else if(a=="--h")H=stoi(nx());else if(a=="--out")out=nx();else if(a=="--times")times=nx();else if(a=="--hit")showHit=true;else if(a=="--stats")stats=true;else if(a=="--noshader")noShader=true;else if(a=="--path"){ifstream f(nx());double x,y;while(f>>x>>y)pathXY.push_back({x,y});}else if(a=="--texel")TEXEL=stof(nx());else if(a=="--zl")onlyZL=stoi(nx());else if(a=="--dump")dump=nx();else if(a=="--cam")showCam=true;else if(a=="--vis"){visMode=true;visOut=nx();}}
+int main(int argc,char**argv){string lvl,shp="shapes.txt",out="-",times,dump;float t0=0,t1=1,fps=30;for(int i=1;i<argc;i++){string a=argv[i];auto nx=[&]{return string(argv[++i]);};if(a=="--dib")visDib=true;else if(a=="--level")lvl=nx();else if(a=="--shapes")shp=nx();else if(a=="--t0")t0=stof(nx());else if(a=="--t1")t1=stof(nx());else if(a=="--fps")fps=stof(nx());else if(a=="--w")W=stoi(nx());else if(a=="--h")H=stoi(nx());else if(a=="--out")out=nx();else if(a=="--times")times=nx();else if(a=="--hit")showHit=true;else if(a=="--stats")stats=true;else if(a=="--noshader")noShader=true;else if(a=="--path"){ifstream f(nx());double x,y;while(f>>x>>y)pathXY.push_back({x,y});}else if(a=="--texel")TEXEL=stof(nx());else if(a=="--zl")onlyZL=stoi(nx());else if(a=="--dump")dump=nx();else if(a=="--cam")showCam=true;else if(a=="--vis"){visMode=true;visOut=nx();}}
   buildTex();loadShapes(shp.c_str());loadLevel(lvl.c_str());FB.resize(W*H*3);vel=v0;cam.x=0;cam.y=150;
   sorted_.resize(O.size());for(size_t i=0;i<O.size();i++)sorted_[i]=i;stable_sort(sorted_.begin(),sorted_.end(),[](int a,int b){return O[a].zo<O[b].zo;});
   vector<float> ts;if(!times.empty()){istringstream s(times);string q;while(getline(s,q,','))ts.push_back(stof(q));}else for(int i=0;;i++){float t=t0+i/fps;if(t>=t1-1e-6f)break;ts.push_back(t);}
@@ -344,5 +359,5 @@ int main(int argc,char**argv){string lvl,shp="shapes.txt",out="-",times,dump;flo
   px=-1e-6;step(1e-6f);
   for(size_t k=0;k<ts.size();k++){while(st+dt*.5f<ts[k]){step(dt);st+=dt;}if(showCam){printf("%.3f px %.2f cx %.2f cy %.2f z %.4f rot %.3f\n",ts[k],px,cam.x+cam.ox,cam.y+cam.oy,cam.zoom,cam.rot);continue;}renderFrame();mxI=max(mxI,items.size());if(visMode)continue;if(stats){double ar=0,aa=0;int na=0;for(auto&t:items){double w=max(0.f,min((float)W,t.x1)-max(0.f,t.x0)),h=max(0.f,min((float)H,t.y1)-max(0.f,t.y0));if(t.k==K_GRAD){w=W;h=max(0.f,min((float)H,t.y1)-max(0.f,t.y0));}double full=1/max(1e-12,fabs((double)t.a*t.e-(double)t.b*t.d));double bb=(double)(t.x1-t.x0)*(t.y1-t.y0);double z=t.k==K_GRAD?w*h:w*h*min(1.0,full/max(1.0,bb));ar+=z;if(t.add){aa+=z;na++;}}fprintf(stderr,"T %.2f items %zu add %d over %.1f addover %.1f movidos %ld\n",ts[k],items.size(),na,ar/(W*(double)H),aa/(W*(double)H),movedObjs);}movedObjs=0;if(!dump.empty()){FILE*d=fopen((dump+"_"+to_string(k)+".txt").c_str(),"w");for(auto&t:items)if(t.objIdx>=0){const Obj&o=O[t.objIdx];fprintf(d,"%d %d zl%d zo%d c%d a%.3f (%.1f,%.1f) sc(%.3f,%.3f) px[%.0f %.0f %.0f %.0f] rgb(%.2f %.2f %.2f) add%d g",t.objIdx,o.id,o.zl,o.zo,o.c1,t.al,o.x,o.y,o.sx,o.sy,t.x0,t.y0,t.x1,t.y1,t.col.r,t.col.g,t.col.b,t.add);for(int g:o.g)fprintf(d,".%d",g);fprintf(d,"\n");}fclose(d);}
     shaders();for(int i=0;i<W*H*3;i++)buf[i]=(unsigned char)(clamp01(FB[i])*255+.5f);fwrite(buf.data(),1,buf.size(),fo);}
-  if(visMode){FILE*v=fopen(visOut.c_str(),"w");for(size_t i=0;i<O.size();i++)fprintf(v,"%d %d %.4f %.1f %d %.3f %.3f\n",O[i].idx,O[i].id,visBest[i],visSum[i],visFr[i],visA[i]<0?-1:ts[visA[i]],visB[i]<0?-1:ts[visB[i]]);fclose(v);FILE*gg=fopen((visOut+".grad").c_str(),"w");for(auto&q:GV)fprintf(gg,"%d %.4f %.1f\n",q.first,q.second.first,q.second.second);fclose(gg);}
+  if(visMode){FILE*v=fopen(visOut.c_str(),"w");for(size_t i=0;i<O.size();i++)if(visDib)fprintf(v,"%d %d %.4f %.1f %d %d\n",O[i].idx,O[i].id,visBest[i],visSum[i],visFr[i],visDr[i]);else fprintf(v,"%d %d %.4f %.1f %d %.3f %.3f\n",O[i].idx,O[i].id,visBest[i],visSum[i],visFr[i],visA[i]<0?-1:ts[visA[i]],visB[i]<0?-1:ts[visB[i]]);fclose(v);FILE*gg=fopen((visOut+".grad").c_str(),"w");for(auto&q:GV)fprintf(gg,"%d %.4f %.1f\n",q.first,q.second.first,q.second.second);fclose(gg);}
   if(fo!=stdout)fclose(fo);fprintf(stderr,"obj %zu trig %zu px %.1f max items %zu cmds %zu\n",O.size(),TR.size(),px,mxI,cm.size());for(auto&u:unhandled)fprintf(stderr,"sin manejar %d:%d ",u.first,u.second);fprintf(stderr,"\n");}

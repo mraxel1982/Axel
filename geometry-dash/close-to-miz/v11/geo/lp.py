@@ -111,7 +111,7 @@ def coche_lp(d=1, spin=0.0, steer=0.0, radios=10, sem=2):
         b = np.linspace(0, 2 * math.pi, 7); [C.tri((sg * .46, .305, -2.35), (sg * .46 + .062 * math.cos(t), .305 + .062 * math.sin(t), -2.35), (sg * .46 + .062 * math.cos(v), .305 + .062 * math.sin(v), -2.35), 13, 2, 1) for t, v in zip(b, b[1:])]
     return C.arr()
 def giro_y(P, a, pos=(0, 0, 0)): c, s = math.cos(a), math.sin(a); return np.stack([P[..., 0] * c + P[..., 2] * s, P[..., 1], -P[..., 0] * s + P[..., 2] * c], -1) + np.array(pos)
-def pinta_lp(T, m, g, s, cam, chapa=(.020, .019, .027), faros=1.0, pilotos=1.0, giro=0.0, rojo=1.0, metal=.55, esp=1.0, amb=1.0, min_px=2.0, k=2.0, ruido=.05, sem=3, near=.25, gris=.55, brillo=1.0):
+def pinta_lp(T, m, g, s, cam, chapa=(.020, .019, .027), faros=1.0, pilotos=1.0, giro=0.0, rojo=1.0, metal=.55, esp=1.0, amb=1.0, min_px=2.0, k=2.0, ruido=.05, sem=3, near=.25, gris=.55, brillo=1.0, ventana=None):
     """proyecta, da luz por cara y ordena de lejos a cerca. Devuelve (t2d (n,3,2), color (n,3), material)."""
     c3 = T.mean(1); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(N, axis=1); ok = (ar > 1e-7) & ~(np.isin(s, (1, 2)) & ((N * (cam.p - c3)).sum(1) <= 0) & (m != 9)) & ~((m == 8) & (s == 0) & (cam.p[1] > .16)); N = N / np.maximum(ar, 1e-9)[:, None]; V = cam.p - c3; dv = np.linalg.norm(V, axis=1); V = V / dv[:, None]; nv = (N * V).sum(1)
     cen = np.array([T[:, :, 0].mean(), .5, T[:, :, 2].mean()]); fuera = ((c3 - cen) * N).sum(1) > 0; una = np.isin(m, (3, 7, 6, 12, 10, 13, 8, 9)) | (g > 0) | (s >= 7); cerr = (~una) & (s != 5)
@@ -142,7 +142,7 @@ def pinta_lp(T, m, g, s, cam, chapa=(.020, .019, .027), faros=1.0, pilotos=1.0, 
             ind[j] -= 1
             if ind[j] == 0 and not hecho[j]: heapq.heappush(H, (pr[j], j))
     # quita lo que no se ve
-    lo = T2.reshape(-1, 2).min(0) - 2; hi = T2.reshape(-1, 2).max(0) + 2; W_, H_ = np.ceil((hi - lo) * k).astype(int); im = np.zeros((min(H_, 3000), min(W_, 3000)), np.int32)
+    lo = T2.reshape(-1, 2).min(0) - 2; hi = T2.reshape(-1, 2).max(0) + 2; lo, hi = (lo, hi) if ventana is None else (np.maximum(lo, ventana[:2]), np.minimum(hi, ventana[2:])); W_, H_ = np.ceil((hi - lo) * k).astype(int); im = np.zeros((min(H_, 3000), min(W_, 3000)), np.int32)
     for e, i in enumerate(O): cv2.fillConvexPoly(im, np.round((T2[i] - lo) * k).astype(np.int32), e + 1)
     vis = np.bincount(im.ravel(), minlength=n + 1)[1:]; O = [i for e, i in enumerate(O) if vis[e] >= min_px]; return T2[O], C[I][O], m[I][O]
 def muestra(T2, C, W=480, H=220, k=2, fondo=(.05, .045, .06), cy=0):

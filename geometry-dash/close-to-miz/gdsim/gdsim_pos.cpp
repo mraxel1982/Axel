@@ -114,7 +114,7 @@ static void loadShapes(const char*fn){ifstream f(fn);string ln;while(getline(f,l
   S(35,K_SOLID);C(35,{1,.9f,.1f});S(140,K_SOLID);C(140,{1,.35f,1});S(67,K_SOLID);C(67,{.15f,.8f,1});S(1332,K_SOLID);C(1332,{1,.2f,.15f});
 }
 // ---------- nivel
-struct Obj{int id=0;double x=0,y=0;float rx=0,ry=0,sx=1,sy=1;bool fx=false,fy=false,hide=false;int c1=0,c2=0;HSVm h1,h2;int zl=0,zo=0,idx=0;vector<int>g;const Shape*s=nullptr;bool high=false;bool parent=false;};
+struct Obj{int key=0;int id=0;double x=0,y=0;float rx=0,ry=0,sx=1,sy=1;bool fx=false,fy=false,hide=false;int c1=0,c2=0;HSVm h1,h2;int zl=0,zo=0,idx=0;vector<int>g;const Shape*s=nullptr;bool high=false;bool parent=false;};
 typedef unordered_map<int,string> KV;
 struct Trig{double x,y;int id;int idx;int ord;KV k;vector<int>g;bool spawn=false,touch=false,multi=false,done=false;
   float F_(int a,float d=0)const{auto i=k.find(a);return i==k.end()?d:strtof(i->second.c_str(),nullptr);} int I(int a,int d=0)const{auto i=k.find(a);return i==k.end()?d:atoi(i->second.c_str());} bool has(int a)const{return k.count(a);}};
@@ -124,6 +124,10 @@ static vector<vector<int>> G(10001);static vector<vector<int>> GT(10001);static 
 struct Speed{double x;float v;};static vector<Speed> speeds;static float v0=311.58f;
 static vector<pair<double,double>> pathXY; // trayectoria opcional del jugador (x,y)
 static map<int,string> HD;
+// claves de color: como PlayLayer al crear objetos y en updateVisibility
+struct Clave{bool lio=false;RGB c;float op=1;bool on=false;vector<pair<int,int>> m;map<string,int> s;};static vector<Clave> KY(1);static map<string,int> kDic;static int kSig=1;
+static int claveDe(const string&k155,const string&k156,const string&cs){int q=atoi(k155.c_str());if(q>0){kSig=max(kSig,q);kSig=max(kSig,atoi(k156.c_str()));}else{auto it=kDic.find(cs);if(it!=kDic.end())q=it->second;else{q=kSig++;kDic[cs]=q;}}if((int)KY.size()<=q)KY.resize(q+1);KY[q].s[cs]++;return q;}
+static string claveTxt(int c,const HSVm&h){string s=to_string(c);if(h.on){char b[64];snprintf(b,64,".%.2f %.2f %.2f%d%d",h.h,h.s,h.v,h.sa,h.va);s+=b;}return s;}
 static float spd(int id){switch(id){case 200:return 251.16008f;case 201:return 311.58f;case 202:return 387.42014f;case 203:return 468.f;case 1334:return 576.0002f;}return 0;}
 static void loadLevel(const char*fn){ifstream f(fn);string s((istreambuf_iterator<char>(f)),{});size_t p=0;int n=0;int idx=0;
   while(p<s.size()){size_t e=s.find(';',p);if(e==string::npos)e=s.size();string o=s.substr(p,e-p);p=e+1;if(o.empty())continue;
@@ -137,7 +141,7 @@ static void loadLevel(const char*fn){ifstream f(fn);string s((istreambuf_iterato
     vector<int>g;if(k.count(57)){istringstream gs(k[57]);string t;while(getline(gs,t,'.')){int q=atoi(t.c_str());if(q>0&&q<=10000)g.push_back(q);}}
     double x=k.count(2)?strtod(k[2].c_str(),0):0,y=k.count(3)?strtod(k[3].c_str(),0):0;
     if(spd(id)>0){double hw=id==200?17.5:id==201?16.5:id==202?25.5:id==203?32.5:34.5;speeds.push_back({x-hw+15,spd(id)});}
-    if(trig){Trig t;t.x=x;t.y=y;t.id=id;t.idx=idx++;t.ord=k.count(115)?atoi(k[115].c_str()):0;t.g=g;t.spawn=k.count(62)&&k[62]=="1";t.touch=k.count(11)&&k[11]=="1";t.multi=k.count(87)&&k[87]=="1";t.k=k;for(int q:g)GT[q].push_back(TR.size());TR.push_back(t);continue;}
+    if(trig){Trig t;t.x=x;t.y=y;t.id=id;t.idx=idx++;t.ord=k.count(115)?atoi(k[115].c_str()):0;t.g=g;t.spawn=k.count(62)&&k[62]=="1";t.touch=k.count(11)&&k[11]=="1";t.multi=k.count(87)&&k[87]=="1";t.k=k;for(int q:g)GT[q].push_back(TR.size());{int q=claveDe(k.count(155)?k[155]:"",k.count(156)?k[156]:"",to_string(sh->second.mc));KY[q].m.push_back({-1-(int)TR.size(),t.idx});}TR.push_back(t);continue;}
     Obj b;b.id=id;b.x=x;b.y=y;float r=k.count(6)?strtof(k[6].c_str(),0):0;b.rx=k.count(131)?strtof(k[131].c_str(),0):r;b.ry=k.count(132)?strtof(k[132].c_str(),0):r;
     float s0=k.count(32)?strtof(k[32].c_str(),0):1;b.sx=k.count(128)?strtof(k[128].c_str(),0):s0;b.sy=k.count(129)?strtof(k[129].c_str(),0):s0;
     b.fx=k.count(4)&&k[4]=="1";b.fy=k.count(5)&&k[5]=="1";b.hide=k.count(135)&&k[135]=="1";b.high=k.count(103)&&k[103]=="1";
@@ -145,8 +149,9 @@ static void loadLevel(const char*fn){ifstream f(fn);string s((istreambuf_iterato
     b.c1=k.count(21)?atoi(k[21].c_str()):(S?S->mc:1004);b.c2=k.count(22)?atoi(k[22].c_str()):1;
     if(k.count(41)&&k[41]=="1"&&k.count(43))b.h1=parseHSV(k[43]);if(k.count(42)&&k[42]=="1"&&k.count(44))b.h2=parseHSV(k[44]);
     b.zl=k.count(24)?atoi(k[24].c_str()):0;if(b.zl==0)b.zl=S?S->zl:5;b.zo=k.count(25)?atoi(k[25].c_str()):(S?S->zo:0);
-    b.g=g;b.idx=idx++;int oi=O.size();O.push_back(b);for(int q:g)G[q].push_back(oi);
+    b.g=g;b.idx=idx++;int oi=O.size();b.key=claveDe(k.count(155)?k[155]:"",k.count(156)?k[156]:"",claveTxt(b.c1,b.h1));KY[b.key].m.push_back({oi,b.idx});O.push_back(b);for(int q:g)G[q].push_back(oi);
   }
+  for(auto&q:KY){q.lio=q.s.size()>1;if(!q.lio)q.m.clear();q.s.clear();}
   CH[1010].base={0,0,0};CH[1011].base={1,1,1};CH[1005].base={.1f,.85f,1};CH[1006].base={1,1,1};CH[1007].base={1,1,1};CH[1007].blend=true;if(CH[1004].base.r+CH[1004].base.g+CH[1004].base.b==0)CH[1004].base={1,1,1};
   for(auto&c:CH){c.cur=c.base;c.curop=c.op;}
   sort(speeds.begin(),speeds.end(),[](const Speed&a,const Speed&b){return a.x<b.x;});
@@ -217,14 +222,19 @@ static void fire(const Trig&t){if(grpOff(t.g))return;float dur=max(0.f,t.F_(10,0
    default:unhandled[t.id]++;}
 }
 static bool simTouch=false;static long movedObjs=0;static void moveG(int g,double dx,double dy){if(dx!=0||dy!=0)movedObjs+=G[g].size();for(int i:G[g]){O[i].x+=dx;O[i].y+=dy;}}
+// estirar con centro deforma cada pieza de verdad (tambien las giradas), no solo su ancho y su alto
+static void afin(Obj&o,double kx,double ky){double rx=o.rx*PI/180,ry=o.ry*PI/180;double ax=o.sx*cos(ry)*kx,ay=-o.sx*sin(ry)*ky,bx=o.sy*sin(rx)*kx,by=o.sy*cos(rx)*ky;
+  if(fabs(ry)>1e-7||kx<0||ky<0){double n=atan2(-ay,ax)*180/PI;o.sx=hypot(ax,ay);o.ry+=remainder(n-o.ry,360.0);}else o.sx*=kx;
+  if(fabs(rx)>1e-7||kx<0||ky<0){double n=atan2(bx,by)*180/PI;o.sy=hypot(bx,by);o.rx+=remainder(n-o.rx,360.0);}else o.sy*=ky;}
 static void step(float dt){ppx=px;double adv=vel*dt;px+=adv;while(spp<speeds.size()&&px+15>=speeds[spp].x-15){vel=speeds[spp].v;spp++;}tnow+=dt;
   while(trp<trOrder.size()&&TR[trOrder[trp]].x<=px){auto&t=TR[trOrder[trp]];trp++;if(t.spawn||(t.touch&&!simTouch))continue;fire(t);}
   for(size_t i=0;i<spq.size();){spq[i].t-=dt;if(spq[i].t<=0){int g=spq[i].g;spq.erase(spq.begin()+i);auto L=GT[g];for(int j:L)fire(TR[j]);}else i++;}
   double dpx=px-ppx;
-  for(size_t i=0;i<cm.size();i++){auto&c=cm[i];if(c.dead||c.type==4)continue;c.el+=dt;float u=c.dur>0?c.el/c.dur:1;float f=u>=1?1:ease(c.ez,c.rate,u);
+  static const int ORD[3]={3,2,1};for(int ty:ORD)for(size_t i=0;i<cm.size();i++){auto&c=cm[i];if(c.dead||c.type!=ty)continue;c.el+=dt;  // en cada paso el juego hace primero las escalas, luego los giros, luego los movimientos y al final los que siguen
+float u=c.dur>0?c.el/c.dur:1;float f=u>=1?1:ease(c.ez,c.rate,u);
     if(c.type==1){double dx=c.a*(f-c.prev),dy=c.b*(f-c.prev);if(c.lx){dx=dpx*c.mx;}if(c.ly){dy=0;}moveG(c.tgt,dx,dy);}
     else if(c.type==2){float d=c.a*(f-c.prev);const Obj*r=refObj(c.ref);if(d!=0){double cx=0,cy=0;if(r){cx=r->x;cy=r->y;}double a=-d*PI/180,cs=cos(a),sn=sin(a);for(int j:G[c.tgt]){Obj&o=O[j];if(r){double ax=o.x-cx,ay=o.y-cy;o.x=cx+ax*cs-ay*sn;o.y=cy+ax*sn+ay*cs;}if(!c.lockrot){o.rx+=d;o.ry+=d;}}}}
-    else if(c.type==3){float sx1=1+(c.a-1)*f,sx0=1+(c.a-1)*c.prev,sy1=1+(c.b-1)*f,sy0=1+(c.b-1)*c.prev;if(fabsf(sx0)<1e-5f)sx0=1e-5f;if(fabsf(sy0)<1e-5f)sy0=1e-5f;double kx=sx1/sx0,ky=sy1/sy0;const Obj*r=refObj(c.ref);double cx=0,cy=0;if(r){cx=r->x;cy=r->y;}for(int j:G[c.tgt]){Obj&o=O[j];if(r){o.x=cx+(o.x-cx)*kx;o.y=cy+(o.y-cy)*ky;}if(!c.onlymove){o.sx*=kx;o.sy*=ky;}}}
+    else if(c.type==3){float sx1=1+(c.a-1)*f,sx0=1+(c.a-1)*c.prev,sy1=1+(c.b-1)*f,sy0=1+(c.b-1)*c.prev;if(fabsf(sx0)<1e-5f)sx0=1e-5f;if(fabsf(sy0)<1e-5f)sy0=1e-5f;double kx=sx1/sx0,ky=sy1/sy0;const Obj*r=refObj(c.ref);double cx=0,cy=0;if(r){cx=r->x;cy=r->y;}for(int j:G[c.tgt]){Obj&o=O[j];if(r){o.x=cx+(o.x-cx)*kx;o.y=cy+(o.y-cy)*ky;}if(!c.onlymove){if(r)afin(o,kx,ky);else{o.sx*=kx;o.sy*=ky;}}}}
     c.prev=f;if(u>=1)c.dead=true;}
   for(size_t i=0;i<cm.size();i++){auto&c=cm[i];if(c.dead||c.type!=4)continue;c.el+=dt;const Obj*r=refObj(c.ref);if(r){double dx=(r->x-c.sx0)*c.mx,dy=(r->y-c.sy0)*c.my;c.sx0=r->x;c.sy0=r->y;moveG(c.tgt,dx,dy);}if(c.el>=c.dur)c.dead=true;}
   cm.erase(remove_if(cm.begin(),cm.end(),[](const Cmd&c){return c.dead;}),cm.end());
@@ -284,13 +294,17 @@ static void renderFrame(){items.clear();double sx=shake.dx,sy=shake.dy;VW.cx=cam
   for(int g:touched)grpPulse[g].clear();touched.clear();
   auto pint=[&](const Pulse&p){if(p.el<p.fi)return p.el/p.fi;if(p.el<p.fi+p.ho)return 1.f;return p.fo>0?1-(p.el-p.fi-p.ho)/p.fo:0.f;};
   for(auto&p:pu){if(p.grp){if(p.tgt>0&&p.tgt<=10000){if(grpPulse[p.tgt].empty())touched.push_back(p.tgt);grpPulse[p.tgt].push_back(&p);}}else if(p.tgt>0&&p.tgt<1200){auto&c=CH[p.tgt];float k=pint(p);RGB to=p.c;if(p.useHSV){RGB b=p.copy>0?CH[p.copy].cur:c.cur;to=p.h.on?applyHSV(b,p.h):b;}c.cur={c.cur.r+(to.r-c.cur.r)*k,c.cur.g+(to.g-c.cur.g)*k,c.cur.b+(to.b-c.cur.b)*k};}}
+  {double hw=W*.5/VW.k,hh=H*.5/VW.k,c=fabs(VW.cs),s=fabs(VW.sn),bx=hw*c+hh*s,by=hw*s+hh*c;
+   for(auto&q:KY){q.on=false;if(!q.lio)continue;long best=1L<<62;int bi=0;for(auto&e:q.m){double x,y,rx,ry;if(e.first<0){auto&t=TR[-1-e.first];x=t.x;y=t.y;rx=ry=15;}else{const Obj&o=O[e.first];bool off=false;for(int g:o.g)if(gOff[g]){off=true;break;}if(off)continue;x=o.x;y=o.y;float w=(o.s?o.s->w:30)*fabsf(o.sx)*.5f,h=(o.s?o.s->h:30)*fabsf(o.sy)*.5f,a=o.rx*PI/180;rx=w*fabsf(cosf(a))+h*fabsf(sinf(a));ry=w*fabsf(sinf(a))+h*fabsf(cosf(a));}
+      if(fabs(x-VW.cx)>bx+rx||fabs(y-VW.cy)>by+ry)continue;long sx=(long)floor(max(0.,x)/100),sy=(long)floor(max(0.,y)/100);long o=((sx*2000+sy)<<24)+e.second;if(o<best){best=o;bi=e.first;}}
+    if(best==1L<<62)continue;q.on=true;if(bi<0){q.c={1,1,1};q.op=1;}else{const Obj&o=O[bi];const Chan&c=CH[o.c1>0&&o.c1<1200?o.c1:1004];q.c=o.h1.on?applyHSV(c.cur,o.h1):c.cur;q.op=c.curop;}}}
   RGB bg=CH[1000].cur;for(int i=0;i<W*H;i++){FB[3*i]=bg.r;FB[3*i+1]=bg.g;FB[3*i+2]=bg.b;}
   static vector<vector<int>> buck;buck.assign(18,{});
-  for(int i:sorted_){const Obj&o=O[i];if(o.hide&&!showHit)continue;if(!o.s||o.s->k==K_NONE)continue;if(onlyZL&&o.zl!=onlyZL)continue;float a=1;bool off=false;for(int g:o.g){if(gOff[g]){off=true;break;}a*=gAlpha[g];if(a<.003f){off=true;break;}}if(off)continue;const Chan&c=CH[o.c1>0&&o.c1<1200?o.c1:1004];if(a*c.curop<.003f&&!(o.hide))continue;int li=0;while(li<9&&layerOrd[li]!=o.zl)li++;if(li==9)li=5;buck[li*2+(c.blend&&!(o.s&&!o.s->tint)?0:1)].push_back(i);}
+  for(int i:sorted_){const Obj&o=O[i];if(o.hide&&!showHit)continue;if(!o.s||o.s->k==K_NONE)continue;if(onlyZL&&o.zl!=onlyZL)continue;float a=1;bool off=false;for(int g:o.g){if(gOff[g]){off=true;break;}a*=gAlpha[g];if(a<.003f){off=true;break;}}if(off)continue;const Chan&c=CH[o.c1>0&&o.c1<1200?o.c1:1004];if(a*(KY[o.key].on?KY[o.key].op:c.curop)<.003f&&!(o.hide))continue;int li=0;while(li<9&&layerOrd[li]!=o.zl)li++;if(li==9)li=5;buck[li*2+((c.blend||(o.c1>=1005&&o.c1<=1007))&&!(o.s&&!o.s->tint)?0:1)].push_back(i);}
   vector<Grad*> gs;for(auto&g:grads)gs.push_back(&g);stable_sort(gs.begin(),gs.end(),[](Grad*a,Grad*b){return a->zo!=b->zo?a->zo<b->zo:a->ord<b->ord;});
   auto emitGrad=[&](int layer){for(Grad*g:gs)if(g->layer==layer){float a=1;bool off=false;for(int q:g->gr){if(gOff[q])off=true;a*=gAlpha[q];}if(off||a<.003f)continue;Item t;t.k=K_GRAD;bool ok=true;for(int j=0;j<4;j++){const Obj*r=refObj(g->g[j]);if(!r){ok=false;break;}w2s(r->x,r->y,t.P[2*j],t.P[2*j+1]);}if(!ok)continue;const Chan&A=CH[min(1199,max(1,g->c1))],&B=CH[min(1199,max(1,g->c2))];t.col=g->h1.on?applyHSV(A.cur,g->h1):A.cur;t.c2=g->h2.on?applyHSV(B.cur,g->h2):B.cur;t.al=A.curop*a;t.al2=B.curop*a;t.blendMode=g->blend;t.add=false;t.objIdx=-2;t.y0=min(min(t.P[1],t.P[3]),min(t.P[5],t.P[7]));t.y1=max(max(t.P[1],t.P[3]),max(t.P[5],t.P[7]));items.push_back(t);}};
   emitGrad(1);emitGrad(2);
-  for(int li=0;li<9;li++){for(int b=0;b<2;b++)for(int i:buck[li*2+b]){const Obj&o=O[i];float a=1;for(int g:o.g)a*=gAlpha[g];int ci=o.c1>0&&o.c1<1200?o.c1:1004;const Chan&c=CH[ci];RGB col=o.s->tint?c.cur:o.s->fix;float al=a*(o.s->tint?c.curop:1);if(o.h1.on&&o.s->tint)col=applyHSV(col,o.h1);
+  for(int li=0;li<9;li++){for(int b=0;b<2;b++)for(int i:buck[li*2+b]){const Obj&o=O[i];float a=1;for(int g:o.g)a*=gAlpha[g];int ci=o.c1>0&&o.c1<1200?o.c1:1004;const Chan&c=CH[ci];RGB col=o.s->tint?c.cur:o.s->fix;float al=a*(o.s->tint?c.curop:1);if(o.h1.on&&o.s->tint)col=applyHSV(col,o.h1);if(KY[o.key].on&&o.s->tint){col=KY[o.key].c;al=a*KY[o.key].op;}
       for(int g:o.g)for(Pulse*p:grpPulse[g]){if(p->detOnly)continue;float k=pint(*p);RGB to=p->c;if(p->useHSV){RGB bs=p->copy>0?CH[p->copy].cur:col;to=p->h.on?applyHSV(bs,p->h):bs;}col={col.r+(to.r-col.r)*k,col.g+(to.g-col.g)*k,col.b+(to.b-col.b)*k};}
       if(o.hide&&showHit){if(al<.02f)al=.6f;}
       addItem(o,al,col,b==0);}
