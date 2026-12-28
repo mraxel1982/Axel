@@ -26,8 +26,8 @@ toca nada de lo demás.
 1. Pon el archivo de la versión 9 en `entrada/Close_to_Miz_version_9.gmd`.
 2. Pon las imágenes de referencia en `entrada/ref/<nombre>/000.png`. Los nombres son `p_pista`, `p_calle`, `p_mujer`,
    `p_hoja`, `p_juego`, `g4_corona`, `g6_torre` y `g7_cara`.
-3. `./v12/build.sh` prepara lo necesario la primera vez, genera el nivel, quita lo que nunca se ve, apaga lo que queda
-   tapado en cada toma, ordena los triggers y escribe `salida/Close_to_Miz_version_12.gmd`.
+3. `./v12/build.sh` prepara lo necesario la primera vez, genera el nivel, quita lo que nunca se ve, apaga en cada toma lo
+   que no se alcanza a ver, ordena los triggers y escribe `salida/Close_to_Miz_version_12.gmd`.
 
 Tarda unos cinco minutos la primera vez y unos tres las siguientes. Hace falta `g++`, Python 3 con `numpy` y
 `Pillow`; para las mallas también `opencv` (se puede usar otro Python con `PYTHON=ruta ./v12/build.sh`) y `ffmpeg`

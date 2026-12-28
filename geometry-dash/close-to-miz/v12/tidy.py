@@ -182,19 +182,23 @@ def join(ob, top, mint=.5):
             if P[q].bit_count() < 2: del P[q]
         for x in Tm: add.append({'1': '1268', '2': num(min(f(ob[own[(q, x)][0]], 2) for q in S)), '3': '0', '51': str(g), '155': '1', '36': '1', '20': '3'})
     why['juntados en bloques'] += len(kill) - len(add); return [o for i, o in enumerate(ob) if i not in kill] + add, top
-TAP = json.load(open(VIS + '.tap')) if os.path.exists(VIS + '.tap') else []; TAPA = defaultdict(list)
-for k_, (_, _, _, T_) in enumerate(TAP):
+TAP = json.load(open(VIS + '.tap')) if os.path.exists(VIS + '.tap') else []; TAPA = defaultdict(list); SIGUE = set()
+for k_, (_, _, b_, T_, C_) in enumerate(TAP):
+    q_ = [i_ for i_ in C_ if i_ in V and V[i_][4] <= b_ - .016]                              # las que no se vuelven a ver en todo el nivel
+    if len(q_) > .55 * len(T_): T_ = q_
+    else: SIGUE.add(k_)
     for i_ in T_: TAPA[id(ob[i_])].append(k_)
 def tapadas(ob):
-    """lo que en una toma queda del todo tapado (detras del coche, de la cara, de la rueda) se apaga mientras dura esa toma: el juego deja de pintarlo. 2 triggers por toma."""
+    """lo que en una toma no se alcanza a ver (detras del coche, de la cara, de la rueda) se apaga mientras dura esa toma: el juego deja de pintarlo. Un trigger lo apaga y otro lo
+    vuelve a prender; el segundo sobra si esas piezas ya no se ven en el resto del nivel."""
     N = Counter(); add = []; G = {}
     for o in ob:
         for k in TAPA.get(id(o), ()):
             if o['1'] in DEC_ and len(groups(o)) < 10:
                 if k not in G: G[k] = nuevo()
                 setg(o, groups(o) + [G[k]]); N[k] += 1
-    for k, g in G.items(): n, a, b, _ = TAP[k]; add += [{'1': '1049', '2': num(L.x(t)), '3': '0', '51': str(g), '155': '1', '36': '1', '20': '3', **({'56': '1'} if on else {})} for t, on in ((a + .02, 0), (b - .06, 1))]
-    print('tapadas por toma', {TAP[k][0]: v for k, v in N.items()}); why['toggles de lo tapado'] -= len(add); return ob + add
+    for k, g in G.items(): n, a, b = TAP[k][:3]; add += [{'1': '1049', '2': num(L.x(t)), '3': '0', '51': str(g), '155': '1', '36': '1', '20': '3', **({'56': '1'} if on else {})} for t, on in ((a + .02, 0), (b - .06, 1)) if not on or k in SIGUE]
+    print('apagadas por toma', {TAP[k][0]: N[k] for k in sorted(N)}, '| ya no se prenden', [TAP[k][0] for k in sorted(G) if k not in SIGUE]); why['toggles de lo tapado'] -= len(add); return ob + add
 def guarda(ob):
     """lo que se apaga al inicio solo para prenderse mas tarde: en vez de dos triggers (quitar y poner) espera arriba, fuera de cuadro, y un solo movimiento lo baja a su sitio. Solo adornos, y solo si nada lo gira ni lo escala desde fuera antes de salir."""
     by = defaultdict(list); call = defaultdict(list); tg = defaultdict(list); C = defaultdict(list); raro = set()
