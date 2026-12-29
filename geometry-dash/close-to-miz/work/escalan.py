@@ -1,5 +1,5 @@
 """escalan.py nivel t1,t2.. : que grupos se estan escalando en cada instante, cuantos objetos llevan y cuantos se ven (centro dentro de la vista)."""
-import sys, os; RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [RAIZ + '/v13', RAIZ + '/v11']; A = sys.argv[1:]; sys.argv = ['x']
+import sys, os; RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [RAIZ + '/v14', RAIZ + '/v11']; A = sys.argv[1:]; sys.argv = ['x']
 from core import *
 from collections import defaultdict
 L = Level(A[0]); by = defaultdict(list); call = defaultdict(list); T = []
