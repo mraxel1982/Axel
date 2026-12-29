@@ -1,4 +1,4 @@
-# Close to Miz, versión 14 (Geometry Dash 2.2)
+# Close to Miz, versión 14.1 (Geometry Dash 2.2)
 
 Generador del nivel **Close to Miz**. Toma la versión 9, conserva su recorrido y rehace la parte visual. La versión 14
 vuelve sobre el centro del nivel (83.9–107 s) con lo que se vio al jugar la 13, que ya iba a 120 fps sin caídas:
@@ -11,6 +11,8 @@ vuelve sobre el centro del nivel (83.9–107 s) con lo que se vio al jugar la 13
   chispas y conos que vuelan con tiro parabólico y caen.
 - **Reflejos y sombras calculados**: el asfalto mojado refleja lo que tiene encima, coches incluidos, y las sombras del neón se
   calculan ladrillo por ladrillo.
+
+La 14.1 es la misma 14 con la calle más ligera: se ve igual con 22 % menos piezas a la vez.
 
 Todo sigue el ritmo de la canción (126 BPM). Lo que se toca (bloques, pinchos, orbes, monedas) es igual que en la 13. El
 resto del nivel es el de la versión 11, salvo el fondo de 131.4–133.3 s, que recuerda la carrera.
@@ -32,8 +34,8 @@ toca nada de lo demás.
 3. Pon las de la calle y la del coche en `entrada/ref14/`: `r1_parque.jpg`, `r2_callejon.jpg`, `r3_metro.jpg`,
    `r4_puente.jpg`, `r5_cruce.jpg`, `r6_viaducto.jpg` y `carro.png`.
 4. `./v14/build.sh` prepara lo necesario la primera vez (compila el simulador, hace las mallas de los coches y convierte las
-   imágenes en piezas), genera el nivel, quita lo que nunca se ve, apaga en cada toma lo que no se alcanza a ver, marca el
-   poco detalle, ordena los triggers y escribe `salida/Close_to_Miz_version_14.gmd`.
+   imágenes en piezas), genera el nivel, quita lo que nunca se ve, apaga en cada toma lo que no se alcanza a ver, aligera la
+   calle, marca el poco detalle, ordena los triggers y escribe `salida/Close_to_Miz_version_14.1.gmd`.
 
 La primera vez tarda unos diez minutos; las siguientes, unos cuatro. Hace falta `g++`, Python 3 con `numpy` y `Pillow`;
 para las mallas y las imágenes también `opencv`, `shapely` y `scipy` (se puede usar otro Python con
@@ -89,27 +91,45 @@ decorado, porque los escenarios seguían a la cámara y crecían con ella. Desde
 - casi todo lo que crece se actualiza 60 veces por segundo, no 240 (`golpes` en `noche.py`);
 - lo que parpadea cambia de transparencia, no se quita y se pone: así el juego no tiene que rehacer la lista de dibujo.
 
-| Trabajo por paso | 12.1 | 13 | 14 | 14 con poco detalle |
-|---|---|---|---|---|
-| Calle (83.9–91.4 s) | 7 683 | 2 888 | 1 183 | 740 |
-| Cinemática (91.4–106.1 s) | 35 395 | 1 850 | 2 770 | 2 059 |
-| Vidrio (106.1–107.4 s) | 12 406 | 6 740 | 6 813 | 6 448 |
-| Recuerdo de la carrera (131.4–133.3 s) | 17 674 | 1 695 | 1 704 | 1 596 |
+La 14.1 aligera además la calle de la 14 (`v14/asoma.py`), que tenía el doble de piezas a la vez que la de la 13:
 
-| Milisegundos por cuadro | 12.1 | 13 | 14 | 14 con poco detalle |
-|---|---|---|---|---|
-| Calle | 15.3 | 12.2 | 13.6 | 11.5 |
-| Cinemática | 23.9 | 11.9 | 13.0 | 11.2 |
-| Vidrio | 14.6 | 12.9 | 12.9 | 12.6 |
-| Recuerdo de la carrera | 16.7 | 10.5 | 10.5 | 9.8 |
+- **Quita las piezas que no se notan.** `gdsim_visg --poda` calcula, cuadro por cuadro, cuánto cambiaría la imagen sin cada
+  pieza de los fondos y quita las 7 300 que menos, sin dejar que se junten cambios en un mismo cuadrito. Luego lo repasa con
+  el triple de cuadros y devuelve las que hacían falta. Los bloques, los pinchos, la gente, los coches, la lluvia y los
+  arbustos del frente no entran. Aparte se van unas 800 que se dibujaban sin llegar a asomar.
+- **Prende cada pieza solo mientras se ve.** Las que no se ven toda la calle van en 170 grupos, cada uno con las que
+  asoman más o menos a la vez, sin juntar cosas de un lugar con las del siguiente.
+- **Reparte el orden de pintado en cuatro capas.** El juego lleva una lista de dibujo por capa y, cuando entra una pieza,
+  repasa las que van después de ella en su lista; casi toda la calle estaba en una sola. Quien tapa a quien no cambia.
+- **Un solo *enlace de vista* por pieza.** El trigger 3662 hace que todas las piezas de un grupo entren y salgan juntas de la
+  pantalla. En el simulador, con dos a la vez uno mete la pieza y el otro la saca en cada cuadro.
+
+| Trabajo por paso | 12.1 | 13 | 14 | 14.1 | 14.1 con poco detalle |
+|---|---|---|---|---|---|
+| Calle (83.9–91.4 s) | 7 683 | 2 888 | 1 183 | 1 130 | 729 |
+| Cinemática (91.4–106.1 s) | 35 395 | 1 850 | 2 770 | 2 769 | 2 058 |
+| Vidrio (106.1–107.4 s) | 12 406 | 6 740 | 6 813 | 6 813 | 6 448 |
+| Recuerdo de la carrera (131.4–133.3 s) | 17 674 | 1 695 | 1 704 | 1 704 | 1 596 |
+
+| Milisegundos por cuadro | 12.1 | 13 | 14 | 14.1 | 14.1 con poco detalle |
+|---|---|---|---|---|---|
+| Calle | 15.3 | 12.2 | 13.6 | 12.7 | 11.2 |
+| Cinemática | 23.9 | 11.9 | 13.0 | 13.0 | 11.2 |
+| Vidrio | 14.6 | 12.9 | 12.9 | 12.9 | 12.6 |
+| Recuerdo de la carrera | 16.7 | 10.5 | 10.5 | 10.5 | 9.8 |
+
+| Piezas activas en la calle | 12.1 | 13 | 14 | 14.1 | 14.1 con poco detalle |
+|---|---|---|---|---|---|
+| De media | 4 740 | 5 562 | 11 432 | 8 970 | 5 812 |
+| La vez que más | 4 958 | 6 080 | 13 041 | 10 299 | 6 626 |
 
 El trabajo por paso son las piezas que se recolocan en cada paso (crecer cuenta 3.8, girar 1.4 y seguir 0.6). Los
 milisegundos salen de un modelo ajustado con capturas del juego real; sirven para comparar, no como promesa: la 13 tenía 11.9
-de media en la cinemática y en el celular donde se probó fue a 120 fps estables. La 14 pone más piezas a la vista (en la
-calle, 11 432 activas contra 5 562), pero las capas de la calle avanzan con triggers Move, que se recolocan una vez por cuadro y
-no en cada paso. El nivel completo tiene 207 649 objetos y 22 746 triggers (la 13, 170 804 y 20 301).
+de media en la cinemática y en el celular donde se probó fue a 120 fps estables. La calle de la 14 pone más piezas a la vista,
+pero sus capas avanzan con triggers Move, que se recolocan una vez por cuadro y no en cada paso. El nivel completo tiene
+203 504 objetos y 22 768 triggers (la 14, 207 649 y 22 746; la 13, 170 804 y 20 301).
 
-**Modo de poco detalle.** `poco.py` marca como alto detalle (clave 103) unas 40 900 piezas: brillos suaves, hojas, gotas,
+**Modo de poco detalle.** `poco.py` marca como alto detalle (clave 103) unas 37 500 piezas: brillos suaves, hojas, gotas,
 nubes, algunos reflejos, la mitad del humo y las piezas más pequeñas y tenues. Con la opción *Low Detail Mode* del juego (en
 la página del nivel, botón del engrane) esas piezas ni se crean. No toca nada de lo que se juega, los coches, los personajes
 ni la carretera.
@@ -123,7 +143,7 @@ Guías que se siguieron: [modo de poco detalle](https://www.gdcreatorschool.com/
 
 | Carpeta | Contenido |
 |---|---|
-| `v14/` | Lo nuevo y lo que cambia respecto a la v11 (el resto se toma de `../v11`): la calle (`previa.py`, `calle14.py`, `juego14.py`, `vida14.py` y las piezas sueltas de `calle*.py`), la cinemática (`guion.py` con la lista de tomas y cámaras, `cinema.py`, `heroe.py`, `tomas.py`, `carrera2.py`, `derrape2.py`), el plató y la recta (`plato.py`, `recta.py`, `recta2.py`), física, piso mojado y detalle de los coches (`fuerzas.py`, `mojado.py`, `detalle.py`), personas (`esqueleto.py`), física del cubo (`fisica.py`, `ruta.py`), piezas tapadas (`tapa.py`), poco detalle (`poco.py`) y orden final (`tidy.py`). |
+| `v14/` | Lo nuevo y lo que cambia respecto a la v11 (el resto se toma de `../v11`): la calle (`previa.py`, `calle14.py`, `juego14.py`, `vida14.py` y las piezas sueltas de `calle*.py`), la cinemática (`guion.py` con la lista de tomas y cámaras, `cinema.py`, `heroe.py`, `tomas.py`, `carrera2.py`, `derrape2.py`), el plató y la recta (`plato.py`, `recta.py`, `recta2.py`), física, piso mojado y detalle de los coches (`fuerzas.py`, `mojado.py`, `detalle.py`), personas (`esqueleto.py`), física del cubo (`fisica.py`, `ruta.py`), piezas tapadas (`tapa.py`), la calle pieza por pieza (`asoma.py`), poco detalle (`poco.py`) y orden final (`tidy.py`). |
 | `v14/planos/`, `v14/pinta/` | De imagen a capas y de capas a piezas (`placas.sh` lo hace todo). |
 | `v11/` | El generador anterior: núcleo (`core.py`), dibujo (`prim.py`, `vec.py`), planos y cámara (`shot.py`), partitura de la canción (`song.py`), escenas (`n1.py` a `n11.py`), tramo de noche (`previa.py`), cinemática (`cinema.py`, `cine.py`, `carrera.py`, `vidrio.py`), arreglos de todo el nivel (`global11.py`, `e_g.py`), limpieza y orden de triggers (`tidy.py`) y escritura del `.gmd` (`escribe.py`). |
 | `v11/geo/` | De imagen o modelo 3D a triángulos (`mallas.sh` hace todas las mallas). |

@@ -15,5 +15,6 @@ export AUTOR=$PWD/sal/autor.txt                     # que funcion dibuja cada pi
 QUIEN=sal/quien.json python3 -W ignore gen11.py sal/crudo.txt
 ../v11/vis.sh sal/crudo.txt sal/vis
 python3 tapa.py sal/crudo.txt sal/vis.tap
+python3 asoma.py sal/crudo.txt sal/vis.calle
 python3 -W ignore tidy.py sal/crudo.txt sal/vis sal/v14.txt
-python3 escribe.py sal/v14.txt ../salida/Close_to_Miz_version_14.gmd
+python3 escribe.py sal/v14.txt ../salida/Close_to_Miz_version_14.1.gmd

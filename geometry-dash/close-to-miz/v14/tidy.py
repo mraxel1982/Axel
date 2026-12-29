@@ -377,6 +377,10 @@ def libres(ob):
 def nuevo(): return LIBRES.pop()
 import poco; AU = os.environ.get('AUTOR', ''); R0 = refs(ob); P0 = {gi(o, 51) for o in ob if o.get('11') == '1' and '51' in o}
 if AU: print('poco detalle, piezas:', poco.marca(ob, open(AU).read().split('\n'), V, SC, lambda o: not R0.isdisjoint(groups(o)) or not P0.isdisjoint(groups(o)), DEC_))
+CA = VIS + '.calle'
+if AU and os.path.exists(CA) and 'calle' not in SIN:                                             # la calle: cada pieza prendida solo mientras se ve (asoma.py)
+    import asoma; libres(ob); QN = json.load(open(os.path.join(os.path.dirname(VIS), 'quien.json')))
+    ob = asoma.aplica(ob, json.load(open(CA)), V, open(AU).read().split('\n'), num, L.x, L.t, groups, setg, nuevo, DEC_, lambda o: not R0.isdisjoint(groups(o)) or not P0.isdisjoint(groups(o)), {int(g) for g, a in QN.items() if a.split('<')[0] == 'trozo'}, why)
 ob = gradients(ob); ob = basics(ob, vis); ob = clean(ob, vis); sueltos(ob); gemelos(ob); libres(ob); top = 0; print('grupos libres', len(LIBRES))
 ob, top = merge(ob, top); ob = guarda(ob) if 'guarda' not in SIN else ob; ob = tapadas(ob); ob = inline(ob); sueltos(ob); libres(ob); print('grupos libres', len(LIBRES))
 for _ in range(2): ob, top = join(ob, top)
