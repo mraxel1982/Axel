@@ -60,8 +60,8 @@ class Plano:
         """grupo que se prende solo mientras el tramo q0..q1 se ve."""
         a, b = s.ventana(q0, q1)
         if b <= a: return None
-        T = s.C.T; g = s.C.L.group()
-        if a > 0: T.toggle(.05, g, False); T.toggle(T0 + a / VX, g, True)
+        a, b = max(s.Da, 96. * (a // 96)), min(FIN, 96. * -(-b // 96)); T = s.C.T; g = s.C.L.group()      # de 96 en 96, como todo lo que se prende en la calle
+        if a > 0: T.toggle(.05, g, False); T.toggle(T0 + a / VX + .006, g, True)
         if b < FIN: T.toggle(T0 + b / VX, g, False)
         s.C.capas.append((g, 2.)); return g
     def pronto(s):
@@ -88,11 +88,11 @@ def cuartos(C, P, parte, semilla):
         h, s, v = colorsys.rgb_to_hsv(*[max(0, min(1, float(q))) for q in p[7:10]])
         if p[0] == 0 and 2.2 < p[3] < 11 and 2.2 < p[4] < 13 and v > .50 and 15 < h * 360 < 62 and s > .15 and r.random() < parte: o[i] = C.vent[r.randrange(5)]
     return o
-def pega(pl, n, zl, z0, dentro=None, ancho=230, poco=.45, tono=None, ch=None, dq=0., gr=None, vent=0.):
+def pega(pl, n, zl, z0, dentro=None, ancho=230, poco=.45, tono=None, ch=None, dq=0., gr=None, vent=0., quita=None):
     """las piezas de una capa n sobre el plano pl (se mueven con el). poco: que parte de las piezas, las que menos se notan, se quita con Poco detalle. dq: corrimiento en pixeles."""
     C = pl.C; P, N = piezas(n); P = P.copy() if dq else P
     if dq: P[:, 1] += dq; t = P[:, 0] == 1; P[t, 3] += dq; P[t, 5] += dq
-    x0, x1, xc = cajas(P); sel = np.ones(len(P), bool) if not dentro else (xc >= dentro[0]) & (xc < dentro[1]); la = Lay(C.L, (0, 0), pl.gr, zl=zl, ch=C.ch); o = np.argsort(P[:, 12]); hd = np.zeros(len(P), bool); hd[o[:int(len(o) * poco)]] = True; la.vivo = C; V = cuartos(C, P, vent, n) if vent else None; a, b = xc[sel].min(), xc[sel].max() + 1e-3; m = max(1, round((b - a) / ancho)) if ancho else 1; n_ = 0
+    x0, x1, xc = cajas(P); sel = np.ones(len(P), bool) if not dentro else (xc >= dentro[0]) & (xc < dentro[1]); sel &= ~quita(xc, np.where(P[:, 0] == 1, (P[:, 2] + P[:, 4] + P[:, 6]) / 3, P[:, 2])) if quita else True; la = Lay(C.L, (0, 0), pl.gr, zl=zl, ch=C.ch); o = np.argsort(P[:, 12]); hd = np.zeros(len(P), bool); hd[o[:int(len(o) * poco)]] = True; la.vivo = C; V = cuartos(C, P, vent, n) if vent else None; a, b = xc[sel].min(), xc[sel].max() + 1e-3; m = max(1, round((b - a) / ancho)) if ancho else 1; n_ = 0
     for i in range(m):
         w = sel & (xc >= a + (b - a) * i / m) & (xc < a + (b - a) * (i + 1) / m)
         if not w.any(): continue
@@ -125,4 +125,3 @@ def noria14(C, k, per, n, zl, hace, y=0):
             D = (q0 + per * (1 + j * n) + 26) / al
             if D > FIN: break
             T.move(T0 + D / VX, pl.g, n * per / E_, 0, 0); j += 1
-def hueco_cerca(n0, n1, k=.31): a = AL(k); return lambda D: (n0 - a * D, n1 - a * D)

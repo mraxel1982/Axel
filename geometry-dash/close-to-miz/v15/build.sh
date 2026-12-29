@@ -16,5 +16,6 @@ QUIEN=sal/quien.json python3 -W ignore gen11.py sal/crudo.txt
 ../v11/vis.sh sal/crudo.txt sal/vis
 python3 tapa.py sal/crudo.txt sal/vis.tap
 python3 asoma.py sal/crudo.txt sal/vis.calle
-python3 -W ignore tidy.py sal/crudo.txt sal/vis sal/v14.txt
-python3 escribe.py sal/v14.txt ../salida/Close_to_Miz_version_14.1.gmd
+python3 -W ignore tidy.py sal/crudo.txt sal/vis sal/v15.txt
+python3 pintado.py sal/v15.txt                      # las capas de pintado de la calle, cortadas por donde menos trabajo dan
+python3 escribe.py sal/v15.txt ../salida/Close_to_Miz_version_15.1.gmd

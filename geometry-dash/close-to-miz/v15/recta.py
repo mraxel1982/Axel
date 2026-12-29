@@ -252,10 +252,10 @@ def reflejos(P):
     for i, x in enumerate((-1.2, 0, 1.2)): P.espejo(x, 19, 4.05, .40, ROV, .42, 4, gr=[P.rojo[i]]); P.espejo(x, 19, 4.05, .46, (.16, .92, .48), .42, 5, gr=[P.verde])                     # semaforo
     for sg in (-1, 1):
         for z, w in ((7.6, .34), (11.2, .32), (15.4, .30)): P.espejo(sg * 6.0, z, 1.5, w, ROV, .42, 5)
-    P.espejo(-9.0, 14.5, 6, .7, ROV, .30, 5); P.espejo(8.6, 14.5, 6, .6, (.95, .88, .84), .30, 5); k = P.piso(26, 5000); x, y0, r = LUNA                                    # la luna: columna ancha de rizos
+    P.espejo(-9.0, 14.5, 6, .7, ROV, .30, 5); P.espejo(8.6, 14.5, 6, .6, (.95, .88, .84), .30, 5); k = P.piso(26, 5000); x, y0, r = LUNA                                    # la luna: columna ancha de hebras
     s.luz(k, x, -46, 66, 60, (.52, .46, .56), .30); s.luz(k, x, -44, 26, 58, (.86, .78, .82), .30); k.z += 1
-    for i in range(34): u = rnd.random() ** .8; w = (3 + 17 * u) * rnd.uniform(.5, 1.2); k.sub(gr=s.rizos[i % 3]).disc(x + rnd.gauss(0, 5 + 13 * u), -3 - 86 * u, w, (1, .95, .92), ry=.32 + 1.2 * u * rnd.uniform(.5, 1), ch=s.ve(rnd.choice((.42, .58, .30))), step=0)
-    for i in range(40): z = 3.6 * (26 / 3.6) ** rnd.random(); X = rnd.uniform(-6, 6); q = P.piso(z, 5500); a, b = P.P(X, 0, z); q.sub(gr=s.rizos[i % 3]).disc(a, b, rnd.uniform(.10, .34) * P.u(z), rnd.choice(((.50, .44, .54), (.62, .54, .62), (.55, .20, .26), (.70, .50, .34))), ry=rnd.uniform(.012, .022) * P.u(z), ch=s.ve(rnd.choice((.30, .42))), step=0)                    # destellos sueltos en lo mojado
+    for i in range(20): u = rnd.random(); k.sub(gr=s.rizos[i % 3]).glow(x + rnd.gauss(0, 5 + 11 * u), -10 - 62 * u, rnd.uniform(1.4, 4.2) * (.7 + u), rnd.uniform(9, 19) * (.7 + .6 * u), (1, .95, .92), ch=s.ve(rnd.choice((.42, .42, .30))), step=0)
+    for i in range(26): z = 3.6 * (26 / 3.6) ** rnd.random(); X = rnd.uniform(-6, 6); q = P.piso(z, 5500); a, b = P.P(X, 0, z); q.sub(gr=s.rizos[i % 3]).glow(a, b, rnd.uniform(.03, .09) * P.u(z), rnd.uniform(.14, .34) * P.u(z), rnd.choice(((.50, .44, .54), (.62, .54, .62), (.55, .20, .26), (.70, .50, .34))), ch=s.ve(rnd.choice((.30, .42))), step=0)                    # destellos sueltos en lo mojado
     s.bucle(BEAT * 1.5, [(BEAT * .5 * i + d, 901, mov_(g, dx, 0, u)) for i, g in enumerate(s.rizos) for d, dx, u in ((0, 2.6, .30), (.31, -4.4, .24), (.56, 1.8, .14))])
 def lluvia(P):
     """dos cortinas de lluvia pegadas a la camara; cada una son las mismas rayas que caen y vuelven a empezar."""

@@ -9,6 +9,10 @@ def viento(s):
     """una rafaga por compas: los racimos altos se mueven mas, y cada hoja tiembla sobre si misma."""
     if hasattr(s, 'vi'): return
     L = s.L; s.vi, s.va, s.hj = [[L.group() for _ in range(3)] for _ in range(3)]; B = BAR
+    if hasattr(s, 'compas'):                                                   # en la calle todo va en la misma vuelta (calle.py)
+        s.compas([(p + d, 901, mov_(s.vi[p], x, y, u, 13)) for p in range(3) for d, x, y, u in ((0, 3.4, -.7, .52), (5, -4.6, .9, .74), (11, 1.2, -.2, .50))])
+        s.compas([(p + d, 901, mov_(s.va[p], x, y, u, 13)) for p in range(3) for d, x, y, u in ((0, 2.6, -.6, .40), (4, -1.9, .4, .44), (8, 1.5, -.4, .34), (11, -2.2, .6, .52))])
+        s.compas([(p + d, 901, mov_(s.hj[p], a * (1, -1, 1)[p], b, u, 13)) for p in range(3) for d, a, b, u in ((0, .8, .45, .20), (2, -.8, -.45, .22))], 4); return
     s.bucle(B, [(.10 * p + d, 901, mov_(s.vi[p], x, y, u, 13)) for p in range(3) for d, x, y, u in ((0, 3.4, -.7, .52), (.54, -4.6, .9, .74), (1.30, 1.2, -.2, .50))])
     s.bucle(B, [(.08 * p + d, 901, mov_(s.va[p], x, y, u, 13)) for p in range(3) for d, x, y, u in ((.04, 2.6, -.6, .40), (.46, -1.9, .4, .44), (.92, 1.5, -.4, .34), (1.28, -2.2, .6, .52))])
     s.bucle(BEAT, [(.05 * p + d, 901, mov_(s.hj[p], a * (1, -1, 1)[p], b, u, 13)) for p in range(3) for d, a, b, u in ((0, .8, .45, .20), (.21, -.8, -.45, .22))])
@@ -44,12 +48,13 @@ def arbol(s, k, x, y, h, rnd, cal=1, tono=1.0, den=1.0, tierra=True, bola=.80):
     s.copas.append((k, x, y, h))
 def caidas(s):
     """hojas que se sueltan: bajan flotando de lado a lado y dando vueltas. Cuatro grupos para todos los arboles."""
-    G = [s.L.group() for _ in range(4)]; P = 2.7; rnd = random.Random(3)
+    G = [s.L.group() for _ in range(4)]; rnd = random.Random(3); u = BAR / 4
     for k, x, y, h in s.copas:
         for i, g in enumerate(G): q = k.sub(gr=g); q.z = k.z + 5; a = rnd.uniform(-.34, .34) * h; o = hoja(q, x + a, y + h * .62, rnd.uniform(3.0, 4.2) * max(.8, h / 110), rnd.uniform(0, 180), rnd.choice(((.42, .27, .09), (.50, .34, .12), (.24, .22, .10))), w=.46); k.z = q.z
     for i, g in enumerate(G):
-        D = 66 + 5 * i; A = 9 + 2 * i; sg = 1 if i % 2 else -1; acts = [(0, 1007, alf_(g, 1, .12)), (0, 901, mov_(g, 0, -D, P - .5, 0)), (P - .5, 1007, alf_(g, 0, .25))]; n = 4; [acts.append((j * (P - .5) / n, 901, mov_(g, sg * A * (1 if j % 2 else -1) * (.5 if j == 0 else 1) - 3, 0, (P - .5) / n, 13))) for j in range(n)]; [acts.append((j * (P - .5) / n, 1346, rot_(g, None, sg * (150 if j % 2 else -70), (P - .5) / n, 13))) for j in range(n)]
-        dx = sum(a[2]['k28'] for a in acts if a[1] == 901 and a[2]['k29'] == 0); acts.append((P - .10, 901, mov_(g, -dx, D, 0, 0))); s.bucle(P, acts, T0 + i * P / 4 - (P if i == 9 else 0)); s.T.alpha(.06, g, 0)
+        D = 44 + 3 * i; A = 9 + 2 * i; sg = 1 if i % 2 else -1; X = [sg * A * (1 if j % 2 else -1) * (.5 if j == 0 else 1) - 3 for j in range(3)]; dx = sum(X)      # baja tres tiempos meciendose, se apaga y vuelve a la copa
+        s.compas([(4 * i + m, t, q) for m, t, q in [(0, 1007, alf_(g, 1, .12)), (0, 901, mov_(g, 0, -D, 3 * u, 0)), (12, 1007, alf_(g, 0, .25)), (15, 901, mov_(g, -dx, D, 0, 0))] + [(4 * j, 901, mov_(g, x, 0, u, 13)) for j, x in enumerate(X)] + [(4 * j, 1346, rot_(g, None, sg * (150 if j % 2 else -70), u, 13)) for j in range(3)]]); s.T.alpha(.06, g, 0)
+        if i: s.T.move(.06, g, dx, -D, 0)                                      # las que empiezan despues pasan primero por su vuelta a la copa
 # ---------------------------------------------------------------- arboles, faroles y sus reflejos
 FAROL = [(-75.7 - 25 + 311.58 * (tq(44, 4 + 8 * n) - T0) / 1.3) for n in range(-2, 9)]   # la cabeza del farol pasa sobre el cubo en los tiempos 2 y 4 de cada compas
 # ---------------------------------------------------------------- clima
@@ -66,4 +71,4 @@ def aves(s):
     """parvada que cruza frente a la luna batiendo las alas."""
     A, B = s.L.group(), s.L.group(); rnd = random.Random(4); k = s.movil(tq(44, 10), tq(47, 0), 330, -330, -3, z=-1000, ky=1.); O = (.030, .037, .050)
     for x, y, e in ((0, 196, 1), (19, 203, .9), (22, 186, .95), (40, 207, .85), (44, 181, .85), (62, 172, .8)): k.disc(x, y, 3.4 * e, O, ry=.95 * e); k.tri((x - 3.0 * e, y + .3 * e), (x - 5.0 * e, y), (x - 3.0 * e, y - .4 * e), O); k.sub(gr=A).disc(x + 1.0 * e, y + 1.9 * e, 4.4 * e, O, ry=.85 * e, rot=66); k.sub(gr=B).disc(x + 1.8 * e, y + 1.8 * e, 4.0 * e, sc(O, 1.5), ry=.75 * e, rot=48)
-    s.bucle(.34, [(0, 1346, rot_(A, None, -92, .19, 13)), (.19, 1346, rot_(A, None, 92, .14, 13)), (.02, 1346, rot_(B, None, -84, .19, 13)), (.21, 1346, rot_(B, None, 84, .12, 13))], tq(44, 10), tq(47, 0)); s.T.move(tq(44, 10), k.gm, 0, 16, 1.6, 13); s.T.move(tq(44, 10) + 1.6, k.gm, 0, -10, 2.0, 13)
+    s.compas([(0, 1346, rot_(A, None, -92, .22, 13)), (2, 1346, rot_(A, None, 92, .21, 13)), (0, 1346, rot_(B, None, -84, .23, 13)), (2, 1346, rot_(B, None, 84, .20, 13))], 4); s.T.move(tq(44, 10), k.gm, 0, 16, 1.6, 13); s.T.move(tq(44, 10) + 1.6, k.gm, 0, -10, 2.0, 13)

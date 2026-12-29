@@ -54,6 +54,7 @@ def refs(it):
         for k in ('71', '395', '203', '204', '205', '206'):
             if k in o: R.add(gi(o, k))
     return R
+GUARDA = set()                                                                 # las piezas de la calle que ya midio asoma.py (se llena mas abajo)
 def clean(ob, vis):
     """vis: indice de objeto -> medida (por identidad)"""
     byg = defaultdict(list)
@@ -70,7 +71,7 @@ def clean(ob, vis):
         if v is None: continue
         b, s, n, a, z = v; gs = set(groups(o))
         if o['1'] not in DEC or gs & R or gs & prot or o.get('135') == '1': continue
-        r = 'pieza que nunca se ve' if b < .012 else 'pieza casi transparente' if b < .035 and s < 25 else 'mota' if s < 3 else None
+        r = 'pieza que nunca se ve' if b < .012 else 'pieza casi transparente' if b < .035 and s < 25 else 'mota' if s < 3 and id(o) not in GUARDA else None
         if r: dead.add(id(o)); why[r] += 1
     while True:
         n1 = len(dead); live = [o for o in ob if id(o) not in dead]; M = defaultdict(list); ch = defaultdict(list); use = defaultdict(float)
@@ -380,7 +381,7 @@ if AU: print('poco detalle, piezas:', poco.marca(ob, open(AU).read().split('\n')
 CA = VIS + '.calle'
 if AU and os.path.exists(CA) and 'calle' not in SIN:                                             # la calle: cada pieza prendida solo mientras se ve (asoma.py)
     import asoma; libres(ob); QN = json.load(open(os.path.join(os.path.dirname(VIS), 'quien.json')))
-    ob = asoma.aplica(ob, json.load(open(CA)), V, open(AU).read().split('\n'), num, L.x, L.t, groups, setg, nuevo, DEC_, lambda o: not R0.isdisjoint(groups(o)) or not P0.isdisjoint(groups(o)), {int(g) for g, a in QN.items() if a.split('<')[0] == 'trozo'}, why)
+    ob = asoma.aplica(ob, json.load(open(CA)), V, open(AU).read().split('\n'), num, L.x, L.t, groups, setg, LIBRES, DEC_, lambda o: not R0.isdisjoint(groups(o)) or not P0.isdisjoint(groups(o)), {int(g) for g, a in QN.items() if a.split('<')[0] in asoma.PONEN}, why); GUARDA |= asoma.GUARDA
 ob = gradients(ob); ob = basics(ob, vis); ob = clean(ob, vis); sueltos(ob); gemelos(ob); libres(ob); top = 0; print('grupos libres', len(LIBRES))
 ob, top = merge(ob, top); ob = guarda(ob) if 'guarda' not in SIN else ob; ob = tapadas(ob); ob = inline(ob); sueltos(ob); libres(ob); print('grupos libres', len(LIBRES))
 for _ in range(2): ob, top = join(ob, top)
@@ -454,3 +455,4 @@ print('poco detalle, triggers:', poco.marca_triggers(ob, tr, groups, gi, refs));
 cell = Counter((int(f(o, 2) // 30), int(f(o, 3) // 30)) for o in L.objs if tr(o)); P = sorted((f(o, 3), f(o, 2)) for o in L.objs if tr(o)); enc = sum(1 for a, b in zip(P, P[1:]) if a[0] == b[0] and b[1] - a[1] < 29.99)
 n1 = Counter(tr(o) for o in L.objs); print('quitado o unido:', dict(why)); print('objetos', N0, '->', len(L.objs), '| triggers', n0[True], '->', n1[True], '| bloques', len(B), 'paquetes', len(big), '| encimados', enc, '| y hasta', max(f(o, 3) for o in L.objs), '| grupos libres', len(LIBRES), '| seg %.1f' % (time.time() - T0))
 assert max(len(groups(o)) for o in L.objs) <= 10; L.save_txt(OUT)
+if 'asoma' in sys.modules: q = {id(o) for o in asoma.CALLE}; json.dump([i for i, o in enumerate(L.objs) if id(o) in q], open(OUT[:-4] + '.calle', 'w'))      # donde quedaron las piezas de la calle: lo usa pintado.py

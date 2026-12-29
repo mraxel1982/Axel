@@ -2,7 +2,7 @@
 import sys, subprocess, importlib, time, numpy as np
 from calle import *
 from PIL import Image
-SIM, TMP = RAIZ + '/gdsim', RAIZ + '/v14/sal'
+SIM, TMP = RAIZ + '/gdsim', RAIZ + '/v15/sal'
 def nivel(fns, extra=()):
     L = Level(); K = {'21', '22'}; P = {'200', '201', '202', '203', '1334'}; cam = {'1913', '1914', '1916', '2015', '2062'}
     L.objs = [o for o in L.objs if o['1'] in P or o['1'] in cam or (o['1'] in ('901', '1347') and o.get('51') in K) or (o['1'] not in TRIG and '21' in o.get('57', '').split('.'))]; sh = Show(L); import previa

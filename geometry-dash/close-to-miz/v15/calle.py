@@ -46,7 +46,8 @@ class Calle:
         q = Tinta(Lay(s.L, (cx - (cx - s.cx0) / Z, cy - (cy - s.cy0) * (1 - ky) + YH - s.cy0), [s.m, g] + list(gr), zl=zl, ch=s.ch), z); q.Z, q.g, q.t = Z, g, (t0, t1); s.capas.append((g, Z)); return q
     def enlaza(s, menos=5, ancho=760):
         """cada casa, arbol o coche entra completo a la pantalla (trigger 3662, enlace de vista): si asoma una pieza de la capa, el juego enciende todas de una vez. Sin esto entran de una en una y cada una obliga a reacomodar las que se pintan despues de ella."""
-        L, D, n = s.L, {}, 0
+        L, D, n = s.L, {}, 0; s.bucles_()
+        if s.__dict__.get('hojas'): from arq15 import junta_planos; junta_planos(s)
         for o in L.new:
             if o['1'] not in TRIG and o.get('135') != '1':
                 for g in o.get('57', '').split('.'): D.setdefault(g, []).append((f(o, 2), f(o, 128, 1) * 15))
@@ -62,8 +63,31 @@ class Calle:
         c = s.L.group(); o = k.la.put(GLOWS, x, y, .05, .05, (0, 0, 0), gr=k.gr + [g for g in gr if g] + [c]); o['135'] = '1'; return c
     def luz(s, k, x, y, rx, ry, c, v=.42, **q): return k.glow(x, y, rx, ry, c, ch=s.ve(v), **q)
     def bucle(s, per, acts, t0=T0, t1=TF):
-        """acts: [(retardo, id, {claves})]. Un solo grupo de triggers que se vuelve a llamar solo."""
-        s.sh.loop(t0 + .01, t1, lambda m: [s.sh.spawned(m, i, dly=round(d, 3), **kv) for d, i, kv in acts], per)
+        """acts: [(retardo, id, {claves})]. Grupo de triggers que se vuelve a llamar solo. Los que duran lo mismo comparten vuelta y retardos (se arman al final, en bucles_)."""
+        s.__dict__.setdefault('vueltas', {}).setdefault((round(per, 3), t0, t1), []).extend(acts)
+    def compas(s, acts, veces=1, puerta=None):
+        """acts: [(semicorchea, id, {claves})]. Lo que se repite en la calle va todo en una sola vuelta de un compas, en las semicorcheas de la cancion: gasta 16 grupos en vez de uno por cada cosa y cada retardo, y todo se mueve a tiempo.
+        veces: cuantas veces por compas. puerta (t0, t1): corre solo entonces (sus triggers estan ademas en un grupo que se prende y se apaga; t0 en un cambio de tiempo)."""
+        Q = s.__dict__.setdefault('compas_', {})
+        for j in range(veces):
+            for m, i, kv in acts: assert m == int(m); Q.setdefault((j * 16 // veces + int(m)) % 16, []).append((i, kv, puerta))
+    def vuelta_(s):
+        Q = s.__dict__.pop('compas_', {}); L, T, sh = s.L, s.T, s.sh; P = {}
+        if not Q: return
+        g = L.group(); t1 = tq(44, 1)                                          # la primera semicorchea ya dentro de la calle; lo que toca en el primer tiempo suena al entrar
+        for m in sorted(Q):
+            d = (m - 1) % 16; u = L.group() if d else g
+            if d: sh.spawned(g, 1268, k51=u, k63=round(d * BAR / 16, 4))
+            for i, kv, p in Q[m]:
+                o = sh.spawned(u, i, **kv)
+                if p and p not in P: h = P[p] = L.group(); T.toggle(.05, h, False); T.toggle(max(T0 - .01, p[0] - .02), h, True); (T.toggle(p[1], h, False) if p[1] < TF else None)
+                if p: o['57'] = f'{u}.{P[p]}'
+            if m == 0: sh.fire(T0 + .004, u)
+        sh.spawned(g, 1268, k51=g, k63=round(BAR, 4)); sh.fire(t1, g); T.toggle(TF, g, False); sh.loops.append(g); print('  calle: compas de', len(Q), 'semicorcheas,', sum(map(len, Q.values())), 'triggers y', len(P), 'puertas')
+    def bucles_(s):
+        s.vuelta_(); V = s.__dict__.pop('vueltas', {})
+        for (per, t0, t1), A in V.items(): s.sh.loop(t0 + .01, t1, lambda m: [s.sh.spawned(m, i, dly=round(round(d * 60) / 60, 3), **kv) for d, i, kv in A], per)
+        print('  calle: bucles', len(V))
 def rot_(g, c, a, d, e=13): return dict(k51=g, **({'k71': c} if c else {}), k68=round(a, 2), k10=round(d, 3), **({'k30': e, 'k85': 2} if e else {}))
 def mov_(g, dx, dy, d, e=13): return dict(k51=g, k28=round(dx, 3), k29=round(dy, 3), k10=round(d, 3), **({'k30': e, 'k85': 2} if e else {}))
 def esc_(g, c, sx, sy, d, e=13, div=False): return dict(k51=g, **({'k71': c} if c else {}), k150=round(sx, 4), k151=round(sy, 4), k10=round(d, 3), **({'k30': e, 'k85': 2} if e else {}), **({'k153': 1, 'k154': 1} if div else {}))

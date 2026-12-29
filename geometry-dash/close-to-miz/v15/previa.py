@@ -1,5 +1,5 @@
 """Justo antes de la cinematica (83.90-91.40 s): el cubo corre de noche por la calle mojada. Aqui estan la camara del tramo, los tintes, la luz de lo que se juega y el anillo de entrada;
-los lugares los dibujan calle14.py, juego14.py y vida14.py."""
+los lugares los dibujan calle15.py y los demas *15.py; lo que se toca, juego14.py."""
 from cine import *
 from carrera import copa, arbol
 import json
@@ -107,7 +107,7 @@ def camara(sh):
         elif (o['1'] == '1913' and 90.20 < t < 90.30) or (o['1'] == '2015' and 83.70 < t < 91.50): fin.add(id(o))
     L.objs[:] = [o for o in L.objs if id(o) not in fin]; T.move(tq(48) + .10, 21, 0, dy, 0); T.at(2015, T0, k68=0, k10=0); T.zoom(90.26, .97, 1.10, 2, 1.5); print('camara: quitados', len(fin), 'bajada', round(dy, 1))
 ORBES = set(range(3783, 3799)) | set(range(3851, 3871)) | set(range(6154, 6159)) | {3879, 3880, 3881, 3882}      # adornos de los orbes viejos, su polvo y el anillo azul de la entrada
-CALLE = ('calle14.fondo', 'calle14.suelo', 'calle14.franja', 'juego14.juego', 'vida14.todo', 'calle14.cuentas')
+CALLE = ('calle15.fondo', 'lejos15.lejos', 'calle15.suelo', 'medio15.medio', 'cruce15.cruce', 'callejon15.callejon', 'muelle15.muelle', 'casas15.cerca15', 'estacion15.estacion', 'reflejos15.reflejos', 'juego14.juego', 'callejon15.portico15', 'vida15.todo', 'calle15.cuentas')
 def tintes(sh):
     """fuera los adornos del juego viejo; quedan dos golpes de luz calida: al cruzar el primer anillo y al cruzar el ultimo."""
     L, T = sh.L, sh.T; xa, xb = L.x(T0) - 60, L.x(TF) + 60; n = len(L.objs)

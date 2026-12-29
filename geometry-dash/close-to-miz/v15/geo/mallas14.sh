@@ -1,5 +1,5 @@
 #!/bin/bash
-# mallas14.sh: las mallas de la v11 con los espejos unidos al coche, mas el reflejo del piso y los detalles (rejillas, luces, placas) sacados del mismo coche 3D. Quedan en v14/malla
+# mallas14.sh: las mallas de la v11 con los espejos unidos al coche, mas el reflejo del piso y los detalles (rejillas, luces, placas) sacados del mismo coche 3D. Quedan en v15/malla
 set -e
 cd "$(dirname "$0")"; mkdir -p ../malla ../sal; PY=${PYTHON:-python3}; test -e ../arte || ln -s ../v11/arte ../arte
 test -f ../../v11/dibujo/ras.so || g++ -O3 -march=native -std=c++17 -shared -fPIC -o ../../v11/dibujo/ras.so ../../v11/dibujo/ras.cpp

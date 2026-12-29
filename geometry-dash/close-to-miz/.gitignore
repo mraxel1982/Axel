@@ -30,9 +30,9 @@ v11/ver/
 v11/malla/ruedas.json
 v11/geo/tri
 *.so
-v14/sal/
-v14/malla/
-v14/placas/
-v14/arte
-v14/planos/*.json
-v14/pinta/pinta
+v15/sal/
+v15/malla/
+v15/placas/
+v15/arte
+v15/planos/*.json
+v15/pinta/pinta

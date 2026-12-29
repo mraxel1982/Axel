@@ -279,7 +279,7 @@ class Plato:
         for X, q in s.W.items(): s.muro_(t, X, q, x, h, d, e, r, oculto)
     # ---- luz en lo mojado
     def espejo(s, x, z, y, w, c, v=.42, n=5, gr=(), y0=0):
-        """una luz a (x, y, z) reflejada en el asfalto mojado: mancha larga y rayitas que tiemblan. w: ancho en metros."""
+        """una luz a (x, y, z) reflejada en el asfalto mojado: mancha larga y hebras verticales que tiemblan. w: ancho en metros."""
         k = s.tinta(z, 1, gr, orden=z); X, a = s.P(x, y0, z); e = s.u(z); b = max(-s.f * (y + s.H) / z, -175); h = a - b; W = max(2.2, w * e); s.v.luz(k, X, a - h * .46, W, h * .60, c, v * .72); s.v.luz(k, X, a - h * .40, W * .42, h * .46, mix(c, (1, 1, 1), .25), v * .60); k.z += 1; rnd = s.rnd
-        for i in range(n): u = (i + rnd.random() * .8) / n; k.sub(gr=s.v.rizos[i % 3]).disc(X + rnd.uniform(-.25, .25) * W, a - h * (.04 + .92 * u), W * rnd.uniform(.40, .85) * (1 - .3 * u), mix(c, (1, 1, 1), .30), ry=max(.32, rnd.uniform(.018, .030) * e * (.6 + u)), ch=s.v.ve(v * (1.05 - .55 * u)), step=0)
+        for i in range(n): u = (i + rnd.random() * .8) / n; k.sub(gr=s.v.rizos[i % 3]).glow(X + rnd.uniform(-.62, .62) * W, a - h * (.12 + .70 * u), max(.55, W * rnd.uniform(.12, .26)), h * rnd.uniform(.14, .28), mix(c, (1, 1, 1), .30), ch=s.v.ve(v * (1.05 - .45 * u)), step=0)
         return k

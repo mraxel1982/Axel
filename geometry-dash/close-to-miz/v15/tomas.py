@@ -31,7 +31,7 @@ def huella(P, k, x0, x1, y, h=12):
 def vetas(P, k, x, y, w, h, c, v=.42, n=5):
     """reflejo de un piloto en lo mojado."""
     s = P.v; s.luz(k, x, y - h * .48, w, h * .62, c, v); s.luz(k, x, y - h * .34, w * .45, h * .46, mix(c, (1, 1, 1), .25), v)
-    for i in range(n): u = (i + P.rnd.random() * .8) / n; k.sub(gr=k.gr + [s.rizos[i % 3]]).disc(x + P.rnd.uniform(-.3, .3) * w, y - h * (.06 + .9 * u), w * P.rnd.uniform(.4, .9), mix(c, (1, 1, 1), .3), ry=max(.35, h * .016), ch=s.ve(v), step=0)
+    for i in range(n): u = (i + P.rnd.random() * .8) / n; k.sub(gr=k.gr + [s.rizos[i % 3]]).glow(x + P.rnd.uniform(-.62, .62) * w, y - h * (.14 + .70 * u), max(.6, w * P.rnd.uniform(.12, .24)), h * P.rnd.uniform(.14, .28), mix(c, (1, 1, 1), .3), ch=s.ve(v), step=0)
 # ---------------------------------------------------------------- 48.0: el coche de frente
 def t_frente(sh):
     """de muy cerca, el faro apagado con gotas de lluvia; la linea de luz se prende por partes, luego el faro, y la camara se aleja hasta ver el coche y la recta."""
@@ -39,7 +39,7 @@ def t_frente(sh):
     fa, pi_ = L.channel(red(.13)), L.channel(red(.9)); dr = [L.channel(red(.12)) for _ in range(5)]; k = P.tinta(z, 4, [g, c], exacto=True, orden=z); tr = lambda Q: np.clip(((Q.mean(1)[:, 0] - ox - 44) / 119 * 5).astype(int), 0, 4)
     estampa(k, 'frente', 'coche', ox, 2 * b - oy, clases={1: pi_, 4: fa, 5: dr[2]}, orden=True, flipy=True, amin=16, gan=.55, sel=lambda Q, c_, l: Q[..., 1].max(1) > b - 88); k.quad((-210, b + 6), (232, b + 6), (232, b - 90), (-210, b - 90), (.028, .024, .034), ch=s.ve(.58)); huella(P, k, -196, 214, b + 8, 16)
     re = L.group(); q = k.sub(gr=k.gr + [re]); q.z = k.z + 1
-    for u, w, h in ((54, 66, 1.0), (206, 15, .8)): s.luz(q, u, b - 26, w * 1.3, 40, (.92, .88, .95), .30); s.luz(q, u, b - 18, w * .8, 30, (.98, .94, 1), .30); [q.sub(gr=q.gr + [s.rizos[i % 3]]).disc(u + rnd.uniform(-.8, .8) * w, b - 6 - 9 * i * h, w * rnd.uniform(.25, .6), (.97, .93, 1), ry=.9, ch=s.ve(.42), step=0) for i in range(6)]
+    for u, w, h in ((54, 66, 1.0), (206, 15, .8)): s.luz(q, u, b - 26, w * 1.3, 40, (.92, .88, .95), .30); s.luz(q, u, b - 18, w * .8, 30, (.98, .94, 1), .30); [q.sub(gr=q.gr + [s.rizos[i % 3]]).glow(u + rnd.uniform(-.9, .9) * w, b - 14 - 6 * i * h, w * rnd.uniform(.05, .12), rnd.uniform(9, 20) * h, (.97, .93, 1), ch=s.ve(.42), step=0) for i in range(6)]
     k.z = q.z; est = lambda Q, c_, l: l != 5
     n0 = k.z; t, col, l = malla_('frente')['coche']; k.z = n0
     for i, (P3, cc, li) in enumerate(zip(t, col, l)):                                        # orden de la malla: de atras hacia adelante
@@ -253,7 +253,7 @@ def t_rueda(sh):
     P = plato1(sh); L, T, s = sh.L, sh.T, P.v; t0, t1 = tq(51, 8), VER; l2, l3 = tq(51, 8), tq(51, 12); numero(sh, P, [P.parte('uno')], '2', -4.72, .06, 5.2, 1.5, l2 + .02, l3, charco=True); numero(sh, P, [P.parte('uno')], '1', -4.72, .06, 5.2, 1.5, l3, t1 + .1, charco=True); [T.toggle(t, P.rojo[i], True) for i, t in ((1, l2), (2, l3))]; k, C = capa1(sh, t0, t1); rnd = random.Random(4); g, cu, br = L.group(), L.group(), L.group(); ox, oy = 6, 2; x, y = 81 + ox, -29.5 + oy; RG = 112; su = y - 106; e = RG / .34
     # el asfalto bajo el coche: sombra que se deshace hacia afuera, la luz del otro lado que se cuela por debajo y brillos largos
     q = k.sub(gr=[g]); s.luz(q, 60, -146, 250, 26, (.004, .003, .006), .76); [s.luz(q, a, b, r, h, (.006, .005, .009), v) for a, b, r, h, v in ((-40, -100, 84, 44, .58), (-80, -74, 70, 26, .42), (-12, -84, 56, 54, .76))]; q.z += 1; q.poly([(-6, -40), (400, -40), (400, -170), (-6, -170)], (.012, .010, .016)); q.lin((160, -170), (400, -170), (160, -96), (.070, .058, .082)); q.z += 1; q.box(180, -101.5, 400, -97, (.22, .15, .20), ch=s.ve(.42)); q.z += 1
-    for i in range(30): a = rnd.uniform(150, 390); b = -99 - 50 * rnd.random() ** 1.4; q.sub(gr=[g, s.rizos[i % 3]]).disc(a, b, rnd.uniform(14, 52) * (.4 + (-b - 90) / 60), rnd.choice(((.40, .060, .11), (.20, .17, .22), (.62, .09, .15), (.32, .27, .34))), ry=rnd.uniform(.5, 1.3), ch=s.ve(rnd.choice((.30, .42, .58))), step=0)
+    for i in range(30): a = rnd.uniform(150, 390); b = -99 - 50 * rnd.random() ** 1.4; q.sub(gr=[g, s.rizos[i % 3]]).glow(a, b, rnd.uniform(4, 11) * (.6 + (-b - 90) / 90), rnd.uniform(7, 17), rnd.choice(((.40, .060, .11), (.20, .17, .22), (.62, .09, .15), (.32, .27, .34))), ch=s.ve(rnd.choice((.30, .42, .58))), step=0)
     k.z = q.z + 1; q = k.sub(gr=[g, cu]); u_ = lambda a, r: (x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))); [q.quad(u_(a, RG - 8), u_(a + 15.4, RG - 8), u_(a + 15.4, RG + 13), u_(a, RG + 13), (.011, .005, .010), step=0) for a in range(-33, 200, 15)]; q.z += 1; estampa(q, 'rueda', 'coche', ox, oy, 1.0, lz=P.lz, sel=lambda Q, c_, l: np.hypot(Q[..., 0].mean(1) - x, Q[..., 1].mean(1) - y) > RG + 1.5); k.z = q.z
     q = k.sub(gr=[g, br]); q.z = k.z + 1; giro = L.group(); caucho(sh, q, x, y, RG, su, g, giro); q.z += 1; llanta(sh, q, x, y, 90, t0, t1, g, P, extra=giro); k.z = q.z + 1
     q = k.sub(gr=[g, cu]); s.luz(q, -158 + ox, 82 + oy, 74, 40, ROV, .42); q.z = k.z + 1; [q.quad((a + ox, 126 + oy + b), (a + 46 + ox, 128 + oy + b), (a + 40 + ox, 121 + oy + b), (a - 4 + ox, 119 + oy + b), (1, .42, .50), ch=s.ve(.30), step=0) for a, b in ((-20, 0), (60, 2), (150, -2), (240, -8))]; k.z = q.z + 1

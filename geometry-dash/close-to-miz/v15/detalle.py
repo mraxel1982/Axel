@@ -73,9 +73,9 @@ def franja_(P, y0, y1, x0=-1e9, x1=1e9):
         if len(P) < 3: return []
     return P
 def columna(s, q, u, y, w, h, c, rnd, n=9):
-    """un faro o un piloto visto en el piso mojado: una estela vertical de luz con el centro casi blanco; el asfalto rugoso la rompe en astillas desiguales, mas anchas y mas separadas cerca de la camara."""
+    """un faro o un piloto visto en el piso mojado: una estela vertical de luz con el centro casi blanco; el asfalto rugoso la corre en hebras verticales desiguales, mas anchas cerca de la camara."""
     s.luz(q, u, y - h * .48, w * 1.7, h * .66, c, .30); s.luz(q, u, y - h * .42, w * .72, h * .60, mix(c, (1, 1, 1), .25), .42); s.luz(q, u, y - h * .30, w * .34, h * .46, mix(c, (1, 1, 1), .7), .58); q.z += 1
-    for i in range(n): v = ((i + rnd.uniform(0, 1)) / n) ** 1.25; r = w * rnd.choice((.16, .28, .45, .80)) * (.6 + .7 * v); q.sub(gr=q.gr + [s.rizos[i % 3]]).disc(u + rnd.uniform(-.55, .55) * w * (.3 + v), y - h * (.02 + .96 * v), r, mix(c, (1, 1, 1), rnd.uniform(.1, .6)), ry=max(.26, r * rnd.uniform(.05, .11)), ch=s.ve((.42, .30, .20)[int(v * 2.99)]), step=0)
+    for i in range(n): v = ((i + rnd.uniform(0, 1)) / n) ** 1.25; r = w * rnd.choice((.07, .10, .15, .21)) * (.7 + .6 * v); q.sub(gr=q.gr + [s.rizos[i % 3]]).glow(u + rnd.uniform(-.75, .75) * w * (.5 + .7 * v), y - h * (.10 + .74 * v), max(.6, r), h * rnd.uniform(.12, .26), mix(c, (1, 1, 1), rnd.uniform(.1, .5)), ch=s.ve((.42, .30, .20)[int(v * 2.99)]), step=0)
     q.z += 1
 def petalo(q, x, y, a, l, w, c, ch, **kw):
     """lengua de fuego suave: una mancha alargada que sale de (x, y) hacia el angulo a."""

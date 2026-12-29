@@ -1,5 +1,5 @@
 """cubo12.py salida.txt fps t0 t1 : recorrido del cubo en la calle (83.90-91.40) y de los dos cubos al salir del vidrio, con la fisica del juego, para dibujarlo en los videos de muestra."""
-import sys, os; RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0]=[RAIZ+'/v14',RAIZ+'/v11']
+import sys, os; RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0]=[RAIZ+'/v15',RAIZ+'/v11']
 from core import Level; from ruta import *
 L=Level(); OUT,FPS,T0,T1=sys.argv[1],float(sys.argv[2]),float(sys.argv[3]),float(sys.argv[4]); r=ruta(L); M=mundo(r); W=[]
 v,ev,tr=corre(M,31940.,840.,r['clics'],r['X'](63.76),suelo=True,traza=True); assert v,ev[-3:]; print('calle: vivo,',len(tr),'pasos'); A=[(L.t(x),x,y,g) for x,y,g in tr]

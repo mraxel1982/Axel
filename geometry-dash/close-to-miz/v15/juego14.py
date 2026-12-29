@@ -12,11 +12,22 @@ class Atras:
     def box(s, a, b, c, d, col, gr=None, **q): return (s.k.sub(gr=gr) if gr else s.k).box(s.X(a), s.Y(b), s.X(c), s.Y(d), col, step=0, **q)
     def tri(s, A, B, C, col, gr=None, **q): return (s.k.sub(gr=gr) if gr else s.k).tri(*[(s.X(x), s.Y(y)) for x, y in (A, B, C)], col, step=0, **q)
 def agua(s, z=-460, gr=None): k = Tinta(Lay(s.L, (0, 0), [s.m], zl=1, ch=s.ch), z); k.gr = list(gr or []); k.Z, k.g, k.t = 1, s.m, (T0, TF); return k
-def astillas(s, k, x, y, w, alto, c, rnd, ch=None, n=6, v=.58, e=1.):
-    """una luz vista en el asfalto mojado: astillas horizontales, mas largas cerca de la luz y mas rotas lejos, que tiemblan por turnos."""
+def completo(s): g = s.L.group(); s.capas.append((g, 'fija')); return [g]          # lo que se dibuje con este grupo entra completo a la pantalla (enlace de vista)
+def columna(s, k, x, y, w, sube, baja, c, rnd, ch=None, v=.58, n=5, halo=.30):
+    """una luz vista en el asfalto mojado: mas fuerte a la altura que le toca (y), estirada hacia abajo, de orillas suaves, con hebras verticales que tiemblan por turnos."""
+    H = sube + baja; b = mix(c, (1, 1, 1), .42); o = lambda v: ch or s.ve(v)
+    s.luz(k, x, y + (sube - baja) * .5, w * 2.1, H * .66, c, halo); k.z += 1; k.glow(x, y + (sube - baja) * .32, w * .86, H * .54, c, ch=s.ve(v), step=0); k.z += 1; k.glow(x, y, w * .36, H * .36, b, ch=o(v), step=0)
+    for i in range(n): u = (i + rnd.random()) / n * 2 - 1; q = k.sub(gr=k.gr + [s.rizos[i % 3]], hd=True if i % 3 == 2 else None); q.z = k.z; q.glow(x + w * u, y + (sube - baja) * .4 + H * rnd.uniform(-.2, .1), rnd.uniform(.9, 1.9), H * rnd.uniform(.20, .40) * (1 - .4 * abs(u)), mix(c, (1, 1, 1), .14), ch=s.ve(.42), step=0)
+def barra_(s, k, x, y, l, c, rnd, ch):
+    """un tubo de neon acostado visto en el asfalto: el agua lo corre hacia abajo, asi que no queda la raya sino una mancha alta y blanda, con hebras verticales de distinto largo que tiemblan por turnos."""
+    s.luz(k, x, y - 6, l * 1.2 + 8, 22, c, .30); k.z += 1; n = max(2, int(round(l / 5))); d = 2 * l / n; m = max(4, int(round(l / 1.9)))
     for i in range(n):
-        u = (i + rnd.uniform(.2, .8)) / n - .5; l = w * (1.05 - 1.3 * abs(u)) * rnd.uniform(.55, 1.05); X = x + rnd.uniform(-.22, .22) * w; Y = y + u * alto; h = rnd.uniform(.45, .95) * e; q = k.sub(gr=[s.rizos[i % 3]]); q.z = k.z
-        q.poly([(X - l, Y), (X - l * .3, Y + h), (X + l * .5, Y + h * .8), (X + l, Y), (X + l * .2, Y - h), (X - l * .5, Y - h * .8)], c, step=0, **(dict(ch=ch) if ch else dict(ch=s.ve(v))))
+        u = -1 + (2 * i + 1) / n; q = k.sub(gr=k.gr + [s.rizos[i % 3]]); q.z = k.z; h = 12.5 * (1.05 - .3 * u * u)
+        q.glow(x + l * u, y - h * .55, d * 1.25, h, c, ch=s.ve(.42), step=0); q.z += 1; q.glow(x + l * u, y - h * .28, d * 1.1, h * .62, c, ch=s.ve(.42), step=0)
+    for i in range(m):
+        u = -1 + 2 * (i + rnd.uniform(.15, .85)) / m; b = 1 - .5 * u * u; h = rnd.uniform(5.5, 13) * b; q = k.sub(gr=k.gr + [s.rizos[(i * 2 + 1) % 3]], hd=True if i % 4 == 3 else None); q.z = k.z + 2
+        q.glow(x + l * u, y - h * .62 + rnd.uniform(-1, 1.6), rnd.uniform(1.1, 2.5), h, mix(c, (1, 1, 1), rnd.uniform(.08, .30)), ch=ch if i % 3 == 1 else s.ve(.58 if i % 3 else .42), step=0)
+    k.z += 2
 def ladrillo(s, k, u, v, y0, y1, c, rnd):
     """un ladrillo: cuerpo, canto de arriba con luz, sombra abajo y a veces una grieta o una esquina rota."""
     z = k.z; k.box(u, y0, v, y1, c, step=0); k.z = z + 1; k.box(u + .3, y1 - .8, v - .3, y1, mas(sc(c, 1.5), (.016, .016, .020)), step=0); k.box(u, y0, v, y0 + (y1 - y0) * .26, sc(c, .74), step=0) if rnd.random() < .55 else None; k.z = z + 2; r = rnd.random()
@@ -64,7 +75,7 @@ def signo(s, M, X, R, y1, W=47):
     s.luz(k, X, (y0 + y1) / 2, W * 1.1, 17, NEO, .30); k.z += 1; h = (y1 - y0) * .72; Y = (y0 + y1) / 2; e = h * .62; V = []
     for i in range(4):
         x = X - W + 17 + 19.6 * i; V.append(x)
-        for d in (-1, 1): P = [(x - h * .50, Y + d * h / 2), (x - h * .50 + e, Y + d * h / 2), (x + e, Y), (x, Y)]; k.quad(*P, (.185, .040, .068), step=0); q = k.sub(); q.z += 1; q.quad(*P, NEO, ch=s.flechas[i], step=0); q.z += 1; q.line(x - h * .50 + e * .55, Y + d * h * .44, x + e * .52, Y + d * .5, 1.1, (1, .52, .58), ch=s.flechas[i], step=0)
+        for d in (-1, 1): P = [(x - h * .50, Y + d * h / 2), (x - h * .50 + e, Y + d * h / 2), (x + e, Y - d * .15), (x, Y - d * .15)]; k.quad(*P, (.185, .040, .068), step=0); q = k.sub(); q.z += 1; q.quad(*P, NEO, ch=s.flechas[i], step=0); q.z += 1; q.line(x - h * .50 + e * .55, Y + d * h * .44, x + e * .52, Y + d * .5, 1.1, (1, .52, .58), ch=s.flechas[i], step=0)
     k.z += 3; [k.disc(X + a * (W + 1.3), y, .55, (.40, .38, .40), step=0) for a in (-1, 1) for y in (y0 + 1.5, y1 - .5)]; M['signo'] = (V, Y, h, e)
 def barrera(s, M, x0, x1, y0, y1):
     """tabla de aviso con franjas rojas y negras."""
@@ -75,21 +86,23 @@ def tubo(s, M, x0, x1, y):
     """tubo que corre al pie del muro y dobla hacia el piso."""
     k = M['k']; k.box(x0, y - 2.3, x1, y + 2.3, (.120, .110, .124)); k.box(x0, y + .7, x1, y + 1.5, (.30, .275, .295), step=1); k.box(x0, y - 2.3, x1, y - 1.2, (.050, .046, .054), step=0); [k.box(x - 1.2, y - 2.9, x + 1.2, y + 2.9, (.165, .150, .168), step=1) for x in (x0 + 14, (x0 + x1) / 2, x1 - 4)]; k.box(x1 - 2.3, M['R'], x1 + 2.3, y, (.105, .096, .110)); k.disc(x1, y, 2.4, (.145, .132, .148)); k.box(x1 - .9, M['R'], x1 - .1, y - 1, (.25, .23, .25))
 def espejo14(s, M, R, rnd):
-    """el muro visto en el asfalto: el cuerpo tapa las luces de atras, y su filo, sus tiras y sus flechas salen rotas en astillas."""
-    f = .90; x0, x1, H = M['x0'], M['x1'], M['yt'] - R; k = agua(s, -462, [M['g']]); n = max(4, int(H * f / 5)); B = min(H * f, 58)
-    for i in range(n): a = R - .6 - B * i / n; d = rnd.uniform(-1, 1) * (1 + 3 * i / n); k.box(x0 + d, a - B / n - .1, x1 + d + rnd.uniform(-1, 1), a, sc((.074, .066, .078), rnd.uniform(.80, 1.22)), ch=s.ve(.76 if i < n * .55 else .58), step=0)
-    k.z += 1
-    for i in range(int((x1 - x0) / 26)): x = rnd.uniform(x0 + 6, x1 - 6); y = R - rnd.uniform(3, B - 2); k.box(x - rnd.uniform(4, 11), y, x + rnd.uniform(4, 11), y + .7, (.155, .145, .165), ch=s.ve(.42), step=0)
-    k.box(x0, R - 1.6, x1, R - .3, (.010, .010, .013), ch=s.ve(.76)); yc = R - H * f
-    for u, v, r in M['S']:
-        a = u
-        while a < v - 4: l = min(rnd.uniform(12, 34), v - a); y = yc + rnd.uniform(-1.6, 1.6); q = k.sub(gr=[s.rizos[int(a) % 3]]); q.z = k.z; q.poly([(a, y), (a + l * .3, y + .8), (a + l * .92, y + .3), (a + l * .6, y - .9)], sc(NEO if r else FIR, .74 if r else .50), ch=s.lz.r if r else s.lz.b, step=0) if y > R - 56 else None; a += l + rnd.uniform(.5, 5)
-        if r: s.luz(k, (u + v) / 2, max(yc, R - 48), (v - u) * .52, 11, NEO, .30)
-    for x, y, l in M['neon']: Y = R - (y - R) * f; s.luz(k, x, max(Y, R - 48), l * 1.7, 15, NEO, .42); k.z += 1; astillas(s, k, x, max(Y, R - 46), l * 1.12, 17, NEO, rnd, s.lz.r, 6); k.z += 1; astillas(s, k, x, max(Y, R - 46), l * .7, 6, (1, .55, .60), rnd, s.lz.r, 2, e=.7)
+    """el muro visto en el asfalto, boca abajo: su cuerpo tapa las luces de atras y acaba en un difuminado; el filo, los tubos y las flechas salen a su altura, corridos hacia abajo."""
+    rnd = random.Random(int(M['x0'] * 3 + M['yt']))                            # su propio azar: el agua no cambia de sitio los tubos del muro
+    f = .90; x0, x1, H = M['x0'], M['x1'], M['yt'] - R; k = agua(s, -462, [M['g']]); B = min(H * f, 58); c = (.070, .063, .075)
+    k.box(x0, R - B * .60, x1, R - .5, c, ch=s.ve(.76), step=0); k.lin((x1, R - B * .60), (x0, R - B * .60), (x1, R - min(B * 1.12, 58)), c, ch=s.ve(.76), step=0); k.z += 1
+    for i in range(int((x1 - x0) / 24)): x = rnd.uniform(x0 + 4, x1 - 4); w = rnd.uniform(1.5, 6); y = rnd.uniform(.35, .95) * B; k.lin((x + w, R - 1.6), (x - w, R - 1.6), (x + w, R - y), (.170, .158, .182) if i % 2 else (.030, .028, .034), ch=s.ve(.30), step=0)      # los ladrillos, corridos
+    k.box(x0, R - 1.6, x1, R - .3, (.010, .010, .013), ch=s.ve(.76), step=0); yc = R - H * f
+    for u, v, r in M['S']:                                                     # el filo de arriba: luz suave, sin raya
+        n = max(1, int(round((v - u) / 25))); d = (v - u) / n; y = max(yc, R - 50); t = sc(NEO, .90) if r else sc(FIR, .56); q0 = .42 if yc > R - 50 else .20
+        for i in range(n): x = u + d * (i + .5); q = k.sub(gr=k.gr + [s.rizos[i % 3]]); q.z = k.z; q.glow(x, y - 1.5 + rnd.uniform(-1.4, 1.4), d * .82, rnd.uniform(6, 9.5), t, ch=s.ve(q0), step=0); q.glow(x + rnd.uniform(-.4, .4) * d, y - 5, rnd.uniform(2, 4.5), rnd.uniform(9, 15), t, ch=s.ve(.30 if q0 > .3 else .20), step=0)
+        if r: s.luz(k, (u + v) / 2, y - 3, (v - u) * .54, 16, NEO, .20)
+    for x, y, l in M['neon']: k.z += 1; barra_(s, k, x, max(R - (y - R) * f, R - 46), l, NEO, rnd, s.lz.r)
     if 'signo' in M:
-        V, Y, h, e = M['signo']; Y = R - (Y - R) * f; s.luz(k, sum(V) / 4, Y, 50, 17, NEO, .30); k.z += 1
-        for i, x in enumerate(V):
-            for j in range(9): u = (j + .5) / 9 * 2 - 1; xx = x - h * .5 * abs(u) + rnd.uniform(-1.3, 1.3) * (1 + .6 * (u < 0)); y = Y + u * h * .62; q = k.sub(gr=[s.rizos[(i + j) % 3]]); q.z = k.z; q.box(xx - .6, y - .62, xx + e + .4, y + .62, sc(NEO, .82), ch=s.flechas[i], step=0)
+        V, Y, h, e = M['signo']; Y = R - (Y - R) * f; k.z += 1; s.luz(k, sum(V) / 4, Y - 3, 52, 20, NEO, .30); k.z += 1; m = 8
+        for i, x in enumerate(V):                                              # cada flecha: la misma forma, en tramos que siguen uno a otro y se ondulan; abajo mas apagada
+            o = rnd.uniform(0, 6); xi = lambda u: x - h * .5 * abs(u) + (.5 + .5 * (1 - u)) * math.sin(u * 6.5 + o); q = k.sub(gr=k.gr + [s.rizos[i % 3]]); q.z = k.z; U = [1 - 2 * j / m for j in range(m + 1)]
+            for a, b in zip(U, U[1:]): q.aff(SOLID, (xi(a) + xi(b) + e) / 2, Y + (a + b) / 2 * h * .66, e, 0, xi(a) - xi(b), (a - b) * h * .66 + .08, sc(NEO, .62 + .22 * (a + b) / 2), ch=s.flechas[i])
+            k.glow(x + e * .5, Y - h * .55, e * 1.1, h * .8, NEO, ch=s.ve(.20), step=0)
 def pinchos14(s, A, P, R):
     """pinchos: filo blanco grueso, centro negro con un poco de luz al pie, su grosor detras y el zigzag roto en el agua."""
     for y in sorted({q[1] for q in P}):
@@ -102,20 +115,29 @@ def pinchos14(s, A, P, R):
             y0 = R - (y - R) * .92
             if y0 < R - 40: continue
             q = agua(s, -440, [gr]); s.luz(q, m, y0 - 9, (g[-1] - g[0]) / 2 + 16, 13, (.62, .62, .70), .12); q.z += 1
-            for x in g:
-                for d in (-1, 1):
-                    for j in range(5): u = (j + rnd.uniform(.15, .55)) / 5; X, Y = x + d * 10 * (1 - u), y0 - .8 - 17.5 * u; p = q.sub(gr=[s.rizos[(j + int(x)) % 3]]); p.z = q.z; p.box(X - rnd.uniform(1.3, 2.7), Y - .5, X + rnd.uniform(1.3, 2.7), Y + .55, (.88, .88, .94), ch=s.ve(.42 if j < 3 else .30), step=0)
+            for x in g:                                                        # el pincho boca abajo: centro oscuro y filo claro que se ondula y se apaga hacia la punta
+                q.tri((x - 9, y0 - .8), (x, y0 - 17.6), (x + 9, y0 - .8), (.030, .029, .036), ch=s.ve(.42), step=0); o = rnd.uniform(0, 6); p = q.sub(gr=q.gr + [s.rizos[int(x) % 3]]); p.z = q.z + 1
+                for d in (-1, 1):                                              # cada filo, corrido hacia abajo por el agua: claro arriba y se deshace solo
+                    A_, B_ = (x + d * 9.2, y0 - .8), (x + .3 * math.sin(o), y0 - 18.4)
+                    for h, v in ((9.5, .42), (4.5, .30), (-2.6, .42)): p.lin(A_, B_, (A_[0], A_[1] - h), (.80, .80, .88), ch=s.ve(v), step=0)
 def pad14(s, k, x, R, t, i):
     """placa de metal en el piso con anillo rojo, columna de luz y chispas que suben. Al pisarla la columna se dispara."""
     L, T = s.L, s.T; g = L.group(); rnd = random.Random(i + 40); k.quad((x - 25, R - 4.6), (x + 25, R - 4.6), (x + 20.5, R + 2.4), (x - 20.5, R + 2.4), (.060, .056, .066)); k.quad((x - 24, R - 3.9), (x + 24, R - 3.9), (x + 20, R + 1.9), (x - 20, R + 1.9), (.150, .140, .158)); k.quad((x - 25, R - 4.6), (x + 25, R - 4.6), (x + 24.6, R - 3.9), (x - 24.6, R - 3.9), (.36, .33, .35)); [k.disc(x + a * b, y, .7, (.42, .39, .41), ry=.36, step=0) for a in (-1, 1) for b, y in ((21.5, R - 3), (18.4, R + 1.2))]
     k.disc(x, R - 1, 17.2, (.030, .026, .032), ry=2.9); k.disc(x, R - .9, 15.8, (.44, .40, .43), ry=2.55); k.disc(x, R - .9, 14.4, (.040, .022, .030), ry=2.2); s.luz(k, x, R - .5, 30, 9, NEO, .58); k.disc(x, R - .8, 12.6, NEO, ry=1.75, ch=s.lz.r); k.disc(x, R - .7, 9.4, (1, .76, .78), ry=1.05, ch=s.lz.r)
     c = s.punto(k, x, R, g); q = k.sub(gr=g); q.z = k.z + 1; q.lin((x - 13, R - .5), (x + 13, R - .5), (x - 13, R + 47), (1, .20, .30), ch=s.ve(.42)); q.lin((x - 7, R - .5), (x + 7, R - .5), (x - 7, R + 34), (1, .46, .52), ch=s.ve(.42)); [q.lin((x + a - .5, R - .5), (x + a + .5, R - .5), (x + a - .5, R + b), (1, .62, .66), ch=s.ve(.42)) for a, b in ((-12.4, 40), (12.4, 44), (-5, 28), (6, 24))]; s.luz(q, x, R + 14, 22, 24, NEO, .30); k.z = q.z + 1
     [k.sub(gr=s.chis[j % 3]).box(x + a - e, R + 3 + b - e, x + a + e, R + 3 + b + e, (1, .60, .64), step=0) for j in range(9) for a, b, e in ((rnd.uniform(-10, 10), rnd.uniform(0, 12), rnd.uniform(.55, 1.15)),)]
-    a = agua(s, -430); s.luz(a, x, R - 20, 26, 22, NEO, .42); a.z += 1; astillas(s, a, x, R - 22, 12, 30, NEO, rnd, s.lz.r, 8); a.z += 1; astillas(s, a, x, R - 13, 8, 12, (1, .62, .66), rnd, s.lz.r, 3); T.scale(t, g, c, 1.5, 2.6, .07, 3); T.scale(t + .08, g, c, 1.5, 2.6, .34, 3, div=True); onda(s, x, R + 1, t, 1.0, .20, NEO)
-def orbe14(s, k, x, y, t, i, R): orbe(s, k, x, y, t, i); a = agua(s, -428); rnd = random.Random(i + 90); s.luz(a, x, R - 34, 30, 20, NEO, .30); a.z += 1; astillas(s, a, x, R - 36, 13, 26, NEO, rnd, s.lz.r, 7); a.z += 1; astillas(s, a, x, R - 36, 7, 12, (1, .60, .65), rnd, s.lz.r, 3)
+    a = agua(s, -430, completo(s)); a.lin((x + 13, R - 2), (x - 13, R - 2), (x + 13, R - 40), NEO, ch=s.ve(.30), step=0); a.z += 1; columna(s, a, x, R - 13, 13, 12, 30, NEO, rnd, s.lz.r, .58, 7, .42); T.scale(t, g, c, 1.5, 2.6, .07, 3); T.scale(t + .08, g, c, 1.5, 2.6, .34, 3, div=True); onda(s, x, R + 1, t, 1.0, .20, NEO)
+def orbe14(s, k, x, y, t, i, R): orbe(s, k, x, y, t, i); a = agua(s, -428, completo(s)); columna(s, a, x, R - 31, 12, 16, 22, NEO, random.Random(i + 90), s.lz.r, .42, 6)
+def aro_agua(s, x, y, t, R, blanco, rnd):
+    """el portal visto en el asfalto: el arco de abajo, boca abajo, con su orilla ondulada, y su luz. Se apaga junto con el portal."""
+    g = completo(s); k = agua(s, -424, g); f = .90; yc = R - (y - R) * f; c = (.84, .84, .96) if blanco else NEO; b = (1, 1, 1) if blanco else (1, .60, .66); a, h = 20.5, 53 * f; u1 = math.acos(max(-1., min(1., (R - 56 - yc) / h))); n = 7
+    columna(s, k, x, max(yc + h, R - 48), 17, 12, 26, c, rnd, None, .30, 6, .30); k.z += 1; P = lambda u, d: (x + d * a * math.sin(u) + .8 * math.sin(u * 9) * (u > 0), yc + h * math.cos(u))
+    for d in (-1, 1):
+        for i in range(n): u, v = u1 * i / n, u1 * (i + 1) / n; q = k.sub(gr=k.gr + [s.rizos[i // 3 % 3]]); q.z = k.z; o = s.ve((.58, .58, .42, .42, .30, .30, .20)[i]); q.line(*P(u, d), *P(v * 1.02, d), 4.2 + .3 * i, c, ch=o, step=0); q.z += 1; q.line(*P(u, d), *P(v * 1.02, d), 1.5, b, ch=o, step=0)
+    s.T.alpha(t + .08, g[0], 0, .22)
 def cubo_luz(s, r, ev):
     """la sombra del cubo sobre lo que pisa y su luz en el asfalto: van pegadas al jugador y cambian de altura al pasar de un muro a otro."""
-    L, T = s.L, s.T; g, a = L.group(), L.group(); x0 = L.x(T0); R = r['R']; k = Mesa(s, 3, -60, [g]).k; P = sorted(r['plat']); s.luz(k, x0, R + .4, 21, 3.4, (0, 0, .004), .76); q = agua(s, -426, [a]); s.luz(q, x0, R - 20, 20, 22, (.80, .80, .88), .20); q.z += 1; astillas(s, q, x0, R - 20, 11, 28, (.90, .90, .96), random.Random(8), None, 7, .42); d = TF - T0
+    L, T = s.L, s.T; g, a = L.group(), L.group(); x0 = L.x(T0); R = r['R']; k = Mesa(s, 3, -60, [g]).k; P = sorted(r['plat']); s.luz(k, x0, R + .4, 21, 3.4, (0, 0, .004), .76); q = agua(s, -426, [a]); columna(s, q, x0, R - 17, 11, 14, 24, (.80, .80, .88), random.Random(8), None, .30, 6, .20); d = TF - T0
     for w in (g, a): T.lleva(T0 - .004, w, 1, d + .02)
     y = R; E = sorted([(p[0], p[2]) for p in P if p[0] > x0] + [(p[1], R) for p in P if p[1] > x0]); b0 = next((p[2] for p in P if p[0] <= x0 <= p[1]), R); E = [(x0 - 3, b0)] + E
     for i, (x, h) in enumerate(E):
@@ -124,7 +146,7 @@ def cubo_luz(s, r, ev):
 def juego(s):
     """todo lo que se juega entre los dos aros."""
     from fisica import corre; from ruta import mundo; import previa
-    L, T, sh = s.L, s.T, s.sh; r = ruta(L); R = r['R']; rnd = random.Random(12); golpes(L, r); s.lz.n = s.ch; s.flechas = [L.channel(red(.30)) for _ in range(4)]; s.chis = [L.group() for _ in range(3)]; k = Mesa(s, 3, -200).k; P = r['plat']; X0 = r['X']; tu = lambda u: tq(44, u)
+    L, T, sh = s.L, s.T, s.sh; r = ruta(L); R = r['R']; rnd = random.Random(12); golpes(L, r); s.lz.n = s.ch; s.chis = [L.group() for _ in range(3)]; k = Mesa(s, 3, -200).k; P = r['plat']; X0 = r['X']; tu = lambda u: tq(44, u)
     A = [Atras(s, HONDO * f, -330 + 6 * j) for j, f in enumerate((1., .75, .5, .25))]
     D = [dict(rojo=.42, izq=False), dict(rojo=.36, izq=True), dict(rojo=.38, izq=True, falta=1), dict(rojo=.52, izq=True, tipo='signo'), dict(rojo=.40, izq=False, tipo='signo'), dict(rojo=.5, izq=True)]
     for i, ((a, b, y), d) in enumerate(zip(P, D)):
@@ -138,7 +160,8 @@ def juego(s):
     for i, ((x, y, _), u) in enumerate(zip(r['pads'], (8, 32, 56))): pad14(s, k, x, R, tu(u), i)
     for i, ((x, y, _), u) in enumerate(zip(r['orb'], (12, 36, 40, 60))): orbe14(s, k, x, y, tu(u), i, R)
     v, ev, tr = corre(mundo(r), 31940., 840., r['clics'], X0(63.76), suelo=True); assert v, ev; salpica(s, k, [(L.t(e[1]), e[1], e[2] - 15) for e in ev if e[0] == 'cae']); cubo_luz(s, r, ev)
-    P_ = .72; acts = []                                                        # chispas de los pads
-    for i, g in enumerate(s.chis): t = i * P_ / 3; acts += [(t, 1007, alf_(g, 1, .08)), (t, 901, mov_(g, (3, -3, 2)[i], 38, P_ - .04, 0)), (t + .36, 1007, alf_(g, 0, .30)), (t + P_ - .03, 901, mov_(g, (-3, 3, -2)[i], -38, 0, 0))]; T.alpha(.06, g, 0)
-    s.bucle(P_, acts); s.bucle(BEAT, [(.0595 * i, 1006, dict(k51=c, k45=.02, k46=.05, k47=.20, k7=int(red(1.5)[0] * 255), k8=0, k9=0)) for i, c in enumerate(s.flechas)])
-    for t, y, bl in ((T0, 877, False), (TF, r['aro'] and 890, True)): previa.anillo(sh, L.x(t), y, t, s.lz, rnd, 82.0 if t == T0 else 86.0, blanco=bl); a = agua(s, -424); s.luz(a, L.x(t), R - 26, 30, 30, (.86, .86, .96) if bl else NEO, .30); a.z += 1; astillas(s, a, L.x(t), R - 28, 14, 48, (.94, .93, 1) if bl else NEO, rnd, s.lz.b if bl else s.lz.r, 11)
+    for i, (g, m) in enumerate(zip(s.chis, (0, 3, 5))):                        # chispas de los pads: suben, se apagan y vuelven abajo
+        x = (3, -3, 2)[i]; s.compas([(m, 1007, alf_(g, 1, .08)), (m, 901, mov_(g, x, 42, .80, 0)), (m + 4, 1007, alf_(g, 0, .30)), (m + 7, 901, mov_(g, -x, -42, 0, 0))], 2); T.alpha(.06, g, 0)
+        if i: T.move(.06, g, x, 42, 0)
+    s.compas([(i, 1006, dict(k51=c, k45=.02, k46=.05, k47=.20, k7=int(red(1.5)[0] * 255), k8=0, k9=0)) for i, c in enumerate(s.flechas)], 4)
+    for t, y, bl in ((T0, 877, False), (TF, r['aro'] and 890, True)): previa.anillo(sh, L.x(t), y, t, s.lz, rnd, 82.0 if t == T0 else 86.0, blanco=bl); aro_agua(s, L.x(t), y, t, R, bl, rnd)

@@ -38,7 +38,7 @@ def reflejos2(P):
     for x, w, c in ((-4.4, .9, ROV), (-2.0, .8, (1, .50, .56)), (0, 1.0, (1, .80, .84)), (2.0, .8, (1, .50, .56)), (4.4, .9, ROV)): P.espejo(x, 21, 7.0, w, c, .42, 7)
     for sg in (-1, 1):
         for z, w in ((5.6, .34), (8.6, .32), (12.4, .30)): P.espejo(sg * 6.0, z, 1.5, w, ROV, .42, 5)
-    for i in range(34): z = 1.9 * (22 / 1.9) ** rnd.random(); X = rnd.uniform(-6, 6); q = P.piso(z, 5500); a, b = P.P(X, 0, z); q.sub(gr=s.rizos[i % 3]).disc(a, b, rnd.uniform(.10, .30) * P.u(z), rnd.choice(((.50, .44, .54), (.62, .54, .62), (.60, .18, .24), (.70, .50, .34))), ry=max(.25, rnd.uniform(.008, .016) * P.u(z)), ch=s.ve(rnd.choice((.30, .42))), step=0)
+    for i in range(24): z = 1.9 * (22 / 1.9) ** rnd.random(); X = rnd.uniform(-6, 6); q = P.piso(z, 5500); a, b = P.P(X, 0, z); q.sub(gr=s.rizos[i % 3]).glow(a, b, max(.6, rnd.uniform(.03, .08) * P.u(z)), rnd.uniform(.12, .30) * P.u(z), rnd.choice(((.50, .44, .54), (.62, .54, .62), (.60, .18, .24), (.70, .50, .34))), ch=s.ve(rnd.choice((.30, .42))), step=0)
     s.una('rizos') and s.bucle(BEAT * 1.5, [(BEAT * .5 * i + d, 901, mov_(g, dx, 0, u)) for i, g in enumerate(s.rizos) for d, dx, u in ((0, 2.6, .30), (.31, -4.4, .24), (.56, 1.8, .14))])
 def base2(P, t0, t1, cuenta=False, partes=None):
     for nom, fn in ((nom, fn) for nom, fn in (('cielo', lambda: cielo2(P, t0, t1)), ('ciudad', lambda: ciudad2(P)), ('suelo', lambda: suelo(P, meta=(2.75, 3.05, 3.38), cajon=(3.9, 7.9), cebra=False)), ('pantalla', lambda: pantalla(P)), ('muros', lambda: [muro(P, x, 3.6, 15.0) for x in (-6.9, 6.9)]), ('bucles', lambda: bucles(P)), ('faroles', lambda: faroles(P, ((45, 7.6, 0), (30, 7.6, 0), (15.5, 7.7, 1), (9.4, 7.8, 0)))),

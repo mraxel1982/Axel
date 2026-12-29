@@ -24,7 +24,7 @@ class Huesos:
         gr = list(padre); m = len(poses[0]) - 1; D = [[envu(ang(p[i], p[i + 1]) - ang(poses[0][i], poses[0][i + 1])) for p in poses] for i in range(m)]
         for i in range(m): A = [envu(D[i][j] - (D[i - 1][j] if i else 0)) for j in range(s.n)]; g = s.giro(gr, poses[0][i], A); gr = gr + [g]; q = s.k.sub(gr=[h for h in gr]); q.z = s.k.z + (m - i); dib[i](q, s.P(poses[0][i]), s.P(poses[0][i + 1]), s.e)
         s.k.z += m + 1; return gr
-    def anda(s, t0, t1): s.c.bucle(s.per, s.acts, t0, t1)
+    def anda(s, t0, t1): (s.c.compas([(round(t * 16 / BAR), i, kv) for t, i, kv in s.acts], 2, (t0, t1)) if hasattr(s.c, 'compas') else s.c.bucle(s.per, s.acts, t0, t1))      # en la calle, un paso por tiempo
 def hueso(k, a, b, wa, wb, c, tapa=True):
     """hueso con carne: trapecio con las puntas redondas."""
     d = math.dist(a, b) or 1; nx, ny = -(b[1] - a[1]) / d, (b[0] - a[0]) / d; k.quad((a[0] + nx * wa / 2, a[1] + ny * wa / 2), (b[0] + nx * wb / 2, b[1] + ny * wb / 2), (b[0] - nx * wb / 2, b[1] - ny * wb / 2), (a[0] - nx * wa / 2, a[1] - ny * wa / 2), c, step=0)

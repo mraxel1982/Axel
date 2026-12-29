@@ -1,5 +1,5 @@
 #!/bin/bash
-# placas.sh: convierte las 6 imagenes de la calle y la del carro (entrada/ref14) en capas recortadas, sus reflejos en el piso, y todo ello en piezas del juego (v14/placas)
+# placas.sh: convierte las 6 imagenes de la calle y la del carro (entrada/ref14) en capas recortadas, sus reflejos en el piso, y todo ello en piezas del juego (v15/placas)
 # Hace falta Python con numpy y opencv (se puede elegir con PYTHON=...). Los numeros son cuantas piezas lleva cada capa.
 set -e
 cd "$(dirname "$0")"; mkdir -p ../sal ../placas; PY=${PYTHON:-python3}

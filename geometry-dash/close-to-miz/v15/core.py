@@ -88,11 +88,12 @@ class Level:
         """para medir (gen11 con AUTOR=archivo): apunta que funciones hicieron cada pieza."""
         if s.__dict__.get('autor') is None: return
         fr = sys._getframe(2); q = []
-        while fr and len(q) < 9:
+        while fr and len(q) < 24:
             n = fr.f_code.co_name
             if n[0] != '<' and n not in _PINCEL and (not q or q[-1] != n): q.append(n)
+            if n == 'previa': break                                  # la calle: aunque la cadena sea larga, se sabe de que lugar es
             fr = fr.f_back
-        s.autor[id(o)] = (o, '<'.join(q[:6]))
+        s.autor[id(o)] = (o, '<'.join(q[:4] + q[-2:] if len(q) > 6 and q[-1] == 'previa' else q[:6]))
     def strip(s, gs, keep=lambda o: False):
         """quita los dibujos (no triggers) de los grupos dados."""
         gs = set(gs); n = len(s.objs); s.objs = [o for o in s.objs if o['1'] in TRIG or keep(o) or not gs.intersection(groups(o))]; return n - len(s.objs)
