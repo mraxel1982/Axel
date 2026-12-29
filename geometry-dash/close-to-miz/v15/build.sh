@@ -18,4 +18,4 @@ python3 tapa.py sal/crudo.txt sal/vis.tap
 python3 asoma.py sal/crudo.txt sal/vis.calle
 python3 -W ignore tidy.py sal/crudo.txt sal/vis sal/v15.txt
 python3 pintado.py sal/v15.txt                      # las capas de pintado de la calle, cortadas por donde menos trabajo dan
-python3 escribe.py sal/v15.txt ../salida/Close_to_Miz_version_15.1.gmd
+python3 escribe.py sal/v15.txt ../salida/Close_to_Miz_version_15.2.gmd

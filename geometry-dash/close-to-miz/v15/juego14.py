@@ -69,14 +69,6 @@ def muro(s, A, x0, x1, R, yt, rnd, rojo=.4, izq=True, tipo='', neon=None, falta=
     k.z += 2
     for x, y, l in neon: k.box(x - l - .8, y - 1.9, x + l + .8, y + 1.9, (.030, .010, .016)); k.box(x - l, y - 1.25, x + l, y + 1.25, NEO, ch=s.lz.r); k.box(x - l + .5, y - .30, x + l - .5, y + .50, (1, .60, .66), ch=s.lz.r); s.luz(k, x, y, l * 1.45, 8.5, NEO, .42); s.luz(k, x, y, l * 2.3, 17, NEO, .20)
     k.z += 1; return dict(k=k, g=g, S=S, neon=neon, yb=yb, x0=x0, x1=x1, yt=yt)
-def signo(s, M, X, R, y1, W=47):
-    """letrero de focos con cuatro flechas que corren; las apagadas se alcanzan a ver."""
-    k = M['k']; y0 = R + 1.2; k.box(X - W - 2.6, R - .2, X + W + 2.6, y1 + 2.2, (.105, .098, .112)); k.box(X - W - 2.6, y1 + 1.3, X + W + 2.6, y1 + 2.3, (.42, .385, .40)); k.box(X + W + .6, R, X + W + 2.6, y1 + 1.3, (.215, .200, .220), step=0); k.box(X - W, y0, X + W, y1, (.028, .012, .018)); k.z += 1; [k.box(X - W, y0 + (y1 - y0) * i / 7, X + W, y0 + (y1 - y0) * i / 7 + .35, (.090, .026, .042), ch=s.ve(.58), step=0) for i in range(1, 7)]
-    s.luz(k, X, (y0 + y1) / 2, W * 1.1, 17, NEO, .30); k.z += 1; h = (y1 - y0) * .72; Y = (y0 + y1) / 2; e = h * .62; V = []
-    for i in range(4):
-        x = X - W + 17 + 19.6 * i; V.append(x)
-        for d in (-1, 1): P = [(x - h * .50, Y + d * h / 2), (x - h * .50 + e, Y + d * h / 2), (x + e, Y - d * .15), (x, Y - d * .15)]; k.quad(*P, (.185, .040, .068), step=0); q = k.sub(); q.z += 1; q.quad(*P, NEO, ch=s.flechas[i], step=0); q.z += 1; q.line(x - h * .50 + e * .55, Y + d * h * .44, x + e * .52, Y + d * .5, 1.1, (1, .52, .58), ch=s.flechas[i], step=0)
-    k.z += 3; [k.disc(X + a * (W + 1.3), y, .55, (.40, .38, .40), step=0) for a in (-1, 1) for y in (y0 + 1.5, y1 - .5)]; M['signo'] = (V, Y, h, e)
 def barrera(s, M, x0, x1, y0, y1):
     """tabla de aviso con franjas rojas y negras."""
     k = M['k']; k.box(x0, y0, x1, y1, (.060, .050, .058)); k.z += 1; a = x0 + 2; d = (y1 - y0) * .9
@@ -86,7 +78,7 @@ def tubo(s, M, x0, x1, y):
     """tubo que corre al pie del muro y dobla hacia el piso."""
     k = M['k']; k.box(x0, y - 2.3, x1, y + 2.3, (.120, .110, .124)); k.box(x0, y + .7, x1, y + 1.5, (.30, .275, .295), step=1); k.box(x0, y - 2.3, x1, y - 1.2, (.050, .046, .054), step=0); [k.box(x - 1.2, y - 2.9, x + 1.2, y + 2.9, (.165, .150, .168), step=1) for x in (x0 + 14, (x0 + x1) / 2, x1 - 4)]; k.box(x1 - 2.3, M['R'], x1 + 2.3, y, (.105, .096, .110)); k.disc(x1, y, 2.4, (.145, .132, .148)); k.box(x1 - .9, M['R'], x1 - .1, y - 1, (.25, .23, .25))
 def espejo14(s, M, R, rnd):
-    """el muro visto en el asfalto, boca abajo: su cuerpo tapa las luces de atras y acaba en un difuminado; el filo, los tubos y las flechas salen a su altura, corridos hacia abajo."""
+    """el muro visto en el asfalto, boca abajo: su cuerpo tapa las luces de atras y acaba en un difuminado; el filo y los tubos salen a su altura, corridos hacia abajo."""
     rnd = random.Random(int(M['x0'] * 3 + M['yt']))                            # su propio azar: el agua no cambia de sitio los tubos del muro
     f = .90; x0, x1, H = M['x0'], M['x1'], M['yt'] - R; k = agua(s, -462, [M['g']]); B = min(H * f, 58); c = (.070, .063, .075)
     k.box(x0, R - B * .60, x1, R - .5, c, ch=s.ve(.76), step=0); k.lin((x1, R - B * .60), (x0, R - B * .60), (x1, R - min(B * 1.12, 58)), c, ch=s.ve(.76), step=0); k.z += 1
@@ -97,12 +89,6 @@ def espejo14(s, M, R, rnd):
         for i in range(n): x = u + d * (i + .5); q = k.sub(gr=k.gr + [s.rizos[i % 3]]); q.z = k.z; q.glow(x, y - 1.5 + rnd.uniform(-1.4, 1.4), d * .82, rnd.uniform(6, 9.5), t, ch=s.ve(q0), step=0); q.glow(x + rnd.uniform(-.4, .4) * d, y - 5, rnd.uniform(2, 4.5), rnd.uniform(9, 15), t, ch=s.ve(.30 if q0 > .3 else .20), step=0)
         if r: s.luz(k, (u + v) / 2, y - 3, (v - u) * .54, 16, NEO, .20)
     for x, y, l in M['neon']: k.z += 1; barra_(s, k, x, max(R - (y - R) * f, R - 46), l, NEO, rnd, s.lz.r)
-    if 'signo' in M:
-        V, Y, h, e = M['signo']; Y = R - (Y - R) * f; k.z += 1; s.luz(k, sum(V) / 4, Y - 3, 52, 20, NEO, .30); k.z += 1; m = 8
-        for i, x in enumerate(V):                                              # cada flecha: la misma forma, en tramos que siguen uno a otro y se ondulan; abajo mas apagada
-            o = rnd.uniform(0, 6); xi = lambda u: x - h * .5 * abs(u) + (.5 + .5 * (1 - u)) * math.sin(u * 6.5 + o); q = k.sub(gr=k.gr + [s.rizos[i % 3]]); q.z = k.z; U = [1 - 2 * j / m for j in range(m + 1)]
-            for a, b in zip(U, U[1:]): q.aff(SOLID, (xi(a) + xi(b) + e) / 2, Y + (a + b) / 2 * h * .66, e, 0, xi(a) - xi(b), (a - b) * h * .66 + .08, sc(NEO, .62 + .22 * (a + b) / 2), ch=s.flechas[i])
-            k.glow(x + e * .5, Y - h * .55, e * 1.1, h * .8, NEO, ch=s.ve(.20), step=0)
 def pinchos14(s, A, P, R):
     """pinchos: filo blanco grueso, centro negro con un poco de luz al pie, su grosor detras y el zigzag roto en el agua."""
     for y in sorted({q[1] for q in P}):
@@ -152,7 +138,6 @@ def juego(s):
     for i, ((a, b, y), d) in enumerate(zip(P, D)):
         if i == 2: w = b - a; d['neon'] = [(a + w * .30, R + 30, 30), (a + w * .72, R + 41, 13), (a + w * .235, R + 19, 7)]
         M = muro(s, A, a, b, R, y, rnd, **d); M['R'] = R
-        if d.get('tipo') == 'signo': signo(s, M, (a + b) / 2, R, M['yb'] - 1.9)
         if i == 4: barrera(s, M, a + 6, a + 66, M['yb'] - 9.5, M['yb'] - 1.4)
         if i == 2: tubo(s, M, a + 1, a + 118, R + 9)
         espejo14(s, M, R, rnd)

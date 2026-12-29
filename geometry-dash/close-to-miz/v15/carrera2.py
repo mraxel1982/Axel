@@ -162,15 +162,15 @@ def banderines(k, s, V, z, rnd, y=8.2, v=0):
         if v == 2 and i % 2: continue
         m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - .95 * u); k.tri(a, m, b, ((.80, .09, .17), (.84, .78, .80), (.12, .10, .13))[i % 3], step=0)
 def portico(k, s, V, lz, FM, sg=1, v=0):
-    """portico de acero sobre la pista con flechas y lamparas."""
+    """portico de acero sobre la pista con lamparas."""
     P, u = V.P, V.n(1); w = .055 * u; a, y = P(-8.4, 7.0); b, _ = P(8.4, 7.0)
     if v: [k.box(P(x - .40, 0)[0], P(x, 0)[1], P(x + .40, 0)[0], P(x, 7.2)[1], sc(ACL, .62)) for x in (-8.0, 8.0)]; k.box(a, y - .5 * u, b, y + .5 * u, sc(ACL, .62)); [k.line(a, y + g * .5 * u, b, y + g * .5 * u, w * 1.8, ACL, step=0) for g in (-1, 1)]
     else: [armazon(k, P(x, 0)[0], P(x, 0)[1], P(x, 0)[0], P(x, 7.2)[1], .8 * u, 7, w=w * 1.4, cruz=True) for x in (-8.0, 8.0)]; armazon(k, a, y, b, y, 1.0 * u, 18, w=w * 1.5)
-    x, y = P(0, 7.05); k.box(x - 3.3 * u, y - .95 * u, x + 3.3 * u, y + .95 * u, (.24, .21, .26)); k.box(x - 3.15 * u, y - .80 * u, x + 3.15 * u, y + .80 * u, (.030, .018, .026)); [flecha(k, x + (-2.1 + 1.4 * i) * u, y, .85 * u, 1.1 * u, .55 * u, ROV, ch, dirx=sg) for i, ch in enumerate(FM)]; s.luz(k, x, y, 5 * u, 2.4 * u, ROV, .20)
+    pass
     for a in (-6.2, -4.7, 4.7, 6.2): p = P(a, 6.35); k.box(p[0] - .45 * u, p[1] - .14 * u, p[0] + .45 * u, p[1] + .14 * u, (1, .94, .84), ch=lz.b); s.luz(k, *p, 1.5 * u, .9 * u, (1, .90, .78), .42)
 def modulo(q, s, V, lz, n, rnd, v=0):
     """lo de afuera de la pista, de lejos a cerca: fachada, arbol, publico y farola (una por modulo, alternando de lado). Las tres versiones salen de la misma semilla: lo mismo en el mismo lugar."""
-    sg = -1 if n % 2 else 1; R = {2: 'CAFE', 5: 'MIZ', 8: 'BAR', 11: 'LIVE', 14: 'MIZ'}; [tienda(q, s, V, b, rnd, lz=lz, n=n, rot=R.get(n) if b == sg else None, v=v) for b in (-1, 1)]; arbolito(q, s, V, -sg * rnd.uniform(11.6, 12.8), rnd.uniform(8.4, 10), rnd, -sg, v=v)
+    sg = -1 if n % 2 else 1; R = {2: 'CAFE', 8: 'BAR', 11: 'LIVE'}; [tienda(q, s, V, b, rnd, lz=lz, n=n, rot=R.get(n) if b == sg else None, v=v) for b in (-1, 1)]; arbolito(q, s, V, -sg * rnd.uniform(11.6, 12.8), rnd.uniform(8.4, 10), rnd, -sg, v=v)
     [gente(q, V, b, rnd, v=v) for b in (-1, 1)]; farola(q, s, V, sg * 8.4, sg, lz, v=v); (banderines(q, s, V, 1.12, rnd, v=v) if n % 3 == 0 else None)
 def pista_(q, s, V, lz, FM, n, rnd, X=7.6, alto=1.05, rev=False, v=0):
     """lo de adentro: juntas y flechas del muro, postes de la malla, rayas, junta del asfalto y reflejo de la farola."""
@@ -178,11 +178,11 @@ def pista_(q, s, V, lz, FM, n, rnd, X=7.6, alto=1.05, rev=False, v=0):
     for x in (-3.0, 3.0): q.quad(P(x - .08, 0, 1.04), P(x + .08, 0, 1.04), P(x + .08, 0, 1.32), P(x - .08, 0, 1.32), (.80, .74, .77))
     for b in (-1, 1):
         w = lambda y, z: P(b * (X - .01), y, z); v or q.quad(w(0, 1.0), w(alto, 1.0), w(alto, 1.012), w(0, 1.012), (.012, .010, .016)); q.z += 1; [q.line(*w(alto, z), *w(alto + 1.12, z), .05 * V.n(1, z), (.150, .132, .168), step=0) for z in ((1.0, 1.33), (1.0,), ())[v]]
-        for i in range(5):
+        for i in range(0 if n % 3 else 5):                                     # flechas: solo en un modulo de cada tres
             a = 1.06 * 1.125 ** i; d = .055 * a; ch = FM[(n + i if not rev else n - i) % 4]; q.z += 1; u0, u1 = (a, a + d) if not rev else (a + d, a)
             if v == 2: q.tri(w(alto * .22, u0), w(alto * .5, u1 + d * .7), w(alto * .78, u0), ROV, ch=ch, step=0); continue
             for y in (.22, .78): (q.tri(w(alto * y, u0), w(alto * y, u0 + d), w(alto * .5, u1 + d * .5), ROV, ch=ch, step=0) if v else q.quad(w(alto * y, u0), w(alto * y, u0 + d * .8), w(alto * .5, u1 + d * .8), w(alto * .5, u1), ROV, ch=ch, step=0))
-        for i in range(5 if v < 2 else 0): a = 1.06 * 1.125 ** i; d = .055 * a; ch = FM[(n + i if not rev else n - i) % 4]; u0, u1 = (a, a + d) if not rev else (a + d, a); [(q.tri(w(-alto * y, u0), w(-alto * y, u0 + d), w(-alto * .5, u1 + d * .5), sc(ROV, .42), ch=ch, step=0) if v else q.quad(w(-alto * y, u0), w(-alto * y, u0 + d * .8), w(-alto * .5, u1 + d * .8), w(-alto * .5, u1), sc(ROV, .42), ch=ch, step=0)) for y in (.22, .78)]
+        for i in range(5 if v < 2 and n % 3 == 0 else 0): a = 1.06 * 1.125 ** i; d = .055 * a; ch = FM[(n + i if not rev else n - i) % 4]; u0, u1 = (a, a + d) if not rev else (a + d, a); [(q.tri(w(-alto * y, u0), w(-alto * y, u0 + d), w(-alto * .5, u1 + d * .5), sc(ROV, .42), ch=ch, step=0) if v else q.quad(w(-alto * y, u0), w(-alto * y, u0 + d * .8), w(-alto * .5, u1 + d * .8), w(-alto * .5, u1), sc(ROV, .42), ch=ch, step=0)) for y in (.22, .78)]
         x, y = P(b * (X - .3), -.10, 1.0); v or (s.luz(q, x, y - .34 * V.n(1), .26 * V.n(1), .62 * V.n(1), (1, .90, .86), .42), s.luz(q, x, y - .16 * V.n(1), .12 * V.n(1), .34 * V.n(1), (1, .96, .93), .58, step=0))
         x, y = P(b * (X - .3), .10, 1.0); v or q.box(x - .20 * V.n(1), y - .05 * V.n(1), x + .20 * V.n(1), y + .05 * V.n(1), (1, .95, .92), ch=lz.b); s.luz(q, x, y, .8 * V.n(1), .34 * V.n(1), (1, .90, .88), .76 if v else .42)
 def calle_(k, s, V, P, lz, FM, N_, M_, np=None, sg=1, adentro=False):
@@ -366,7 +366,7 @@ def t_lado(sh):
             for i in range(m):
                 a = x + 8 + i * (w - 16) / m; y = hy + 32 + j * 22; on = rnd.random() < .6; w_ = rnd.choice(((.96, .76, .46), (.92, .84, .80), (.94, .60, .36))); q.box(a, y, a + 9.5, y + 13, sc(w_, .8) if on else sc(c, .55), step=0, **({'ch': lz.c} if on else {})); on and VEN.append((a, 2 * hy - 32 - y, w_))
         q.box(x + 6, hy + 2, x + w - 6, hy + 19, sc(rnd.choice(((.96, .72, .42), (.95, .32, .38), (.90, .84, .84))), .85), ch=lz.c, step=0); q.z += 1; [q.box(x + 6 + i * (w - 12) / 5, hy + 2, x + 7.2 + i * (w - 12) / 5, hy + 19, (.040, .034, .046), step=0) for i in range(1, 5)]
-        if n % 3 == 1: c = (ROV, (1, .66, .36))[n % 2]; t = ('CAFE', 'MIZ', 'BAR', 'LIVE')[n % 4]; texto(q, t, x + w / 2, hy + h + 12, 15, 1.9, mix(c, (1, 1, 1), .5), sp=1.55, ch=s.v1, borde=(c, s.v1, .8)); s.luz(q, x + w / 2, hy + h + 12, 60, 26, c, .30)
+        if n % 3 == 1 and n % 4 != 1: c = (ROV, (1, .66, .36))[n % 2]; t = ('CAFE', 'MIZ', 'BAR', 'LIVE')[n % 4]; texto(q, t, x + w / 2, hy + h + 12, 15, 1.9, mix(c, (1, 1, 1), .5), sp=1.55, ch=s.v1, borde=(c, s.v1, .8)); s.luz(q, x + w / 2, hy + h + 12, 60, 26, c, .30)
     repite(rnd, -400, fin('casas'), 168, casa); k.z = q.z + 1; q = k.sub(gr=capas['arboles']); q.z = k.z; cv.viento(s)
     def arb(x, n):
         h = rnd.uniform(92, 116); O, M_, C_ = (.026, .032, .025), (.086, .100, .050), (.420, .300, .125); q.quad((x - 3.4, hy - 18), (x + 3.4, hy - 18), (x + 2, hy + h * .42), (x - 2, hy + h * .42), (.050, .040, .038))
@@ -383,7 +383,7 @@ def t_lado(sh):
     q.box(XT - 46, y0 - 2, XT, 176, (.090, .078, .098)); q.box(XT - 46, y0 - 2, XT - 41, 176, (.230, .200, .240)); [q.quad((XT - 41, y0 + 2 + 22 * i), (XT, y0 + 13 + 22 * i), (XT, y0 + 24 + 22 * i), (XT - 41, y0 + 13 + 22 * i), (.72, .10, .17) if i % 2 else (.74, .68, .70), step=0) for i in range(3)]; s.luz(q, XT - 20, 118, 70, 60, ROV, .30)
     for i in range(int((x1_ + 400) / 240) + 1): a = -400 + 240 * i; q.box(a, y0, a + 240.6, y1, (.052, .044, .060), step=0); q.box(a, y1, a + 240.6, y1 + 3.6, ROV, ch=lz.r, step=0); q.box(a, y1 + 1.1, a + 240.6, y1 + 2.4, (1, .62, .66), ch=lz.r, step=0, zo=q.z + 1); q.box(a, y0, a + 240.6, y0 + 5, (.020, .017, .025), step=0, zo=q.z + 1)
     q.z += 2
-    def pan(x, n): q.box(x, y0, x + 2.2, y1, (.016, .013, .020), step=0); q.box(x + 2.2, y0 + 1, x + 3.1, y1, (.150, .132, .166), step=0); [flecha(q, x + 24 + 27 * i, (y0 + y1) / 2 + 2, 15, 26, 9.5, ROV, FM[(n * 3 + i) % 4]) for i in range(3)]; q.box(x + 40, y0 + 1.4, x + 58, y0 + 4, (1, .95, .92), ch=lz.b, step=0); s.luz(q, x + 49, y0 + 2, 30, 11, (1, .90, .88), .42)
+    def pan(x, n): q.box(x, y0, x + 2.2, y1, (.016, .013, .020), step=0); q.box(x + 2.2, y0 + 1, x + 3.1, y1, (.150, .132, .166), step=0); [flecha(q, x + 24 + 27 * i, (y0 + y1) / 2 + 2, 15, 26, 9.5, ROV, FM[(n * 3 + i) % 4]) for i in range(0 if n % 3 else 3)]; q.box(x + 40, y0 + 1.4, x + 58, y0 + 4, (1, .95, .92), ch=lz.b, step=0); s.luz(q, x + 49, y0 + 2, 30, 11, (1, .90, .88), .42)
     repite(rnd, -400, x1_, 102, pan, 0); k.z = q.z + 1
     # asfalto
     k.box(-430, -240, 430, y0 + .4, (.044, .037, .052)); k.lin((-430, y0 + .4), (430, y0 + .4), (-430, y0 - 46), (.180, .152, .196)); k.lin((-430, -170), (430, -170), (-430, -70), (.018, .015, .023)); k.box(-430, y0 - 7, 430, y0 - .4, (.62, .07, .13), ch=s.ve(.30)); q = k.sub(gr=capas['cerca']); q.z = k.z + 1; W1 = 420 + VEL['cerca'] * d
@@ -395,7 +395,7 @@ def t_lado(sh):
     for i in range(int((x1_ + 400) / 240) + 1): a = -400 + 240 * i; q.box(a, ym(y1 + 5), a + 240.6, y0, (.030, .024, .035), ch=s.ve(.58), step=0)
     q.z += 1
     for i in range(int((x1_ + 400) / 80) + 1): a = -400 + 80 * i; o = q.sub(gr=q.gr + [s.rizos[i % 3]]); yc = ym(y1 + 2.4); o.glow(a + 40, yc - 5, 62, 19, ROV, ch=s.ve(.30), step=0); o.glow(a + 40, yc, 58, 3.4, sc(ROV, .80), ch=lz.r, step=0, zo=q.z + 1); [o.glow(a + rnd.uniform(4, 76), yc - 9, rnd.uniform(3, 7), rnd.uniform(12, 22), ROV, ch=s.ve(.30), step=0, zo=q.z + 1) for _ in range(2)]      # el neon en el agua: sin orilla recta, corrido hacia abajo
-    q.z += 2; repite(rnd, -400, x1_, 102, lambda x, n: ([flecha(q.sub(gr=q.gr + [s.rizos[i]]), x + 24 + 27 * i, ym((y0 + y1) / 2 + 2), 15, 24, 9.5, sc(ROV, .42), FM[(n * 3 + i) % 4]) for i in range(3)], s.luz(q, x + 49, y0 - 9, 15, 17, (.86, .80, .80), .42), [q.sub(gr=q.gr + [s.rizos[j]]).glow(x + 49 + d_, y0 - 9 - 2 * j, 3.4 - .5 * j, 10 + 3 * j, (.88, .82, .82), ch=s.ve(.42), step=0) for j, d_ in enumerate((0, -7, 6.4))]), 0); k.z = q.z + 1
+    q.z += 2; repite(rnd, -400, x1_, 102, lambda x, n: ([flecha(q.sub(gr=q.gr + [s.rizos[i]]), x + 24 + 27 * i, ym((y0 + y1) / 2 + 2), 15, 24, 9.5, sc(ROV, .42), FM[(n * 3 + i) % 4]) for i in range(0 if n % 3 else 3)], s.luz(q, x + 49, y0 - 9, 15, 17, (.86, .80, .80), .42), [q.sub(gr=q.gr + [s.rizos[j]]).glow(x + 49 + d_, y0 - 9 - 2 * j, 3.4 - .5 * j, 10 + 3 * j, (.88, .82, .82), ch=s.ve(.42), step=0) for j, d_ in enumerate((0, -7, 6.4))]), 0); k.z = q.z + 1
     q = k.sub(gr=capas['muro']); q.z = k.z + 1
     for i in range(int((x1_ - XT) / 252) + 1): a = XT + 252 * (i + .5); s.luz(q, a, y0 - 50, 40, 74, FAR, .42); s.luz(q, a, y0 - 44, 13, 62, (1, .88, .66), .42); [q.sub(gr=q.gr + [s.rizos[j % 3]]).glow(a + 5.6 * (j - 2) + rnd.uniform(-2, 2), y0 - 46 - rnd.uniform(-12, 16), rnd.uniform(1.6, 3.4), rnd.uniform(18, 36), (1, .84, .62), ch=s.ve(.42), step=0) for j in range(5)]
     k.z = q.z + 1; J = json.load(open(HERE + '/malla/derrape.json'))['ruedas']; CH = [L.channel(red(1)) for _ in range(6)]; tu = t0 + tp; cb = tq(54); FL = Flujo(sh, s, t0, t1, M=8, paso=1 / 40)
@@ -439,7 +439,7 @@ def boca(k, s, V, lz, rnd):
     for i, z in enumerate((1.25, 1.6, 2.1, 2.9, 4.2)):                          # lamparas del techo que se pierden adentro
         a, y = V.P(-A, H, z)[0], V.P(0, H - .5, z)[1]; e = V.n(1, z); k.z = z0 + 6 - i
         for sg in (-1, 1): x = V.P(sg * 4.2, 0, z)[0]; k.quad((x - 1.4 * e, y), (x + 1.4 * e, y), (x + 1.2 * e, y + .26 * e), (x - 1.2 * e, y + .26 * e), (1, .84, .58), ch=lz.c, step=0); s.luz(k, x, y, 3.6 * e, 1.8 * e, FAR, .42)
-    k.z = z0 + 7; bx(-3.4, H + 1.6, 3.4, H + 4.0, (.030, .018, .026)); texto(k, 'MIZ', *P(0, H + 2.8), 1.7 * u, .24 * u, (1, .90, .92), ch=s.v1, borde=(ROV, s.v1, .10 * u)); s.luz(k, *P(0, H + 2.8), 6 * u, 3 * u, ROV, .30)
+    k.z = z0 + 7
 def t_rebasa(sh):
     """la camara va adelante, casi en el suelo: los coches salen del tunel, el rojo la rebasa por un lado y el negro se queda llenando el cuadro con los faros."""
     P = plato4(sh); n0 = len(sh.L.new); L, T, s = sh.L, sh.T, P.v; t0, t1 = tq(54, 4), tq(55); d = t1 - t0; vp = (0, -26); per = PER; k, C, cen = capa2(sh, t0, t1, s, vp); R = Reloj(sh, t0, t1); rnd = random.Random(8); V = ruta(ViaR, sh, k, C, cen, t0, t1, per, vp, 330, .62, S=6, near=.24, cuts=(.6, 1.5, 3.2), off=.0); FM = P.fm; lz = P.lz

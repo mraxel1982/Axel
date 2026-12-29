@@ -71,7 +71,7 @@ def flecha(k, x, y, w, h, g, c, ch, dirx=1, **q):
     """un galon > : dos bandas. w: avance de la punta, h: alto total, g: grueso."""
     for sg in (1, -1): k.quad((x - dirx * w / 2, y + sg * h / 2), (x - dirx * w / 2 + dirx * g, y + sg * h / 2), (x + dirx * w / 2, y - sg * .2), (x + dirx * w / 2 - dirx * g, y - sg * .2), c, ch=ch, step=0 if sg < 0 else 1, **q)
 def arco(P, z=19, pan='flechas'):
-    """arco de acero: patas de celosia, dos vigas, letrero con flechas que corren, lamparas que se turnan, semaforo de tres luces y cables."""
+    """arco de acero: patas de celosia, dos vigas, lamparas que se turnan, semaforo de tres luces y cables."""
     s, L, T = P.v, P.L, P.T; e = P.u(z); k = P.tinta(z, 4, exacto=True); Y = lambda m: (m - P.H) * e; X = 7.3 * e; g0 = Y(0); w = .055 * e
     for sg in (-1, 1):                                                       # patas: dos postes con celosia, base de concreto y luces rojas en cruz
         x = sg * X; k.box(x - .85 * e, g0 - 1, x + .85 * e, g0 + .55 * e, (.120, .108, .132)); k.box(x - .85 * e, g0 + .47 * e, x + .85 * e, g0 + .58 * e, (.300, .275, .320)); [k.quad((x - .8 * e + i * .4 * e, g0 + .05 * e), (x - .6 * e + i * .4 * e, g0 + .05 * e), (x - .45 * e + i * .4 * e, g0 + .42 * e), (x - .65 * e + i * .4 * e, g0 + .42 * e), (.62, .48, .10), step=0) for i in range(4)]
@@ -84,11 +84,6 @@ def arco(P, z=19, pan='flechas'):
     P.lam = s.comp('lam', 3)                                      # lamparas rojas de la viga de abajo: se encienden de tres en tres
     for i in range(9): x = (-6.2 + 1.55 * i) * e; q = k.sub(gr=P.lam[i % 3]); k.box(x - .30 * e, Y(5.16), x + .30 * e, Y(5.42), (.13, .025, .040)); q.z = k.z + 1; q.box(x - .27 * e, Y(5.19), x + .27 * e, Y(5.39), ROV, ch=s.lz.r); q.box(x - .20 * e, Y(5.25), x + .20 * e, Y(5.33), (1, .62, .66), ch=s.lz.r); s.luz(q, x, Y(5.28), 1.0 * e, .7 * e, ROV, .42); k.z = q.z
     for x in (-4.5, 4.5): k.box((x - .55) * e, Y(7.36), (x + .55) * e, Y(7.64), (.10, .09, .10)); k.box((x - .5) * e, Y(7.40), (x + .5) * e, Y(7.60), (1, .95, .88), ch=s.lz.b); s.luz(k, x * e, Y(7.5), 2.2 * e, 1.3 * e, (1, .90, .80), .42); s.luz(k, x * e, Y(7.5), .9 * e, .6 * e, (1, .97, .92), .58)
-    # letrero
-    a, b = 2.3 * e, .82 * e; y = Y(7.35); [k.box(x * e - w, y, x * e + w, y + 1.35 * e, ACL) for x in (-1.6, 1.6)]; k.box(-a - 1.6, y - b - 1.6, a + 1.6, y + b + 1.6, ACH); k.box(-a - .8, y - b - .8, a + .8, y + b + .8, ACE); k.box(-a, y - b, a, y + b, (.030, .018, .026)); P.fle = s.comp('fle', 4, .34)
-    for i, ch in enumerate(P.fle): flecha(k, (-1.42 + .95 * i) * e, y, .56 * e, 1.0 * e, .40 * e, ROV, ch)
-    s.luz(k, 0, y, a * 1.5, b * 2.6, ROV, .20)
-    r = [int(v * 255 + .5) for v in red(1.55)]; s.una('fle') and s.bucle(4 * BEAT / 4 * 2, [(i * .119, 1006, dict(k51=ch, k45=.03, k46=.07, k47=.40, k7=r[0], k8=r[1], k9=r[2])) for i, ch in enumerate(P.fle)] + [(.476 + i * .119, 1006, dict(k51=ch, k45=.03, k46=.07, k47=.40, k7=r[0], k8=r[1], k9=r[2])) for i, ch in enumerate(P.fle)])
     s.una('lam') and s.bucle(BEAT * 1.5, [(i * BEAT / 2 + d, 1007, alf_(g, v, u)) for i, g in enumerate(P.lam) for d, v, u in ((0, .18, .10), (BEAT * .5, 1, .06))])
     # semaforo: caja con tres focos; cada foco tiene su grupo rojo y su grupo verde
     y = Y(4.05); [k.box(x * e - w, y, x * e + w, Y(5.2), ACL) for x in (-1.3, 1.3)]; k.box(-1.95 * e, y - .62 * e, 1.95 * e, y + .62 * e, ACH); k.box(-1.90 * e, y - .57 * e, 1.90 * e, y + .57 * e, (.020, .017, .024)); P.rojo, P.verde = [L.group() for _ in range(3)], L.group()
@@ -102,7 +97,7 @@ def muro(P, X, z0=4.3, z1=17.6, alto=1.35, sg=None):
     Q(z0, z1, 0, alto, (.052, .045, .062)); Q(z0, z1, alto * .86, alto, (.105, .092, .122)); Q(z0, z1, 0, alto * .12, (.022, .019, .028)); n = 6; Z = [z0 * (z1 / z0) ** (i / n) for i in range(n + 1)]
     for i, (a, b) in enumerate(zip(Z, Z[1:])):                               # paneles
         d = b - a; Q(a, a + .06, 0, alto, (.016, .014, .020)); Q(a + .08, a + .12, .04, alto, (.150, .132, .168), step=0); Q(a + d * .10, b - d * .08, alto * .18, alto * .80, (.034, .028, .040)); m = 2 if d > 1.6 else 1
-        for j in range(3):                                                 # flecha: dos cuadrilateros en perspectiva
+        for j in range(0 if i % 3 != 1 else 3):                            # flecha, en un panel de cada tres: dos cuadrilateros en perspectiva
             c = a + d * (.17 + .25 * j); w_, t = d * .17, d * .13; ch = S[(i * 3 + j) % 4]; [k.quad(W(c, y), W(c + t, y), W(c + w_ * (1 + d_) + t, alto * .49 + sg_ * alto * .23 * d_), W(c + w_ * (1 + d_), alto * .49 + sg_ * alto * .23 * d_), ROV, ch=ch, step=0 if y > .8 else 1) for y, sg_ in ((alto * .26, 1), (alto * .72, -1)) for d_ in (.03,)]
     zf = 74; Q(z1 - .02, zf, 0, alto, (.070, .061, .080)); Q(z1 - .02, zf, alto * .80, alto, (.150, .132, .168)); k.z += 1; [Q(a, a * 1.045, .05, alto * .78, ((.030, .026, .036), (.200, .178, .216))[i % 2], step=0) for i, a in enumerate(z1 * 1.13 ** (j + .4) for j in range(11))]; Q(z1, zf, alto + .02, alto + .08, (.80, .12, .20), ch=s.lz.r)
     Q(z0, z1, alto, alto + .075, (.10, .02, .035)); k.z += 1; [(Q(a, a + d, alto + .012, alto + .062, c, ch=ch, step=0), Q(a + d * .04, a + d * .96, alto + .028, alto + .046, mix(c, (1, 1, 1), .62), ch=ch, zo=k.z + 1)) for a, d, c, ch in [(z0 * (z1 / z0) ** (i / 12), z0 * (z1 / z0) ** (i / 12) * .105, ROV if i % 4 != 2 else (1, .94, .92), s.lz.r if i % 4 != 2 else s.lz.b) for i in range(12)]]; k.z += 2                          # tira de luz

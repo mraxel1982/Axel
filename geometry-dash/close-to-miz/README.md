@@ -1,8 +1,10 @@
-# Close to Miz, versión 15.1 (Geometry Dash 2.2)
+# Close to Miz, versión 15.2 (Geometry Dash 2.2)
 
 Generador del nivel **Close to Miz**. Toma la versión 9, conserva su recorrido y rehace la parte visual. La versión 15
 vuelve sobre la calle (83.9–91.4 s), lo que se juega justo antes de la cinemática, con lo que se vio al jugar la 14, y la
-15.1 corrige lo que se vio al jugar la 15:
+15.1 corrige lo que se vio al jugar la 15. La 15.2 solo quita letreros que se repetían: queda el grafiti de MIZ y la pantalla
+de la corona, y las flechas van en un panel de cada tres en los muros de la carrera y en una sola pantalla de la calle. Así es la
+calle:
 
 - **Los edificios son estructuras, no dibujos pegados.** Cada uno tiene frente, muro de lado, cornisa y esquina en su lugar, y
   al pasar se cierra un lado y se abre el otro. Las ventanas y las tiendas son huecos con su interior detrás; los balcones, las
@@ -37,11 +39,11 @@ toca nada de lo demás.
    `r4_puente.jpg`, `r5_cruce.jpg`, `r6_viaducto.jpg` y `carro.png`.
 4. `./v15/build.sh` prepara lo necesario la primera vez (compila el simulador, hace las mallas de los coches y convierte las
    imágenes en piezas), genera el nivel, quita lo que nunca se ve, apaga en cada toma lo que no se alcanza a ver, aligera la
-   calle, marca el poco detalle, ordena los triggers y escribe `salida/Close_to_Miz_version_15.1.gmd`.
+   calle, marca el poco detalle, ordena los triggers y escribe `salida/Close_to_Miz_version_15.2.gmd`.
 
 La primera vez tarda unos diez minutos; las siguientes, unos cinco. Hace falta `g++`, Python 3 con `numpy` y `Pillow`;
-para las mallas y las imágenes también `opencv`, `shapely` y `scipy` (se puede usar otro Python con
-`PYTHON=ruta ./v15/build.sh`), y `ffmpeg` solo para el video.
+para las mallas y las imágenes también `opencv`, `shapely` y `scipy`, y para `work/salto.py`, `opencv` y `scipy`
+(se puede usar otro Python con `PYTHON=ruta ./v15/build.sh`), y `ffmpeg` solo para el video.
 
 Con las mismas piezas (`v15/placas/`) el nivel sale siempre idéntico. Si se vuelven a sacar de las imágenes, a la vista es lo
 mismo pero las piezas no coinciden una por una: el ajuste reparte el trabajo entre hilos y no siempre suma en el mismo orden.
@@ -123,30 +125,30 @@ En la 14 la calle tenía el doble de piezas a la vez que en la 13. La 14.1 y la 
 - **Usan un solo *enlace de vista* por pieza.** El trigger 3662 hace que todas las piezas de un grupo entren y salgan juntas de
   la pantalla. En el simulador, con dos a la vez uno mete la pieza y el otro la saca en cada cuadro.
 
-| Trabajo por paso | 12.1 | 13 | 14.1 | 15.1 | 15.1 con poco detalle |
+| Trabajo por paso | 12.1 | 13 | 14.1 | 15.2 | 15.2 con poco detalle |
 |---|---|---|---|---|---|
-| Calle (83.9–91.4 s) | 7 683 | 2 888 | 1 130 | 1 340 | 914 |
-| Cinemática (91.4–106.1 s) | 35 395 | 1 850 | 2 769 | 2 819 | 2 053 |
+| Calle (83.9–91.4 s) | 7 683 | 2 888 | 1 130 | 1 339 | 913 |
+| Cinemática (91.4–106.1 s) | 35 395 | 1 850 | 2 769 | 2 795 | 2 025 |
 | Vidrio (106.1–107.4 s) | 12 406 | 6 740 | 6 813 | 6 883 | 6 448 |
 | Recuerdo de la carrera (131.4–133.3 s) | 17 674 | 1 695 | 1 704 | 1 704 | 1 596 |
 
-| Milisegundos por cuadro | 12.1 | 13 | 14.1 | 15.1 | 15.1 con poco detalle |
+| Milisegundos por cuadro | 12.1 | 13 | 14.1 | 15.2 | 15.2 con poco detalle |
 |---|---|---|---|---|---|
 | Calle | 15.3 | 12.2 | 12.7 | 13.0 | 11.5 |
-| Cinemática | 23.9 | 11.9 | 13.0 | 13.0 | 11.2 |
+| Cinemática | 23.9 | 11.9 | 13.0 | 12.9 | 11.2 |
 | Vidrio | 14.6 | 12.9 | 12.9 | 12.9 | 12.6 |
 | Recuerdo de la carrera | 16.7 | 10.5 | 10.5 | 10.6 | 9.8 |
 
-| Piezas activas en la calle | 12.1 | 13 | 14.1 | 15.1 | 15.1 con poco detalle |
+| Piezas activas en la calle | 12.1 | 13 | 14.1 | 15.2 | 15.2 con poco detalle |
 |---|---|---|---|---|---|
-| De media | 4 740 | 5 562 | 8 970 | 9 118 | 6 744 |
-| La vez que más | 4 958 | 6 080 | 10 299 | 10 255 | 7 642 |
+| De media | 4 740 | 5 562 | 8 970 | 9 074 | 6 693 |
+| La vez que más | 4 958 | 6 080 | 10 299 | 10 261 | 7 618 |
 
 El trabajo por paso son las piezas que se recolocan en cada paso (crecer cuenta 3.8, girar 1.4 y seguir 0.6). Los
 milisegundos salen de un modelo ajustado con capturas del juego real; sirven para comparar, no como promesa: la 13 tenía 11.9
 de media en la cinemática y en el celular donde se probó fue a 120 fps estables. La calle pone más piezas a la vista que la de
 la 13, pero sus capas avanzan con triggers Move, que se recolocan una vez por cuadro y no en cada paso. El nivel completo tiene
-210 637 objetos y 24 732 triggers (la 14.1, 203 504 y 22 768; la 13, 170 804 y 20 301).
+208 579 objetos y 24 714 triggers (la 14.1, 203 504 y 22 768; la 13, 170 804 y 20 301).
 
 **Modo de poco detalle.** `poco.py` marca como alto detalle (clave 103) unas 37 000 piezas: brillos suaves, hojas, gotas,
 nubes, algunos reflejos, la mitad del humo y las piezas más pequeñas y tenues. Con la opción *Low Detail Mode* del juego (en
