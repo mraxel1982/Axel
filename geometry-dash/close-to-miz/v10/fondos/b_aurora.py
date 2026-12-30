@@ -1,0 +1,31 @@
+"""Escena 6: montañas nevadas de noche con aurora y estrellas (el planetita va delante)."""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from blib import *; from tex import *
+def sky_mat(name, img, k):
+    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); o = t.nodes.new('ShaderNodeOutputMaterial'); n = t.nodes.new('ShaderNodeTexImage'); n.image = img; n.extension = 'EXTEND'; e = t.nodes.new('ShaderNodeEmission'); e.inputs[1].default_value = k; tr = t.nodes.new('ShaderNodeBsdfTransparent'); ad = t.nodes.new('ShaderNodeAddShader'); t.links.new(n.outputs[0], e.inputs[0]); t.links.new(tr.outputs[0], ad.inputs[0]); t.links.new(e.outputs[0], ad.inputs[1]); t.links.new(ad.outputs[0], o.inputs[0]); return m
+def curtain(w, h, base, amp, seed, cols, height=.42, dens=1.0):
+    """cortina de aurora: borde inferior vivo y rayos que se apagan hacia arriba"""
+    r = np.random.default_rng(seed); u = np.linspace(0, 1, w); b = base + amp * np.sin(u * 7.0 + seed) + amp * .55 * np.sin(u * 15.1 + seed * 2.3) + amp * .22 * np.sin(u * 33 + seed); ray = fbm(1, w, 70, 4, seed + 3, stretch=1)[0]; ray = np.clip((ray - .36) * 3.0, 0, 1.4); slow = np.clip(fbm(1, w, 5, 3, seed + 5)[0] * 2.2 - .55, .05, 1.3); yy = (1 - np.arange(h) / h)[:, None]
+    d = yy - b[None, :]; hh = height * (.6 + .7 * fbm(1, w, 9, 3, seed + 8)[0])[None, :]; up = np.exp(-np.clip(d, 0, None) / (hh * .42)) * smooth(-.012, .012, d); I = up * (.35 + .65 * ray)[None, :] * slow[None, :] * dens; k = np.clip(d / (hh * 1.0), 0, 1)[..., None]; edge = np.exp(-((d - .012) / .014) ** 2)[..., None] * slow[None, :, None] * .5
+    e = np.clip(np.minimum(u, 1 - u) * 6, 0, 1)[None, :, None]; return ((I[..., None] * (np.array(cols[0]) * (1 - k) + np.array(cols[1]) * k) + edge * np.array(cols[2])) * e).astype(np.float32)
+def build(v=''):
+    sc = reset(); world((.0006, .0018, .0075), 1.0, 'amb'); W, H = 10500, 6100; D = 4200
+    def card(name, arr, k, g, d): mesh(name, [(-W / 2, D + d, -300), (W / 2, D + d, -300), (W / 2, D + d, H - 300), (-W / 2, D + d, H - 300)], [(0, 1, 2, 3)], sky_mat(name, image(name, arr), k), g, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    h, w = 520, 900; yy, xx = np.mgrid[0:h, 0:w]; z = 1 - yy / h; n = fbm(h, w, 4, 7, 21, stretch=1.7); band = np.exp(-(((xx / w - .34) * .8 + (z - .62) * 1.15) / .16) ** 2); n2 = fbm(h, w, 9, 6, 5, stretch=1.7)
+    base = np.exp(-(z - .06).clip(0) / .20)[..., None] * np.array([.004, .035, .20]) * .8 + (band * np.clip(n * 1.9 - .55, 0, 1.2) * (.35 + n2))[..., None] * np.array([.05, .10, .30]) * .42; r = np.random.default_rng(3); st = (r.random((h, w)) > .9968) * r.random((h, w)) ** 3 * (z > .18)
+    card('cielo', base.astype(np.float32), 1.0, 'cielo', 60)
+    card('au1', curtain(w, h, .33, .050, 2, [(.02, .50, .90), (.02, .06, .85), (.35, .90, 1)], .40), 1.15, 'auroraA', 40); card('au2', curtain(w, h, .43, .060, 5, [(.02, .22, 1.0), (.06, .02, .75), (.25, .65, 1)], .44), 1.0, 'auroraB', 20); card('au3', curtain(w, h, .26, .035, 9, [(.02, .72, .66), (.02, .18, .9), (.40, 1, .92)], .26), .75, 'auroraC', 0)
+    # cordilleras por ruido con nieve
+    def ridge(y0, depth, hh, seed, nx=420, ny=120, wd=6400, sharp=1.0):
+        n = fbm(ny, nx, 3, 7, seed, gain=.46, stretch=wd / depth * .55); rid = 1 - np.abs(n * 2 - 1) * 1.7; big = fbm(ny, nx, 2, 3, seed + 4, stretch=3); det = fbm(ny, nx, 16, 5, seed + 9, stretch=wd / depth); Z = (np.clip(rid, .02, 1) ** sharp) * (big * 1.7 - .30).clip(.08) + (det - .5) * .16 * np.clip(rid, .02, 1); py = np.linspace(0, 1, ny)[:, None]; Z = Z * np.sin(np.clip(py * 1.08, 0, 1) * math.pi * .55 + .02) * hh; X = np.linspace(-wd / 2, wd / 2, nx)
+        V = [(X[i], y0 + depth * j / (ny - 1), Z[j, i]) for j in range(ny) for i in range(nx)]; F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(ny - 1) for i in range(nx - 1)]; return V, F
+    m = mat('nieve', (.6, .68, .82), .75, spec=.15); t = m.node_tree; b = t.nodes['Principled BSDF']; ge = t.nodes.new('ShaderNodeNewGeometry'); sx = t.nodes.new('ShaderNodeSeparateXYZ'); mr = t.nodes.new('ShaderNodeMapRange'); no = t.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = .012; no.inputs['Detail'].default_value = 8; ad = t.nodes.new('ShaderNodeMath'); ad.operation = 'ADD'; ml = t.nodes.new('ShaderNodeMath'); ml.operation = 'MULTIPLY'; ml.inputs[1].default_value = .30; mx = t.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
+    t.links.new(ge.outputs['Normal'], sx.inputs[0]); t.links.new(ge.outputs['Position'], no.inputs['Vector']); t.links.new(no.outputs[0], ml.inputs[0]); t.links.new(sx.outputs[2], ad.inputs[0]); t.links.new(ml.outputs[0], ad.inputs[1]); t.links.new(ad.outputs[0], mr.inputs[0]); mr.inputs[1].default_value = .50; mr.inputs[2].default_value = .82; mx.inputs['A'].default_value = (.010, .013, .022, 1); mx.inputs['B'].default_value = (.55, .66, .85, 1); t.links.new(mr.outputs[0], mx.inputs['Factor']); t.links.new([q for q in mx.outputs if q.type == 'RGBA'][0], b.inputs['Base Color'])
+    for y0, dp, hh, sd in ((2500, 1300, 1250, 11), (1500, 900, 560, 23)): V, F = ridge(y0, dp, hh, sd); mesh('sierra', V, F, m, smooth=False)
+    # bosque negro delante y lago helado
+    wa = noise_rough(mat('lago', (.004, .010, .024), .06, spec=.8), scale=.004, lo=.02, hi=.20, bump=.12, bscale=.05); mesh('lago', [(-4000, -50, 0), (4000, -50, 0), (4000, 1400, 0), (-4000, 1400, 0)], [(0, 1, 2, 3)], wa); rnd = random.Random(3); tr = mat('pino', (.003, .006, .010), .9, spec=0); V = []; F = []
+    for i in range(620):
+        x = rnd.uniform(-1500, 1500); y = 1180 + rnd.uniform(0, 150) - 260 * smooth(300, 1300, abs(x)); hh = rnd.uniform(26, 58) * (1 + .5 * smooth(300, 1200, abs(x))); q = len(V); wd = hh * .20; V += [(x - wd, y, 0), (x + wd, y, 0), (x, y, hh)]; F.append((q, q + 1, q + 2))
+    mesh('bosque', V, F, tr); light('SUN', (0, 0, 0), (.16, .38, 1), 1.5, 'luna').rotation_euler = (math.radians(52), 0, math.radians(-58)); light('SUN', (0, 0, 0), (.03, .45, .85), .30, 'auroraA').rotation_euler = (math.radians(-38), 0, 0); light('SUN', (0, 0, 0), (.04, .20, 1), .30, 'auroraB').rotation_euler = (math.radians(-25), math.radians(20), 0)
+    camera((0, 0, 60), (0, 2000, 760), 27); sc.camera.data.clip_end = 30000
+if __name__ == '__main__': main(build)

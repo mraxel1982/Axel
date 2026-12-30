@@ -1,0 +1,114 @@
+"""Un plano de cine: pintura base + luces por canal, capas con profundidad y su coreografia."""
+from splats import *
+from song import *
+import colorsys
+FIT = HERE + '/fit/'
+M = .5                                   # valor del canal a plena luz: deja margen para golpes mas fuertes y afina los tonos oscuros
+HR = .72                                 # canal de las plataformas en reposo: el resto es margen para el golpe (ver e_s.headroom)
+def stage(ch, g, ho=.03, fo=.32): return ('pulse', ch, g * HR / M, ho, fo)   # golpe de luz g (1 = sin cambio) en plataformas y decorado
+def red(v, h=0): return colorsys.hsv_to_rgb((h % 360) / 360, 1, max(0, min(1, v * M)))
+class Show:
+    """estado comun: nivel, triggers y bloque ordenado de macros (triggers llamados por spawn)."""
+    def __init__(s, L):
+        s.L, s.T, s.nm, s.fires = L, Trig(L, y0=1500), 0, 0; s.subs = {}
+    def spawned(s, g, i, dly=0, **kv):
+        """trigger de una macro: solo se activa cuando se le llama."""
+        if dly:                                                   # el juego solo retrasa con un trigger Spawn: subgrupo con retardo
+            q = s.subs.get((g, dly))
+            if q is None: q = s.subs[(g, dly)] = s.L.group(); s.spawned(g, 1268, k51=q, k63=dly)
+            g = q
+        o = {'1': str(i), '2': '0', '3': '0', '36': '1', '20': '4', '62': '1', '87': '1', '57': str(g), '155': '1'}
+        for k, v in kv.items(): o[k.lstrip('k')] = num(v)
+        o['_m'] = g; s.L.new.append(o); return o
+    def macro(s, acts, name=None):
+        """acts: lista de (tipo, ...). Devuelve el grupo que hay que llamar."""
+        g = s.L.group(name); s.nm += 1
+        for a in acts:
+            if a[0] == 'pulse': _, ch, v, ho, fo = a[:5]; h = a[5] if len(a) > 5 else 0; r = red(v, h); s.spawned(g, 1006, k51=ch, k45=a[6] if len(a) > 6 else 0, k46=ho, k47=fo, k7=int(r[0] * 255 + .5), k8=int(r[1] * 255 + .5), k9=int(r[2] * 255 + .5))
+            elif a[0] == 'raw': s.spawned(g, a[1], **a[2])
+        return g
+    def fire(s, t, g, y=None): s.fires += 1; return s.T.at(1268, t, k51=g)
+    def loop(s, t0, t1, acts, per):
+        """bucle: el grupo ejecuta sus acciones y se vuelve a llamar solo cada 'per' s hasta t1. acts(g) crea los triggers del grupo."""
+        g = s.L.group(); acts(g); s.spawned(g, 1268, k51=g, k63=per); s.fire(t0, g); s.T.toggle(t1, g, False); return g
+    def layer(s, t0, t1, k=1.0, zl=-3, ch=None, zo=0, hd=False):
+        """capa suelta pegada a la camara entre t0 y t1 (k: cuanto sigue a la camara)."""
+        g = s.L.group(); s.T.follow(t0 - .04, g, k, k, t1 - t0 + .08)
+        if t0 > .1: s.T.toggle(.05, g, False); s.T.toggle(t0 - .02, g, True)
+        s.T.toggle(t1, g, False); px, cx, cy, z, r = s.L.cam(t0 - .04); return Lay(s.L, (cx, cy), [g], zl=zl, ch=ch, zo=zo, hd=hd), g
+    def whip(s, a, b, t, d=1, W=620):
+        """barrido de camara entre dos planos: el viejo sale disparado, el corte queda dentro del movimiento y el nuevo frena."""
+        s.T.move(t - .20, a.g, -W * d * .55, 0, .20, 2, 2.6); s.T.move(t - .10, b.g, W * d * .55, 0, 0); s.T.move(t, b.g, -W * d * .55, 0, .26, 3, 2.6)
+class Shot:
+    def __init__(s, sh, name, t0, t1, u=1.0, dy=0, dx=0, lights=None, on=0.0, k=1.0, kl=1.0, zl=-5, lz=-3, only=None, base='base', nb=None, follow=True, lzs={}, sep=()):
+        L, T = sh.L, sh.T; s.sh, s.L, s.T, s.t0, s.t1, s.u, s.dy, s.dx, s.name = sh, L, T, t0, t1, u, dy, dx, name; px, cx, cy, z, r = L.cam(t0 - .04); s.cx, s.cy = cx, cy; s.g = L.group()
+        if follow: T.follow(t0 - .04, s.g, 1, 1, t1 - t0 + .08)
+        if t0 > .1: T.toggle(.05, s.g, False); T.toggle(t0 - .02, s.g, True)
+        T.toggle(t1, s.g, False)
+        sp = [tuple(map(float, l.split())) for l in open(FIT + name + '/' + base + '.txt')]; s.nb = int(max(q[9] for q in sp)) + 1; s.b = [L.group() for _ in range(s.nb)]; s.cb = L.channel(red(1)); s.n = 0
+        fine = {l.split()[0]: set(map(int, l.split()[1:])) for l in open(FIT + name + '/fino.lst')}   # lo que sobra en "Low Detail Mode"
+        la = Lay(L, (cx, cy), [s.g], zl=zl, ch=s.cb); fb = fine.get(base, set())
+        for i, q in enumerate(sp): s._put(la, q, k, zo=-900 + i // 4, hd=i in fb)
+        s.c = {}; names = lights if lights is not None else [f[:-4] for f in sorted(os.listdir(FIT + name)) if f.endswith('.txt') and f not in ('base.txt', 'foco.txt')]; s.lg = {}
+        for j, n in enumerate(names):
+            c = s.c[n] = L.channel(red(on), blend=True); s.sg = getattr(s, 'sg', {}); q0 = [s.sg.setdefault(n, L.group())] if n in sep else []; lb = Lay(L, (cx, cy), [s.g] + q0, zl=lzs.get(n, lz), ch=c, zo=-40 + j)
+            for i, q in enumerate(tuple(map(float, l.split())) for l in open(FIT + name + '/' + n + '.txt')):
+                if max(q[5:8]) * kl > .02: s._put(lb, q, kl, hd=i in fine.get(n, ()))
+        s.lv = {n: on for n in s.c}; s.lv['base'] = 1.0; s.c['base'] = s.cb
+    def _put(s, la, q, k, zo=None, hd=False):
+        x, y, rx, ry, th, r, g, b = q[:8]
+        if len(q) > 8 and q[8] >= 2:                               # disco liso (luna) o tapa oscura (torre que pasa por delante)
+            X, Y = (x - 380) * s.u + s.dx, (210 - y) * s.u + s.dy; gr = s.b[int(q[9])]
+            if q[8] == 2: la.put(DISC, X, Y, rx * s.u / 15, ry * s.u / 15, tuple(min(1, v / M) for v in (r, g, b)), gr=gr, zo=-60)
+            elif ry * s.u > 3.5: s.tower(la.sub(ch=s.cb), X, Y + rx * s.u, rx * s.u * 2, ry * s.u, gr)
+            else: la.sub(ch=s.cb).put(SOLID, X, Y, rx * s.u / 15, ry * s.u / 15, tuple(min(1, v / M) for v in (r, g, b)), rot=th, gr=gr, zo=-50)
+            return
+        X, Y = (x - 380) * s.u + s.dx, (210 - y) * s.u + s.dy; m = max(rx, ry) * s.u; oid, rr = (GLOW, 30) if m > 14 else (GLOWM, 20) if m > 7 else (GLOWS, 10); kw = {} if zo is None else dict(zo=zo); c = tuple(min(2, v * k / M) for v in (r, g, b)); s.n += 1
+        o = la.put(oid, X, Y, rx * s.u / rr, ry * s.u / rr, None, rot=math.degrees(th) % 180, gr=s.b[int(q[9])] if len(q) > 9 else None, **kw)
+        if o is not None:
+            h, sa, v = rgb2hsv(tuple(x / 2 for x in c)); h = (h + 180) % 360 - 180; o['41'] = '1'; o.update({'103': '1'} if hd else {}); o['43'] = f"{int(round(h))}a{num(round(sa, 2))}a{num(round(v * 2, 2))}a0a0"
+    def tower(s, la, x, top, h, w, gr):
+        """torre del puente completa: dos patas que se abren hacia el agua, travesanos y arriostrado en cruz."""
+        K, E = (.002, .004, .014), (.05, .11, .27); H = h * 2.33; yb = top - H; leg = lambda sg, y: x + sg * w * (.62 + .22 * (top - y) / H); lines = lambda x0, y0, x1, y1, t, c, z: la.line(x0, y0, x1, y1, t, c, gr=gr, zo=z)
+        for sg in (-1, 1): lines(leg(sg, top), top, leg(sg, yb), yb, w * .56, K, -50); lines(leg(sg, top) + w * .24, top, leg(sg, yb) + w * .24, yb, max(.7, w * .09), E, -49)
+        la.rect(x, top - w * .28, w * 2.1, w * .56, K, gr=gr, zo=-48); la.rect(x, top + w * .18, w * .5, w * .5, K, gr=gr, zo=-48); fr = (.0, .24, .47, .72, 1.0)
+        for a, b in zip(fr, fr[1:]):
+            ya, yc = top - H * a - w * .3, top - H * b; la.rect(x, yc, w * 1.5, w * .34, K, gr=gr, zo=-48)
+            for sg in (-1, 1): lines(leg(-sg, ya), ya, leg(sg, yc), yc, w * .15, K, -50)
+    # ---- coreografia
+    def level(s, t, v, dur=0.0, *names, hue=0):
+        """lleva una o varias luces a un nivel (1 = plena luz)."""
+        for n in names: s.T.color(t, s.c[n], red(v, hue), dur, blend=n != 'base'); s.lv[n] = v
+    def show(s, n, *spans):
+        """luz grande y poco usada: solo existe mientras hace falta (apagada no gasta pantalla)."""
+        g = s.sg[n]; s.T.toggle(max(.05, s.t0 - .5), g, False)
+        for a, b in spans: s.T.toggle(a, g, True); s.T.toggle(b, g, False)
+    def hit(s, n, v=1.5, ho=.03, fo=.32, h=0, fi=0): return ('pulse', s.c[n], v, ho, fo, h, fi)
+    def macro(s, *acts): return s.sh.macro(list(acts))
+    def fire(s, t, g): return s.sh.fire(t, g)
+    def drift(s, t, dur, dx=0, dy=0, k=None, ease=1, rate=2):
+        """desliza las capas: las cercanas se mueven mas (paralaje)."""
+        k = k or [(.25 + .75 * i / max(1, s.nb - 1)) for i in range(s.nb)]
+        for g, q in zip(s.b, k):
+            if abs(dx * q) + abs(dy * q) > .4: s.T.move(t, g, dx * q, dy * q, dur, ease, rate)
+    def grow(s, t, dur, k, ease=0, rate=2, x=0, y=0, div=False):
+        """escala todo el plano por k (div=True: lo deshace), para compensar un zoom fuerte de la camara."""
+        s.center(x, y)
+        for g in s.b: s.T.scale(t, g, s.cen[(x, y)], k, k, dur, ease, rate, div)
+    def center(s, x=0, y=0):
+        if not hasattr(s, 'cen'): s.cen = {}
+        if (x, y) not in s.cen: c = s.cen[(x, y)] = s.L.group(); s.L.new.append({'1': str(GLOWS), '2': num(s.cx + x), '3': num(s.cy + y), '57': f"{s.g}.{c}", '21': str(s.cb), '128': '.05', '129': '.05', '24': '-5', '25': '-990', '20': '2', '121': '1', '116': '1', '64': '1', '67': '1', '135': '1'})
+        return s.cen[(x, y)]
+    def dolly(s, t, dur, k0=.03, k1=.10, x=0, y=0, ease=0, rate=2):
+        """acerca la camara: cada capa crece alrededor del punto de fuga, las cercanas mas (paralaje real)."""
+        c = s.center(x, y)
+        for i, g in enumerate(s.b): q = 1 + k0 + (k1 - k0) * i / max(1, s.nb - 1); s.T.scale(t, g, c, q, q, dur, ease, rate)
+    def pattern(s, bars, fn, g, off=0):
+        for b in bars:
+            for q in fn(b): s.fire(tq(b, q) + off, g)
+    def chords(s, bars, k=1.0, dur=.25):
+        last = 0
+        for b in bars:
+            h = HUE[chord(b)] * k
+            if h != last or b == bars[0]: s.T.color(tq(b) if b > bars[0] else s.t0 + .02, s.cb, red(s.lv['base'], h), dur if b > bars[0] else 0)
+            last = h

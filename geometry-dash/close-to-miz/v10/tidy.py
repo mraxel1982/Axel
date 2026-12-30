@@ -1,0 +1,296 @@
+"""tidy.py crudo.txt vis salida.txt : ultimo paso. Quita lo que nunca se ve ni hace nada, une lo que hace lo mismo a la vez y
+ordena los triggers en filas por funcion (camara, ritmo, color, mover...), sin encimarse y con su etiqueta en el editor."""
+import sys, base64, time; sys.path.insert(0, '.')
+from core import *
+from collections import Counter, defaultdict
+SRC, VIS, OUT = sys.argv[1:4]; T0 = time.time()
+L = Level(SRC); ob = L.objs; N0 = len(ob); gi = lambda o, k: int(f(o, k)); SC = (1600 / 1008) ** 2
+tr = lambda o: o['1'] in TRIG or 2904 <= (int(o['1']) if o['1'].isdigit() else 0) <= 2925
+for o in ob: o.pop('_m', None)
+n0 = Counter(tr(o) for o in ob); why = Counter()
+V = {}
+for l in open(VIS): i, id_, b, s, n, a, z = l.split(); V[int(i)] = (float(b), float(s) * SC, int(n), float(a), float(z))
+GV = {int(l.split()[0]): float(l.split()[2]) for l in open(VIS + '.grad')}
+assert all(ob[i]['1'] == l.split()[1] for i, l in zip(V, open(VIS))), 'la medida es de otro nivel'
+DEC = {'211', '693', '3621', '3637', '1764', '1835', '1836', '1888', '1886', '1887', '1011', '3623', '503', '504', '1012'}
+GT = {'901', '1346', '2067', '1007', '1049', '1347'}; INF = 1e9
+line = lambda o: tr(o) and o.get('62') != '1' and o.get('11') != '1'
+def dur(o): return max(f(o, 10), f(o, 45) + f(o, 46) + f(o, 47))
+def sig(o, skip=('2', '3', '155', '20', '36')): return tuple(sorted((k, v) for k, v in o.items() if k not in skip))
+def setg(o, g):
+    if g: o['57'] = '.'.join(map(str, dict.fromkeys(g)))
+    else: o.pop('57', None)
+# ---------------------------------------------------------------- 1. degradados: un ID que queda libre lo hereda el siguiente
+def gradients(ob):
+    on = [o for o in ob if o['1'] == '2903' and o.get('208') != '1']; off = {}
+    for o in ob:
+        if o['1'] == '2903' and o.get('208') == '1' and '209' in o: off.setdefault(gi(o, 209), o)
+    live = [o for o in on if GV.get(gi(o, 209), 0) > 0]; live.sort(key=lambda o: f(o, 2)); iv = [(f(o, 2), f(off[gi(o, 209)], 2) if gi(o, 209) in off else INF, o) for o in live]
+    xs = sorted({b for a, b, o in iv if b < INF}); cut0 = [x for x in xs if not any(a < x - .01 and b > x + .01 for a, b, _ in iv)]; bl = defaultdict(list)
+    for q in iv: bl[round(q[0])].append(q)
+    iv = []
+    for x, v in sorted(bl.items()):                               # las caras de una plataforma, repartidas en fila (se encienden todavia fuera de pantalla)
+        w = -(-len(v) // 2); ok = 4 <= len(v) <= 6 and L.t(x) > 1 and not any(x - 30 * w - 2 < c < x + 2 for c in cut0) and not 40 <= L.t(x) / BAR < 48.2 and not any(L.t(x - 30 * w) - .05 <= b * BAR <= L.t(x) + .05 for b in (8, 16, 24, 32, 40, 48, 56, 60, 64, 66, 72))
+        for n, (a, b, o) in enumerate(v):
+            if ok: a -= 30 * (w - 1 - n // 2); o['2'] = num(a)      # en el mismo orden de siempre: decide que cara tapa a cual
+            iv.append((a, b, o))
+    iv.sort(key=lambda q: q[0]); free = []; top = 0; busy = []    # busy: (fin, id)
+    for a, b, o in iv:
+        for q in [q for q in busy if q[0] <= a + .01]: busy.remove(q); free.append(q[1])
+        if free: free.sort(); k = free.pop(0)
+        else: top += 1; k = top
+        busy.append((b, k)); o['209'] = str(k)
+    xs = sorted({b for a, b, o in iv if b < INF}); cut = []
+    for x in xs:                                                  # cuando ya no queda ninguno encendido: un solo "apagar todos"
+        if not any(a < x - .01 and b > x + .01 for a, b, _ in iv): cut.append(x)
+    keep = {id(o) for o in live}; out = [o for o in ob if o['1'] != '2903' or id(o) in keep]
+    for x in cut: o = dict(next(q for q in off.values() if abs(f(q, 2) - x) < .01)); o.update({'2': num(max(0, x - 1.2)), '208': '1', '508': '1', '209': '0'}); out.append(o)
+    why['degradados que nunca se ven'] += len(on) - len(live); why['apagados de degradado que sobraban'] += len(off) - len(cut); print('degradados', len(live), 'ids', top, 'apagar todos', len(cut)); return out
+# ---------------------------------------------------------------- 2. lo que nunca se ve y los triggers que actuan sobre nada
+def refs(it):
+    R = set()
+    for o in it:
+        for k in ('71', '395', '203', '204', '205', '206'):
+            if k in o: R.add(gi(o, k))
+    return R
+def clean(ob, vis):
+    """vis: indice de objeto -> medida (por identidad)"""
+    byg = defaultdict(list)
+    for o in ob:
+        for g in groups(o): byg[g].append(o)
+    prot, todo = set(), [gi(o, 51) for o in ob if o.get('11') == '1']            # lo que se mueve al TOCAR algo (monedas) no lo ve el simulador
+    while todo:
+        g = todo.pop()
+        if g in prot: continue
+        prot.add(g); todo += [gi(o, 51) for o in byg[g] if tr(o) and '51' in o and o['1'] != '1006']
+    R = refs(ob); dead = set()
+    for o in ob:
+        v = vis.get(id(o))
+        if v is None: continue
+        b, s, n, a, z = v; gs = set(groups(o))
+        if o['1'] not in DEC or gs & R or gs & prot or o.get('135') == '1': continue
+        r = 'pieza que nunca se ve' if b < .012 else 'pieza casi transparente' if b < .035 and s < 25 else 'mota' if s < 3 else None
+        if r: dead.add(id(o)); why[r] += 1
+    while True:
+        n1 = len(dead); live = [o for o in ob if id(o) not in dead]; M = defaultdict(list); ch = defaultdict(list); use = defaultdict(float)
+        for o in live:
+            for g in groups(o): M[g].append(o)
+            if not tr(o):
+                for k in ('21', '22'):
+                    if k in o: ch[gi(o, k)].append(o)
+            elif o['1'] == '2903':
+                for k in ('203', '204', '205', '206'):
+                    if k in o: use[gi(o, k)] = INF
+                for k in ('21', '22'):
+                    if k in o: ch[gi(o, k)].append(None)
+            elif '395' in o: use[gi(o, '395')] = INF
+            elif '71' in o: g = gi(o, 71); use[g] = max(use[g], INF if o.get('62') == '1' or o['1'] == '1347' else L.t(f(o, 2)) + dur(o) + .1)
+        def span(o):
+            if o is None: return 0, INF
+            v = vis.get(id(o))
+            if v is None or o['1'] not in DEC or set(groups(o)) & prot: return 0, INF
+            b, s, n, a, z = v; lo, hi = (a, z) if a >= 0 else (INF, -1)
+            if o.get('135') == '1' and o.get('121') != '1' and o['1'] in ('211', '1'): return 0, INF      # caja de choque
+            for g in groups(o):
+                if use.get(g): lo, hi = 0, max(hi, use[g])
+            return lo, hi
+        G = {}; C = {}
+        def gspan(g):
+            if g not in G: q = [span(o) for o in M.get(g, [])]; G[g] = (min(x[0] for x in q), max(x[1] for x in q)) if q else (INF, -1)
+            return G[g]
+        def cspan(c):
+            if c not in C: q = [span(o) for o in ch.get(c, [])]; C[c] = (min(x[0] for x in q), max(x[1] for x in q)) if q else (INF, -1)
+            return C[c]
+        copied = {gi(o, 50) for o in live if '50' in o} | {int(d['9']) for d in L.chan.values() if '9' in d}
+        for o in live:
+            if not tr(o) or o['1'] not in GT | {'1006', '1268', '899'} or o.get('11') == '1': continue
+            sp = o.get('62') == '1'; t = 0 if sp else L.t(f(o, 2)); tg = gi(o, 51)
+            if o['1'] in ('1006', '899') and o.get('52') != '1':
+                c = tg if o['1'] == '1006' else gi(o, 23)
+                if c in (21, 22) or c in copied or c >= 1000: continue
+                lo, hi = cspan(c)
+                if hi < 0 or (not sp and (t > hi + .1 or (o['1'] == '1006' and t + dur(o) < lo - .1))): dead.add(id(o)); why['color o brillo sobre nada'] += 1
+                continue
+            lo, hi = gspan(tg)
+            if hi < 0: dead.add(id(o)); why['trigger sobre un grupo vacio'] += 1; continue
+            if o['1'] == '1268' or sp: continue
+            off = (o['1'] == '1049' and o.get('56') != '1') or (o['1'] == '1007' and f(o, 35) < .02)          # apagar algo que ya salio si importa: la camara puede abrirse y volver a verlo
+            if t > hi + .1 and not off: dead.add(id(o)); why['trigger que llega tarde'] += 1
+            elif o['1'] == '1006' and t + dur(o) < lo - .1: dead.add(id(o)); why['color o brillo sobre nada'] += 1
+        R2 = refs(live[i] for i in range(len(live)) if id(live[i]) not in dead)
+        for o in live:
+            v = vis.get(id(o))
+            if v is None or id(o) in dead: continue
+            gs = set(groups(o))
+            if o['1'] in DEC and v[0] < .012 and gs & R and not gs & R2 and not gs & prot and (o.get('121') == '1' or o['1'] != '211'): dead.add(id(o)); why['centro sin uso'] += 1
+        if len(dead) == n1: break
+    return [o for o in ob if id(o) not in dead]
+# ---------------------------------------------------------------- 3. grupos con la misma historia: un solo trigger para todos
+def merge(ob, top):
+    byg = defaultdict(list); T = defaultdict(list); other = set(); used = refs(ob)
+    for o in ob:
+        for g in groups(o): byg[g].append(o)
+        if tr(o) and '51' in o:
+            if not line(o): other.add((o['1'], gi(o, 51)))
+            if o['1'] != '1006' or o.get('52') == '1': T[gi(o, 51)].append(o)
+    dead = set()
+    for kind in ('1049', '1007', '901', '1347'):
+        H = defaultdict(list)
+        for g, v in T.items():
+            q = [o for o in v if o['1'] == kind and id(o) not in dead]
+            if q and (kind, g) not in other and g > 30: H[tuple(sorted(sig(o, ('3', '155', '20', '36', '51')) for o in q))].append((g, q))
+        for s, gs in H.items():
+            if len(gs) < 2: continue
+            seen = Counter(id(o) for g, _ in gs for o in byg[g]); binary = kind == '1049' or (kind == '1007' and all(f(o, 35) in (0, 1) and f(o, 10) == 0 for o in gs[0][1]))
+            if not binary and max(seen.values()) > 1: continue
+            if kind == '1347' and any('58' in o or '59' in o for o in gs[0][1]): continue
+            U = {id(o): o for g, _ in gs for o in byg[g]}; lone = {g for g, q in gs if len(T[g]) == len(q) and g not in used}     # grupos que solo servian para esto
+            if any(len([x for x in groups(o) if x not in lone]) + 1 > 10 for o in U.values()): continue
+            c = top; top += 1
+            for o in U.values(): setg(o, [x for x in groups(o) if x not in lone] + [c]); byg[c].append(o)
+            for g in lone: byg[g] = []
+            for g, q in gs[1:]: dead.update(id(o) for o in q)
+            T[c] = list(gs[0][1])
+            for o in gs[0][1]: o['51'] = str(c)
+            for g, q in gs: T[g] = [o for o in T[g] if o['1'] != kind]
+            why['unidos: ' + {'1049': 'aparecer', '1007': 'transparencia', '901': 'mover', '1347': 'seguir'}[kind]] += (len(gs) - 1) * len(s)
+    return [o for o in ob if id(o) not in dead], top
+# ---------------------------------------------------------------- 4. lo que siempre suena junto: un bloque y un solo golpe
+MAC = {'1006', '1007', '2067', '901', '1346', '1049', '1913', '1268', '899'}
+def join(ob, top, mint=.5):
+    P = defaultdict(int); own = {}; xs = {}
+    for i, o in enumerate(ob):
+        if o['1'] in MAC and '57' not in o and line(o) and '63' not in o and L.t(f(o, 2)) > mint and gi(o, 51) not in (21, 22): x = xs.setdefault(round(f(o, 2)), len(xs)); g = sig(o); P[g] |= 1 << x; own.setdefault((g, x), []).append(i)
+    X = [k for k, v in sorted(xs.items(), key=lambda q: q[1])]; P = {g: m for g, m in P.items() if m.bit_count() > 1}; add, kill, nm = [], set(), 0
+    def grow(seed):
+        S, m, best = [seed], P[seed], (0, None, 0); cand = [(g, q) for g, q in P.items() if g != seed and (q & P[seed]).bit_count() > 1]
+        while cand:
+            k, g = max(((q & m).bit_count(), n) for n, (_, q) in enumerate(cand))
+            if k < 2: break
+            S.append(cand[g][0]); m &= cand[g][1]; cand.pop(g); v = len(S) * k - len(S) - k
+            if v > best[0]: best = (v, list(S), m)
+        return best
+    while P:
+        b = max((grow(g) for g in sorted(P, key=lambda g: -P[g].bit_count())[:60]), key=lambda q: q[0])
+        if b[0] < 2: break
+        v, S, m = b; Tm = [n for n in range(len(X)) if m >> n & 1]; g = top; top += 1; nm += 1
+        for q in S:
+            o = dict(q); o['2'], o['3'] = num(X[Tm[0]]), '0'; o.update({'155': '1', '36': '1', '20': '4', '57': str(g), '62': '1', '87': '1'}); add.append(o)
+            for x in Tm: kill.update(own[(q, x)])
+            P[q] &= ~m
+            if P[q].bit_count() < 2: del P[q]
+        for x in Tm: add.append({'1': '1268', '2': num(min(f(ob[own[(q, x)][0]], 2) for q in S)), '3': '0', '51': str(g), '155': '1', '36': '1', '20': '3'})
+    why['juntados en bloques'] += len(kill) - len(add); return [o for i, o in enumerate(ob) if i not in kill] + add, top
+def inline(ob):
+    """bloque que se llama una sola vez y es pequeno: sus triggers van directos a la linea."""
+    call = defaultdict(list); mem = defaultdict(list)
+    for o in ob:
+        if o['1'] in ('1268', '1049', '1811', '1815', '1616', '1912') and '51' in o: call[gi(o, 51)].append(o)
+        for g in groups(o): mem[g].append(o)
+    dead = set()
+    for g, c in call.items():
+        if len(c) != 1 or c[0]['1'] != '1268' or not line(c[0]) or f(c[0], 63) > 0 or c[0].get('57'): continue
+        m = mem[g]
+        if len(m) > 7 or any(not tr(o) or o.get('62') != '1' or groups(o) != [g] for o in m): continue
+        for o in m:
+            for k in ('57', '62', '87'): o.pop(k, None)
+            o['2'] = c[0]['2']
+        dead.add(id(c[0])); why['llamadas de una sola vez'] += 1
+    return [o for o in ob if id(o) not in dead]
+def basics(ob, vis):
+    """movimientos de cero, valores que ya estaban puestos y colores iniciales que caben en el propio canal."""
+    dead = set(); st = {}; called = {gi(o, 51) for o in ob if tr(o) and not line(o) and o['1'] in ('1007', '899')} | {gi(o, 23) for o in ob if tr(o) and not line(o) and o['1'] == '899'}; first = {}; pul = {}
+    for o in ob:
+        if o['1'] == '901' and f(o, 28) == 0 and f(o, 29) == 0 and not any(k in o for k in ('58', '59', '100', '71', '394')): dead.add(id(o)); why['mover cero'] += 1
+        v = vis.get(id(o))
+        if v and v[3] >= 0:
+            for k in ('21', '22'):
+                if k in o: c = gi(o, k); first[c] = min(first.get(c, INF), v[3])
+        elif not tr(o) or o['1'] == '2903':
+            for k in ('21', '22'):
+                if k in o: c = gi(o, k); first[c] = min(first.get(c, INF), L.t(f(o, 2)) if o['1'] == '2903' else first.get(c, INF))
+    for o in sorted((o for o in ob if line(o)), key=lambda o: f(o, 2)):
+        if o['1'] == '1006' and o.get('52') != '1': pul.setdefault(gi(o, 51), L.t(f(o, 2)))
+        if o['1'] == '1007' and gi(o, 51) not in called:
+            k = gi(o, 51); v = f(o, 35)
+            if abs(st.get(k, 1.0) - v) < 1e-6: dead.add(id(o)); why['transparencia repetida'] += 1
+            st[k] = v
+    seen = set()
+    for o in sorted((o for o in ob if line(o) and o['1'] == '899'), key=lambda o: f(o, 2)):
+        c = gi(o, 23)
+        if c in seen: continue
+        seen.add(c); t = L.t(f(o, 2)); d = L.chan.get(c)
+        if d is None or c < 276 or c >= 1000 or f(o, 10) > 0 or '50' in o or t > first.get(c, INF) + .02 or pul.get(c, INF) < t or '9' in d or c in called: continue
+        if any(k in d for k in ('10', '9')): continue
+        d.update({'1': o.get('7', '0'), '2': o.get('8', '0'), '3': o.get('9', '0'), '7': o.get('35', '1')}); d.pop('5', None)
+        if o.get('17') == '1': d['5'] = '1'
+        dead.add(id(o)); why['colores de inicio puestos en el canal'] += 1
+    return [o for o in ob if id(o) not in dead]
+vis = {id(ob[i]): v for i, v in V.items()}; ids = [id(o) for o in ob]
+ob = gradients(ob); ob = basics(ob, vis); ob = clean(ob, vis); top = max([max(groups(o) or [0]) for o in ob] + [gi(o, 51) for o in ob if '51' in o and o['1'] != '1006']) + 1
+ob, top = merge(ob, top); ob = inline(ob)
+for _ in range(2): ob, top = join(ob, top)
+L.objs = ob; L.new = []; why['podados al final'] += L.prune(); ob = L.objs
+# ---------------------------------------------------------------- 5. ordenar
+BAND = [('CAMARA', {'1913', '2015', '1914', '1520', '1916', '2062', '2899'}), ('PANTALLA', {str(i) for i in range(2904, 2925)}), ('RITMO: LLAMA A UN BLOQUE', {'1268'}), ('COLOR', {'899'}), ('BRILLO AL RITMO', {'1006'}),
+        ('TRANSPARENCIA', {'1007'}), ('APARECER Y QUITAR', {'1049'}), ('MOVER Y SEGUIR', {'901', '1347'}), ('GIRAR Y CRECER', {'1346', '2067'}), ('CARAS 3D', {'2903'}), ('OTROS', set())]
+ESC = [(0, '1 PUENTE DE NOCHE'), (8, '2 CALLE CON LLUVIA'), (16, '3 CONCIERTO'), (24, '4 DISCOTECA'), (32, '5 TUNEL'), (40, '6 MINI PLANETA'), (48, '7 CUEVA DE CRISTAL'), (56, '8 CORAZON'), (60, '9 ADN'), (64, '10 TEATRO DE PAPEL'), (66, '11 RECUERDOS'), (72, '12 FINAL')]
+Y0 = 1515; PACK = 9
+def band(o):
+    if o['1'] == '901' and gi(o, 51) in (21,): return 0
+    for n, (_, ids_) in enumerate(BAND):
+        if o['1'] in ids_: return n
+    return len(BAND) - 1
+def text(s, x, y, k, g=None): return {'1': '914', '2': num(x), '3': num(y), '31': base64.urlsafe_b64encode(s.encode()).decode(), '128': num(k), '129': num(k), '20': '3', '64': '1', '67': '1', '96': '1', '116': '1', '121': '1', '135': '1'}
+LN = [o for o in ob if line(o)]; LN.sort(key=lambda o: f(o, 2)); packs = []; big = []
+cl = []                                                           # triggers del mismo instante
+for o in LN:
+    if cl and f(o, 2) - f(cl[-1][0], 2) < .8: cl[-1].append(o)
+    else: cl.append([o])
+for c in cl:
+    q = [o for o in c if o['1'] in GT | {'1006', '899'} and not o.get('57') and gi(o, 51) not in (21, 22) and not (o['1'] == '899' and gi(o, 23) >= 1000)]
+    mv = defaultdict(list); [mv[round(f(o, 2) / .02)].append(o) for o in q if o['1'] in ('901', '1346', '2067', '1347')]      # lo que se mueve solo se junta si empieza en el mismo instante exacto
+    m0 = max(mv, key=lambda k: len(mv[k])) if mv else None; sets = [(mv[m0] if mv else []) + [o for o in q if o['1'] not in ('901', '1346', '2067', '1347')]] + [v for k, v in mv.items() if k != m0]
+    for i, q in enumerate(sets):
+        if len(q) < PACK and max(Counter(band(o) for o in q).values(), default=0) < 5: continue
+        g = top; top += 1; x = f(q[0], 2) if mv else min(f(o, 2) for o in q)
+        for o in q: o.update({'57': str(g), '62': '1'}); o['2'] = num(x)
+        s = {'1': '1268', '2': num(max(x, 0)), '3': '0', '51': str(g), '155': '1', '36': '1', '20': '3'}; ob.append(s); big.append((g, len(q)))
+LN = [o for o in ob if line(o)]; rows = {}
+for n in range(len(BAND)):
+    last = []; rows[n] = []
+    for o in sorted((o for o in LN if band(o) == n), key=lambda o: f(o, 2)):
+        x = max(0, f(o, 2)); o['2'] = num(x)
+        for r, l in enumerate(last):
+            if l + 30 <= x + .001: last[r] = x; break
+        else: last.append(x); r = len(last) - 1
+        rows[n].append((r, o))
+    rows[n] = (len(last), rows[n])
+y = Y0; lab = []; head = []
+for n in range(len(BAND)):
+    h, q = rows[n]
+    if not h: continue
+    for r, o in q: o['3'] = num(y + 30 * r); o['20'] = '3'
+    head.append((BAND[n][0], y + 30 * h)); print('  fila', BAND[n][0], 'triggers', len(q), 'filas', h, 'y', y); y += 30 * (h + 2)
+for b, name in ESC:
+    x = L.x(b * BAR + .001) if b else 0; lab.append(text('ESCENA ' + name, x + 330, y, 1))
+    for t, yy in head: lab.append(text(t, x + 30 + 5.2 * len(t), yy, .4))
+# bloques llamados: un rectangulo de casillas por bloque, cerca de su primera llamada
+call = defaultdict(lambda: INF)
+for _ in range(6):
+    for o in ob:
+        if o['1'] == '1268':
+            x = f(o, 2) if line(o) else min([call[g] for g in groups(o)] or [INF]); g = gi(o, 51); call[g] = min(call[g], x)
+B = defaultdict(list)
+for o in ob:
+    if tr(o) and not line(o) and o.get('11') != '1': B[groups(o)[0]].append(o)
+yb = y + 60; occ = set(); fam = {}
+for g in sorted(B, key=lambda g: (call[g] if call[g] < INF else 0, g)):
+    q = sorted(B[g], key=lambda o: (band(o), gi(o, 51))); w = min(len(q), 6 if len(q) <= 36 else 16); h = -(-len(q) // w); c0 = int((call[g] if call[g] < INF else 0) // 30); r = 0
+    while any((c0 + i, r + j) in occ for i in range(-1, w + 1) for j in range(-1, h + 1)): r += 1
+    for n, o in enumerate(q): i, j = n % w, n // w; occ.add((c0 + i, r + j)); o['2'] = num(15 + 30 * (c0 + i)); o['3'] = num(yb + 30 * (r + j)); o['20'] = '4'
+if B: lab += [text('BLOQUES QUE LLAMA EL RITMO', (L.x(b * BAR + .001) if b else 0) + 200, yb - 30, .6) for b, _ in ESC]
+L.objs = [o for o in ob if not tr(o)] + sorted((o for o in ob if tr(o)), key=lambda o: f(o, 2)) + lab
+cell = Counter((int(f(o, 2) // 30), int(f(o, 3) // 30)) for o in L.objs if tr(o)); P = sorted((f(o, 3), f(o, 2)) for o in L.objs if tr(o)); enc = sum(1 for a, b in zip(P, P[1:]) if a[0] == b[0] and b[1] - a[1] < 29.99)
+n1 = Counter(tr(o) for o in L.objs); print('quitado o unido:', dict(why)); print('objetos', N0, '->', len(L.objs), '| triggers', n0[True], '->', n1[True], '| bloques', len(B), 'paquetes', len(big), '| encimados', enc, '| y hasta', max(f(o, 3) for o in L.objs), '| ultimo grupo', top, '| seg %.1f' % (time.time() - T0)); assert top < 10000
+assert max(len(groups(o)) for o in L.objs) <= 10; L.save_txt(OUT)

@@ -1,0 +1,28 @@
+"""escribe.py nivel.txt salida.gmd : mete el nivel final en un .gmd con la misma envoltura que la version 8 y lo relee para comprobarlo."""
+import os; RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import sys, re, zlib, struct, base64, hashlib, xml.etree.ElementTree as ET
+sys.path.insert(0, RAIZ + '/lib')
+import gmd
+V8 = RAIZ + '/entrada/Close_to_Miz_version_8.gmd'
+NAME = 'Close to Miz'
+DESC = 'Dos luces que se buscan al ritmo de Close to Me (my!lane). Mundos 3D en negro y azul, 8 modos y 3 monedas secretas. Cambia la cancion 80273 con Jukebox desde el segundo 0.'
+def pack(s):
+    d = s.encode('ascii'); c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    return base64.urlsafe_b64encode(b'\x1f\x8b\x08\0\0\0\0\0\0\x0b' + c.compress(d) + c.flush() + struct.pack('<II', zlib.crc32(d), len(d))).decode()
+def main(src, out):
+    lvl = open(src).read().strip(); raw = gmd.read_gmd(V8); old = gmd.load(V8)[2]
+    lvl = lvl.rstrip(';') + ';' if old.endswith(';') else lvl.rstrip(';')
+    assert len(DESC) <= 180 and DESC.isascii()
+    k4, k3 = pack(lvl), base64.urlsafe_b64encode(DESC.encode()).decode()
+    def put(s, k, v):
+        r, n = re.subn(r'(<k>%s</k><s>)[^<]*(</s>)' % k, lambda m: m.group(1) + v + m.group(2), s); assert n == 1, k; return r
+    new = put(put(put(raw, 'k4', k4), 'k3', k3), 'k2', NAME); open(out, 'w', newline='').write(new)
+    # --- relectura, como si fuera el juego
+    back = open(out, 'rb').read().decode('utf-8'); d = ET.fromstring(back)[0]; q = list(d); kv = {q[i].text: q[i + 1].text for i in range(0, len(q), 2)}
+    s = gmd.decode_level(kv['k4']); h, o = gmd.parse_objs(s); h0, o0 = gmd.parse_objs(open(src).read())
+    assert s == lvl and h == h0 and o == o0, 'no coincide'
+    kv8 = {a.text: b.text for a, b in zip(*[iter(list(ET.fromstring(raw)[0]))] * 2)}
+    print('nombre', repr(kv['k2']), '| cancion', kv['k45'], '| objetos', len(o), '| MB', round(len(back) / 1e6, 2), '| texto', base64.urlsafe_b64decode(kv['k3']).decode(), len(DESC))
+    print('claves iguales a la v8:', list(kv) == list(kv8), {k: (kv8[k], kv[k]) for k in kv if k not in ('k4', 'k3') and kv[k] != kv8[k]}, '| prefijo', kv['k4'][:16], kv8['k4'][:16], '| final v8', repr(old[-1]), 'nuevo', repr(s[-1]))
+    print('sha256', hashlib.sha256(back.encode()).hexdigest()[:16])
+main(*sys.argv[1:3])
