@@ -1,25 +1,31 @@
-# Close to Miz, versión 15.2 (Geometry Dash 2.2)
+# Close to Miz, versión 16.1 (Geometry Dash 2.2)
 
-Generador del nivel **Close to Miz**. Toma la versión 9, conserva su recorrido y rehace la parte visual. La versión 15
-vuelve sobre la calle (83.9–91.4 s), lo que se juega justo antes de la cinemática, con lo que se vio al jugar la 14, y la
-15.1 corrige lo que se vio al jugar la 15. La 15.2 solo quita letreros que se repetían: queda el grafiti de MIZ y la pantalla
-de la corona, y las flechas van en un panel de cada tres en los muros de la carrera y en una sola pantalla de la calle. Así es la
-calle:
+Generador del nivel **Close to Miz**. La versión 16 rehizo el nivel completo, de principio a fin. De la 15.2 solo se conservan
+la calle y la cinemática (83.9–106.8 s), tal cual. Todo lo demás es nuevo: lugares, recorrido, obstáculos y animaciones.
 
-- **Los edificios son estructuras, no dibujos pegados.** Cada uno tiene frente, muro de lado, cornisa y esquina en su lugar, y
-  al pasar se cierra un lado y se abre el otro. Las ventanas y las tiendas son huecos con su interior detrás; los balcones, las
-  escaleras de incendio, los toldos y los letreros salen de la pared.
-- **Nada flota, ni queda cortado, ni aparece de golpe.** El tren va sobre su viaducto hasta que una casa lo tapa, el puente
-  apoya en sus torres, y donde se acababa una imagen ahora hay calle, banqueta o edificio.
-- **El lugar es el mismo**: el cruce, el callejón y el muelle de las imágenes de referencia, de noche. El asfalto mojado
-  refleja cada casa, cada ventana, cada letrero y también lo que se toca: bloques, pinchos, orbes, pads y portales.
+| Segundos | Parte | Cómo se juega |
+|---|---|---|
+| 0–15 | Ciudad, puente colgante y agua, de noche | cubo; al final cae por una alcantarilla abierta |
+| 15–20 | Alcantarilla con ácido y vapor | cubo |
+| 20–30 | Vecindad al amanecer | cubo |
+| 30–38 | Aeropuerto: asientos, maletas y un escáner que se pone verde al pasar | cubo |
+| 38–46 | El avión despega y vuela, visto por dentro | cubo |
+| 46–53 | El avión cae y el cubo baja en paracaídas | nave |
+| 53–61 | Bosque con niebla y rayos de sol | cubo |
+| 61–76 | Casas al anochecer y fiesta por dentro; dos personas se conocen y salen de la mano | cubo |
+| 76–84 | Autobús y calle de la ciudad | cubo |
+| 84–107 | Calle y cinemática de la 15.2 | cubo; la cinemática no se juega |
+| 107–114 | Espacio, con el corazón como sol, y caída a la Tierra | nave |
+| 114–122 | Campo con reflejo en el agua | onda doble |
+| 122–137 | El estilo del dibujo cambia con cada golpe del bajo | cubo y nave |
+| 137–147 | Muelle de noche: llegan los coches de la cinemática y la pareja se abraza | cubo en una lancha |
+| 147–156 | Las manos de la portada, los datos del nivel en las esquinas y fundido a negro | no se juega |
 
-La cinemática (91.4–107 s) es la de la 14: empieza con calma, con una toma de 2.9 s; todas las tomas tienen física (suspensión
-con resorte y amortiguador, llantas que giran lo que el coche avanza, y agua, humo, chispas y conos con tiro parabólico), y los
-reflejos y las sombras son calculados.
+Todo sigue el ritmo de la canción (126 BPM). Los obstáculos son del lugar donde salen (ácido, maletas, ramas, copas,
+asteroides…), no siempre pinchos.
 
-Todo sigue el ritmo de la canción (126 BPM). Lo que se toca (bloques, pinchos, orbes, monedas) es igual que en la 13. El
-resto del nivel es el de la versión 11, salvo el fondo de 131.4–133.3 s, que recuerda la carrera.
+La 16.1 corrige dos cosas de la 16: el cubo atravesaba los bloques en el juego (ver *Por qué el cubo atravesaba los bloques*) y
+había cosas flotando. Solo se ha probado con el simulador de esta carpeta.
 
 **Esto no tiene que ver con el add-on de Minecraft de este repositorio.** Está en su propia carpeta y no
 toca nada de lo demás.
@@ -28,7 +34,7 @@ toca nada de lo demás.
 
 - El nivel jugable (`.gmd`) de ninguna versión: el repositorio es público.
 - La canción, ni los niveles y videos de otros creadores que se usaron como referencia.
-- Las imágenes de referencia, ni las mallas y las piezas que salen de ellas.
+- Las imágenes de referencia, ni las mallas y las piezas que salen de ellas (`v16/pz/`, `v15/placas/`, `v11/malla/`).
 
 ## Cómo volver a crear el nivel
 
@@ -37,18 +43,41 @@ toca nada de lo demás.
    `p_hoja`, `p_juego`, `g4_corona`, `g6_torre` y `g7_cara`.
 3. Pon las de la calle y la del coche en `entrada/ref14/`: `r1_parque.jpg`, `r2_callejon.jpg`, `r3_metro.jpg`,
    `r4_puente.jpg`, `r5_cruce.jpg`, `r6_viaducto.jpg` y `carro.png`.
-4. `./v15/build.sh` prepara lo necesario la primera vez (compila el simulador, hace las mallas de los coches y convierte las
+4. Pon la portada de la canción y las imágenes de estilo en `entrada/ref16/`, con los nombres que piden `v16/c14.py` y
+   `v16/manos/partes.py`, y la canción en `entrada/cancion.wav` si quieres hacer videos.
+5. `./v15/build.sh` hace la 15.2, de donde salen la calle y la cinemática. Prepara lo necesario la primera vez (compila el simulador, hace las mallas de los coches y convierte las
    imágenes en piezas), genera el nivel, quita lo que nunca se ve, apaga en cada toma lo que no se alcanza a ver, aligera la
    calle, marca el poco detalle, ordena los triggers y escribe `salida/Close_to_Miz_version_15.2.gmd`.
+6. `./v16/build.sh` recorta de ahí la calle y la cinemática, hace las escenas 3D y sus piezas, arma las partes nuevas, corre un
+   robot que las juega, quita las piezas que no se notan, ordena los triggers y escribe `salida/Close_to_Miz_version_16.1.gmd`.
 
-La primera vez tarda unos diez minutos; las siguientes, unos cinco. Hace falta `g++`, Python 3 con `numpy` y `Pillow`;
-para las mallas y las imágenes también `opencv`, `shapely` y `scipy`, y para `work/salto.py`, `opencv` y `scipy`
+La v15 tarda unos diez minutos la primera vez. La v16 tarda horas la primera vez, por las escenas 3D, y unos cuatro minutos después. Hace falta `g++`, Python 3 con `numpy` y `Pillow`;
+para las mallas, las imágenes y la v16 también `opencv`, `shapely` y `scipy`; para las escenas 3D, Blender como módulo de Python (`bpy`), y para `work/salto.py`, `opencv` y `scipy`
 (se puede usar otro Python con `PYTHON=ruta ./v15/build.sh`), y `ffmpeg` solo para el video.
 
 Con las mismas piezas (`v15/placas/`) el nivel sale siempre idéntico. Si se vuelven a sacar de las imágenes, a la vista es lo
 mismo pero las piezas no coinciden una por una: el ajuste reparte el trabajo entre hilos y no siempre suma en el mismo orden.
 
-## Cómo están hechos los fondos
+## Cómo están hechas las partes nuevas
+
+- **Escenas 3D con luz de verdad** (`v16/b3/`): cada lugar se modela con código en Blender (`b3.py`, `util.py`, `casas.py` y un
+  `s*.py` por lugar) y se fotografía por capas, de lo más lejano a lo más cercano, con sus sombras y sus reflejos.
+- **De imagen a piezas** (`v16/ajusta17.py`, `v16/c*.py`): cada capa se aproxima con cientos de rectángulos, triángulos, círculos y
+  manchas suaves, con el mismo `pinta.cpp` de la calle.
+- **Un archivo por lugar** (`v16/esc01.py` a `esc15.py`): coloca las capas, cada una a su distancia, y anima cada cosa. `e17.py` y
+  `vida17.py` son el motor: planos, agua, nubes, luces y ciclos.
+- **Personas** (`v16/gente17.py`, `actor17.py`): cuerpos con articulaciones, con pasos de baile distintos.
+- **Lo que se juega** (`v16/juego17.py`, `fis17.py`): la física de cubo, nave y onda. Un robot (`ruta17.py`) recorre las partes
+  nuevas cada vez que se arma el nivel y dice si llega vivo y qué toques caen fuera del ritmo.
+- **La calle y la cinemática** (`v16/base/`): se recortan de la 15.2 terminada, con todo lo que necesitan para verse igual.
+- **Quitar lo que no se nota** (`v16/vis/`): el simulador calcula, cuadro por cuadro, cuánto cambiaría la imagen sin cada pieza y quita
+  las que menos: 49 342 en todo el nivel.
+- **El editor** (`v16/fin/orden17.py`): los triggers van en escalones con etiqueta, por lugar y por función, sin encimarse, y arriba a la
+  izquierda dice "hola".
+- **Las cifras de las esquinas** (`v16/cifras17.py`) son las del propio nivel. Escribir otro número cambia cuántas piezas se usan, así que se
+  busca el que coincide.
+
+## Cómo están hechos los fondos de la calle y la cinemática
 
 - **Los edificios de la calle** (`v15/arq15.py`): la cámara solo se desliza de lado, así que un punto que está al doble de
   distancia avanza la mitad y su altura en la pantalla nunca cambia. Con esa regla cada casa es una caja. Su muro de lado son
@@ -78,8 +107,6 @@ mismo pero las piezas no coinciden una por una: el ajuste reparte el trabajo ent
   (`v11/geo/lp.py`); el retrato, de una imagen convertida en triángulos (`v11/geo/escena.py` y `tri.cpp`). El derrape son
   41 dibujos a 40 por segundo, y cada uno sigue creciendo y avanzando hasta el siguiente.
 - **Personas** (`v15/esqueleto.py`): cuerpos con articulaciones; cada parte gira sobre la suya.
-- **Resto del nivel**: dibujos planos de borde limpio (`v11/arte/`), sacados de modelos 3D propios con
-  `v11/dibujo/`, y carreteras, ciudad y público dibujados directamente con código (`v11/via.py`, `v11/ciudad.py`).
 
 ## La franja negra de la v12
 
@@ -97,7 +124,49 @@ jugador fracciones de paso.
 En la calle de la v13 quedaba otra, a la izquierda, solo al morir: la cámara se paraba, pero las capas avanzaban por tiempo y
 seguían de largo. Desde la v14 van amarradas al jugador (*Lock to Player X*) y se paran con él. Lo comprueba `muerte.py`.
 
-## Por qué ahora pesa menos
+## Por qué el cubo atravesaba los bloques
+
+El juego reparte los objetos en casillas de 100x100 según su **centro** y solo revisa los choques con los de la casilla del
+jugador y las ocho vecinas. La 16 tenía bloques invisibles de hasta 6 249 unidades de largo: con el centro tan lejos, para el
+juego no estaban ahí. En la 15.2 el más largo medía 159 y no pasaba. Desde la 16.1 todo lo que se toca va en trozos de 120x120
+o menos (`trozos` en `v16/juego17.py`), también los pinchos invisibles y los portales. Cada trozo de un teletransporte lleva su
+propia altura de salida, porque el juego la cuenta desde el centro del trozo. `work/alcance.py` recorre el camino del robot y
+avisa si toca algo cuyo centro queda fuera de las casillas vecinas: en la 16 salen 32 piezas; en la 16.1, ninguna.
+
+## Cuánto pesa
+
+| | 15.2 | 16.1 |
+|---|---|---|
+| Objetos | 208 579 | 216 124 |
+| Triggers | 24 714 | 17 097 |
+| Archivo | 5.24 MB | 5.0 MB |
+| Piezas que quita el poco detalle | 36 978 | 46 344 |
+
+Milisegundos por cuadro calculados por parte (sirven para comparar, no como promesa; la 13 tenía 11.9 en la cinemática y fue a
+120 fps estables en el celular donde se probó):
+
+| Parte | De media | La vez que más | De media, con poco detalle |
+|---|---|---|---|
+| Inicio (0–15 s) | 11.9 | 13.1 | 10.6 |
+| Alcantarilla | 12.6 | 13.4 |  |
+| Vecindad | 13.6 | 14.7 | 11.3 |
+| Aeropuerto | 11.5 | 12.0 |  |
+| Avión | 9.9 | 10.3 |  |
+| Paracaídas | 10.8 | 11.7 |  |
+| Bosque | 11.5 | 12.0 |  |
+| Casas | 10.7 | 11.6 |  |
+| Fiesta | 11.9 | 12.5 | 11.6 |
+| Autobús y calle de la ciudad | 11.7 | 12.5 |  |
+| Calle | 11.8 | 12.5 | 10.8 |
+| Cinemática | 12.0 | 13.1 | 10.6 |
+| Vidrio | 10.6 | 12.3 |  |
+| Espacio | 12.0 | 12.7 | 11.0 |
+| Campo | 11.4 | 13.5 | 10.7 |
+| Cambios de estilo | 10.1 | 10.8 |  |
+| Muelle | 11.4 | 12.4 | 10.7 |
+| Manos | 9.6 | 11.6 |  |
+
+## Cómo se aligeró la calle y la cinemática
 
 El juego reparte el trabajo en 240 pasos por segundo. Una pieza decorativa normal se recoloca una vez por cuadro dibujado,
 pero si alguno de sus grupos gira o crece, se recoloca en **cada paso**. En la 12.1 eso le pasaba a casi todo el
@@ -147,8 +216,8 @@ En la 14 la calle tenía el doble de piezas a la vez que en la 13. La 14.1 y la 
 El trabajo por paso son las piezas que se recolocan en cada paso (crecer cuenta 3.8, girar 1.4 y seguir 0.6). Los
 milisegundos salen de un modelo ajustado con capturas del juego real; sirven para comparar, no como promesa: la 13 tenía 11.9
 de media en la cinemática y en el celular donde se probó fue a 120 fps estables. La calle pone más piezas a la vista que la de
-la 13, pero sus capas avanzan con triggers Move, que se recolocan una vez por cuadro y no en cada paso. El nivel completo tiene
-208 579 objetos y 24 714 triggers (la 14.1, 203 504 y 22 768; la 13, 170 804 y 20 301).
+la 13, pero sus capas avanzan con triggers Move, que se recolocan una vez por cuadro y no en cada paso. La 15.2
+completa tiene 208 579 objetos y 24 714 triggers (la 14.1, 203 504 y 22 768; la 13, 170 804 y 20 301).
 
 **Modo de poco detalle.** `poco.py` marca como alto detalle (clave 103) unas 37 000 piezas: brillos suaves, hojas, gotas,
 nubes, algunos reflejos, la mitad del humo y las piezas más pequeñas y tenues. Con la opción *Low Detail Mode* del juego (en
@@ -164,7 +233,10 @@ Guías que se siguieron: [modo de poco detalle](https://www.gdcreatorschool.com/
 
 | Carpeta | Contenido |
 |---|---|
-| `v15/` | Lo nuevo y lo que cambia respecto a la v11 (el resto se toma de `../v11`): la calle (`previa.py`; los edificios, en `arq15.py` y los demás `*15.py`; `juego14.py`, lo que se toca; y las piezas sueltas de `calle*.py`), la cinemática (`guion.py` con la lista de tomas y cámaras, `cinema.py`, `heroe.py`, `tomas.py`, `carrera2.py`, `derrape2.py`), el plató y la recta (`plato.py`, `recta.py`, `recta2.py`), física, piso mojado y detalle de los coches (`fuerzas.py`, `mojado.py`, `detalle.py`), personas (`esqueleto.py`), física del cubo (`fisica.py`, `ruta.py`), piezas tapadas (`tapa.py`), la calle pieza por pieza (`asoma.py`) y su orden de pintado (`pintado.py`), poco detalle (`poco.py`) y orden final (`tidy.py`). |
+| `v16/` | El nivel completo menos la calle y la cinemática: las escenas (`esc01.py` a `esc15.py`), el motor (`e17.py`, `vida17.py`), lo que se juega (`juego17.py`, `fis17.py`), las comprobaciones (`rev17.sh`, `juega17.py`, `tresmonedas.py`, `escape17.py`, `dificil17.py`) y los pasos finales (`fin/`). |
+| `v16/b3/`, `v16/pinta/` | Escenas 3D y su paso a piezas. |
+| `v16/base/`, `v16/vis/` | El recorte de la 15.2 y las piezas que no se notan. |
+| `v15/` | La calle y la cinemática: lo que cambia respecto a la v11 (el resto se toma de `../v11`): la calle (`previa.py`; los edificios, en `arq15.py` y los demás `*15.py`; `juego14.py`, lo que se toca; y las piezas sueltas de `calle*.py`), la cinemática (`guion.py` con la lista de tomas y cámaras, `cinema.py`, `heroe.py`, `tomas.py`, `carrera2.py`, `derrape2.py`), el plató y la recta (`plato.py`, `recta.py`, `recta2.py`), física, piso mojado y detalle de los coches (`fuerzas.py`, `mojado.py`, `detalle.py`), personas (`esqueleto.py`), física del cubo (`fisica.py`, `ruta.py`), piezas tapadas (`tapa.py`), la calle pieza por pieza (`asoma.py`) y su orden de pintado (`pintado.py`), poco detalle (`poco.py`) y orden final (`tidy.py`). |
 | `v15/planos/`, `v15/pinta/` | De imagen a capas y de capas a piezas (`placas.sh` lo hace todo). |
 | `v11/` | El generador anterior: núcleo (`core.py`), dibujo (`prim.py`, `vec.py`), planos y cámara (`shot.py`), partitura de la canción (`song.py`), escenas (`n1.py` a `n11.py`), tramo de noche (`previa.py`), cinemática (`cinema.py`, `cine.py`, `carrera.py`, `vidrio.py`), arreglos de todo el nivel (`global11.py`, `e_g.py`), limpieza y orden de triggers (`tidy.py`) y escritura del `.gmd` (`escribe.py`). |
 | `v11/geo/` | De imagen o modelo 3D a triángulos (`mallas.sh` hace todas las mallas). |
@@ -177,6 +249,20 @@ Guías que se siguieron: [modo de poco detalle](https://www.gdcreatorschool.com/
 | `work/` | Comprobaciones. Se ejecutan desde `gdsim/`. |
 
 ## Comprobaciones
+
+De la v16, desde `v16/`, con `N=sal/br.txt`:
+
+```bash
+./rev17.sh $N                                   # pinchos, claves, grupos vacíos, franjas al morir, celdas, formato y límites
+python3 juega17.py $N sal/b.seg.json sal/juega  # un robot juega el archivo terminado, no lo que el generador cree haber puesto
+python3 tresmonedas.py sal/b.cubo               # las 3 monedas están libres y se alcanzan sin morir
+python3 escape17.py sal/b.txt 0.5:15.2:15       # que no se pueda salir de la pantalla por ningún lado
+python3 vis/carga17.py $PWD/$N                  # milisegundos calculados por parte
+python3 cmp17.py $N otro.txt 0 30 2             # en qué cambia la imagen entre dos versiones
+python3 -I ../work/alcance.py $N sal/b.cubo     # que el juego sí revise cada cosa que se toca
+```
+
+De la calle y la cinemática:
 
 Desde `gdsim/`, con `N=$PWD/../v15/sal/v15.txt`:
 
